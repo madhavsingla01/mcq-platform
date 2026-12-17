@@ -2,7 +2,12 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { randomUUID } from 'node:crypto';
 
+const database = 'qf_marketplace_lifecycle_' + randomUUID().replaceAll('-', '');
+const testMongoUri = `mongodb://127.0.0.1:27017/${database}`;
+process.env.MONGO_URI = testMongoUri;
 process.env.NODE_ENV = 'test';
 process.env.PORT = '5013';
 process.env.CLIENT_URL = 'http://localhost:5173,http://localhost:3000';
@@ -13,6 +18,14 @@ const { app, start, shutdown } = await import('../dist/server.js');
 const { AppError, catchAsync, errorHandler, notFoundHandler } = await import('../dist/middleware/error.middleware.js');
 const { validateBody, validateObjectId } = await import('../dist/middleware/validation.middleware.js');
 const { verifySessionToken, protect, optionalAuth } = await import('../dist/middleware/auth.middleware.js');
+
+after(async () => {
+  await shutdown(false);
+  assert.match(database, /^qf_marketplace_lifecycle_[a-f\d]{32}$/);
+  const client = await new mongoose.mongo.MongoClient(testMongoUri).connect();
+  try { assert.equal(client.db().databaseName, database); await client.db().dropDatabase(); }
+  finally { await client.close(); }
+});
 
 describe('Marketplace Service — Milestone 3 Test Suite', () => {
   let testServer;
@@ -147,7 +160,7 @@ describe('Marketplace Service — Milestone 3 Test Suite', () => {
       assert.equal(res.status, 404);
       const data = await res.json();
       assert.equal(data.success, false);
-      assert.equal(data.message, 'Marketplace business routes are not yet implemented in Phase 1');
+      assert.equal(data.message, 'Route not found');
       assert.equal(data.data, null);
       assert.deepEqual(data.errors, []);
     });

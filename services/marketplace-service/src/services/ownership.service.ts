@@ -40,6 +40,7 @@ interface AssetOwnershipRecord {
   userId?: unknown;
   status?: unknown;
   deletedAt?: unknown;
+  purpose?: unknown;
 }
 
 /**
@@ -208,7 +209,12 @@ export async function verifyEducationalAssetOwnershipWithDb(
     throw new OwnershipError('A valid seller ID is required for ownership verification', 'INVALID_SELLER_ID');
   }
 
-  const db = 'db' in connection ? connection.db ?? connection : connection;
+  // Media assets live in mcq_media, separate from listing and quiz collections.
+  const db = 'db' in connection
+    ? (connection === mongoose.connection && connection.readyState === 1
+      ? connection.getClient().db(process.env.MEDIA_DB_NAME || 'mcq_media')
+      : connection.db ?? connection)
+    : connection;
 
   if (!db) {
     throw new Error('Database connection is not available for ownership verification');
@@ -229,10 +235,15 @@ export async function verifyEducationalAssetOwnershipWithDb(
     projection: {
       _id: 1,
       ownerId: 1,
+      purpose: 1,
       status: 1,
       deletedAt: 1,
     },
   });
+
+  if (assetDoc && assetDoc.purpose !== 'educational-resource') {
+    throw new OwnershipError('Target educational asset not found', 'RESOURCE_NOT_FOUND');
+  }
 
   return verifyEducationalAssetOwnership({ asset: assetDoc, sellerId: normalizedSellerId });
 }

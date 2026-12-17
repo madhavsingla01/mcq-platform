@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { pendingModerationSchema } from './moderation-delivery.js';
 
 const payoutSettingsSchema = new mongoose.Schema(
   {
@@ -45,6 +46,8 @@ const sellerProfileSchema = new mongoose.Schema(
       maxlength: [1000, 'Bio cannot exceed 1000 characters'],
       default: '',
     },
+    accountType: { type: String, enum: ['creator', 'organization'], default: 'creator' },
+    organizationName: { type: String, trim: true, maxlength: 100, default: '' },
     payoutSettings: {
       type: payoutSettingsSchema,
       default: () => ({ status: 'unlinked', currency: 'USD' }),
@@ -52,11 +55,15 @@ const sellerProfileSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: {
-        values: ['pending', 'active', 'suspended', 'verified'],
+        values: ['pending', 'active', 'suspended', 'verified', 'rejected'],
         message: 'Invalid seller status: {VALUE}',
       },
       default: 'pending',
     },
+    verificationNotes: { type: String, maxlength: 500, default: '' },
+    pendingModerationEvents: { type: [pendingModerationSchema], default: [] },
+    verificationReviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    verificationReviewedAt: { type: Date, default: null },
     rating: {
       type: Number,
       min: [0, 'Rating cannot be negative'],
@@ -81,6 +88,7 @@ const sellerProfileSchema = new mongoose.Schema(
 
 // Indexes
 sellerProfileSchema.index({ status: 1, rating: -1 });
+sellerProfileSchema.index({ 'pendingModerationEvents.eventId': 1 }, { sparse: true });
 
 export const SellerProfile =
   mongoose.models.SellerProfile

@@ -7,6 +7,23 @@ import logger from './utils/logger.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import marketplaceRoutes from './routes/marketplace.routes.js';
+import { reconcileOutstandingOrders, stripeWebhook } from './routes/commerce.routes.js';
+import MarketplaceVisit from './models/MarketplaceVisit.model.js';
+import { startOutboxWorker, stopOutboxWorker, OutboxEvent } from './services/outbox.service.js';
+import { flushModerationReceipts } from './services/moderation-delivery.service.js';
+import { flushCommerceReceipts } from './services/commerce-delivery.service.js';
+import MarketplaceListing from './models/MarketplaceListing.model.js';
+import SellerProfile from './models/SellerProfile.model.js';
+import MarketplaceOrder from './models/MarketplaceOrder.model.js';
+import SellerApplication from './models/SellerApplication.model.js';
+import SellerAccount from './models/SellerAccount.model.js';
+import SellerVerification from './models/SellerVerification.model.js';
+import SellerStore from './models/SellerStore.model.js';
+import { flushSellerReceipts } from './services/seller-events.service.js';
+import { flushDuplicateAuditReceipts } from './services/listing-duplicate-audit.service.js';
+import MarketplacePurchaseVersion from './models/MarketplacePurchaseVersion.model.js';
+import MarketplaceSourcePreparation from './models/MarketplaceSourcePreparation.model.js';
+import sellerVerificationWebhooks from './routes/seller-verification-webhooks.routes.js';
 
 const app = express();
 
@@ -18,6 +35,8 @@ app.use(
   })
 );
 
+app.post('/api/v1/marketplace/webhooks/stripe', express.raw({ type: 'application/json', limit: '256kb' }), stripeWebhook);
+app.use('/api/v1/marketplace/webhooks/seller-verification', sellerVerificationWebhooks);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
@@ -52,10 +71,13 @@ app.use(errorHandler);
 
 let server: Server | null = null;
 let stopping = false;
+let reconciliationTimer: NodeJS.Timeout | null = null;
 
 export const shutdown = async (exitProcess = true) => {
   if (stopping) return;
   stopping = true;
+  stopOutboxWorker();
+  if (reconciliationTimer) { clearInterval(reconciliationTimer); reconciliationTimer = null; }
 
   logger.info('Shutting down Marketplace Service...');
 
@@ -87,6 +109,9 @@ export const start = async (port = env.PORT) => {
   stopping = false;
   try {
     await connectDB();
+    await MarketplaceVisit.init();
+    await OutboxEvent.init();
+    await Promise.all([MarketplaceListing.init(), SellerProfile.init(), MarketplaceOrder.init(), SellerApplication.init(), SellerAccount.init(), SellerVerification.init(), SellerStore.init(), MarketplacePurchaseVersion.init(), MarketplaceSourcePreparation.init()]);
   } catch (err) {
     logger.error('Database connection failed during startup:', err instanceof Error ? err.message : err);
     if (process.env.NODE_ENV !== 'test') {
@@ -97,7 +122,19 @@ export const start = async (port = env.PORT) => {
   return new Promise<Server>((resolve, reject) => {
     try {
       const listening = app.listen(port, () => {
+        if (env.NODE_ENV !== 'test') startOutboxWorker(5000, async () => {
+          await flushModerationReceipts();
+          await flushCommerceReceipts();
+          await flushSellerReceipts();
+          await flushDuplicateAuditReceipts();
+        });
         logger.info(`🚀 Marketplace Service running on port ${port} [${env.NODE_ENV}]`);
+        if (env.NODE_ENV !== 'test' && !reconciliationTimer) {
+          reconciliationTimer = setInterval(() => {
+            void reconcileOutstandingOrders().catch(error => logger.error('Marketplace reconciliation failed:', error));
+          }, 5 * 60_000);
+          reconciliationTimer.unref();
+        }
         resolve(listening);
       });
 

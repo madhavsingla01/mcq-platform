@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { isEffective } from '../services/entitlement-policy.js';
 import {
   assertNoDuplicatedContent, normalizeLegacyQuizQuery, validateContentId,
   type ContentReference, type LegacyQuizQuery,
@@ -103,6 +104,14 @@ const marketplaceEntitlementSchema = new mongoose.Schema(
       ref: 'MarketplaceListing',
       required: [true, 'Listing ID is required'],
     },
+    analyticsFreeVisitId: { type: mongoose.Schema.Types.ObjectId, select: false, index: true, sparse: true },
+    purchaseVersionId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    purchaseVersionHash: { type: String, default: null, match: /^[a-f\d]{64}$/ },
+    allowDownload: { type: Boolean, default: null },
+    allowReuse: { type: Boolean, default: null },
+    licensedContents: { type: [new mongoose.Schema({ contentType: { type: String, enum: ['quiz', 'educational_resource'], required: true },
+      contentId: { type: String, required: true },
+    }, { _id: false, strict: 'throw' })], default: undefined },
     contentRef: {
       type: contentRefSchema,
       required: [
@@ -235,9 +244,7 @@ marketplaceEntitlementSchema.pre(
 
 // Method to verify if entitlement is currently effective (active and not expired)
 marketplaceEntitlementSchema.methods.isEffective = function () {
-  if (this.status !== 'active') return false;
-  if (this.validUntil && new Date(this.validUntil) <= new Date()) return false;
-  return true;
+  return isEffective(this);
 };
 
 // Compound unique constraint on (userId, listingId)

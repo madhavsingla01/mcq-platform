@@ -58,8 +58,10 @@ export const errorHandler = (error: unknown, _req: Request, res: Response, next:
     : name === 'TokenExpiredError' ? 'Token expired' : undefined;
   const status = 'statusCode' in err && typeof err.statusCode === 'number' && Number.isInteger(err.statusCode)
     && err.statusCode >= 400 && err.statusCode <= 599 ? err.statusCode : 500;
-  const statusCode = jwtMessage ? 401 : status;
-  const message = jwtMessage ?? ('message' in err && typeof err.message === 'string' ? err.message : undefined);
+  const conflict = name === 'VersionError';
+  const statusCode = jwtMessage ? 401 : conflict ? 409 : status;
+  const message = jwtMessage ?? (conflict ? 'This listing changed in another session. Refresh before trying again.'
+    : 'message' in err && typeof err.message === 'string' ? err.message : undefined);
   const errors = !jwtMessage && 'errors' in err ? err.errors : undefined;
 
   res.status(statusCode).json({

@@ -24,6 +24,7 @@ export const LISTING_STATUSES = Object.freeze({
   DRAFT: 'draft',
   PENDING_REVIEW: 'pending_review',
   PUBLISHED: 'published',
+  REJECTED: 'rejected',
   ARCHIVED: 'archived',
 });
 
@@ -31,7 +32,8 @@ export type ListingStatus = typeof LISTING_STATUSES[keyof typeof LISTING_STATUSE
 
 const ALLOWED_TRANSITIONS: ReadonlyMap<unknown, ReadonlySet<unknown>> = new Map<ListingStatus, ReadonlySet<ListingStatus>>([
   [LISTING_STATUSES.DRAFT, new Set([LISTING_STATUSES.PENDING_REVIEW])],
-  [LISTING_STATUSES.PENDING_REVIEW, new Set([LISTING_STATUSES.PUBLISHED, LISTING_STATUSES.DRAFT])],
+  [LISTING_STATUSES.PENDING_REVIEW, new Set([LISTING_STATUSES.PUBLISHED, LISTING_STATUSES.DRAFT, LISTING_STATUSES.REJECTED])],
+  [LISTING_STATUSES.REJECTED, new Set([LISTING_STATUSES.DRAFT])],
   [LISTING_STATUSES.PUBLISHED, new Set([LISTING_STATUSES.ARCHIVED])],
   [LISTING_STATUSES.ARCHIVED, new Set([LISTING_STATUSES.DRAFT])],
 ]);
@@ -132,7 +134,8 @@ export function transitionListing<T extends LifecycleListing>(listing: T, target
   } else if (targetStatus === LISTING_STATUSES.DRAFT && currentStatus === LISTING_STATUSES.ARCHIVED) {
     // Restoring from archived
     listing.archivedAt = null;
-    listing.publishedAt = null;
+    // Keep the publication marker: quiz and media services must continue to
+    // enforce entitlements for content that was ever sold or claimed.
   }
 
   return listing;

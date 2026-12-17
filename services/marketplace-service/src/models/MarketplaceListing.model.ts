@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { pendingModerationSchema, moderationFeedbackSchema } from './moderation-delivery.js';
 import {
   assertNoDuplicatedContent, isObjectId, normalizeLegacyQuizQuery, validateContentId,
   type ContentReference, type LegacyQuizQuery,
@@ -88,7 +89,7 @@ function synchronizeContentRefAndQuizId(doc: Listing) {
       doc.quizId = typeof id === 'string' ? new mongoose.Types.ObjectId(id) : id;
     }
     // Synchronize top-level contentType with contentRef.contentType
-    if (cType && doc.contentType !== cType) {
+    if (cType && doc.contentType !== 'bundle' && doc.contentType !== cType) {
       doc.contentType = cType;
     }
   }
@@ -211,10 +212,23 @@ const marketplaceListingSchema = new mongoose.Schema(
       },
       default: 'single_user',
     },
+    allowDownload: { type: Boolean, default: false },
+    allowReuse: { type: Boolean, default: false },
+    previewPages: { type: [{ assetId: String, pageNumber: Number, textSnippet: String }], default: [] },
+    pendingModerationEvents: { type: [pendingModerationSchema], default: [] },
+    moderationFeedback: { type: moderationFeedbackSchema, default: null },
+    verificationResponse: { type: String, maxlength: 2000, default: '' },
+    // Kept separate from the creator lifecycle: archive preserves access, takedown blocks it.
+    restriction: { type: new mongoose.Schema({
+      state: { type: String, enum: ['none', 'suspended', 'taken_down'], required: true },
+      reason: { type: String, required: true, maxlength: 500 },
+      category: { type: String, enum: ['policy', 'copyright', 'security'], required: true },
+      changedAt: { type: Date, required: true },
+    }, { _id: false }), default: null },
     status: {
       type: String,
       enum: {
-        values: ['draft', 'pending_review', 'published', 'archived'],
+        values: ['draft', 'pending_review', 'published', 'rejected', 'archived'],
         message: 'Invalid status: {VALUE}',
       },
       default: 'draft',
@@ -224,6 +238,15 @@ const marketplaceListingSchema = new mongoose.Schema(
       min: [0, 'Preview questions count cannot be negative'],
       default: 0,
     },
+    contents: {
+      type: [contentRefSubSchema],
+      default: [],
+      validate: { validator: (items: unknown[]) => items.length <= 20, message: 'A listing can reference at most 20 resources' },
+    },
+    subject: { type: String, trim: true, maxlength: 100, default: '' },
+    difficulty: { type: String, enum: ['Beginner', 'Intermediate', 'Advanced', 'All Levels'], default: 'All Levels' },
+    assetKind: { type: String, enum: ['pdf', 'xlsx', 'csv', 'json', 'mixed', 'quiz', ''], default: '' },
+    coverAssetId: { type: String, default: null },
     thumbnailUrl: {
       type: String,
       trim: true,
@@ -262,6 +285,16 @@ const marketplaceListingSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    deletedAt: { type: Date, default: null },
+    termsLockedAt: { type: Date, default: null },
+    sourcePreparationFence: { type: Number, select: false },
+    // Internal creation provenance, never copied from request fields or public/owner serializers.
+    duplication: { type: new mongoose.Schema({ schemaVersion: { type: Number, enum: [1], required: true },
+      sourceListingId: { type: mongoose.Schema.Types.ObjectId, required: true },
+      sourceVersion: { type: Number, min: 0, required: true }, keyHash: { type: String, required: true },
+      fingerprint: { type: String, required: true },
+    }, { _id: false, strict: 'throw' }), default: null, select: false, immutable: true },
+    duplicateAuditPending: { type: Boolean, default: false, select: false },
   },
   {
     timestamps: true,
@@ -355,10 +388,15 @@ marketplaceListingSchema.pre(
 
 // Single and compound indexes
 marketplaceListingSchema.index({ sellerId: 1, status: 1 });
+marketplaceListingSchema.index({ 'pendingModerationEvents.eventId': 1 }, { sparse: true });
 marketplaceListingSchema.index({ sellerId: 1, createdAt: -1 });
 marketplaceListingSchema.index({ status: 1, category: 1, createdAt: -1 });
 marketplaceListingSchema.index({ status: 1, contentType: 1, createdAt: -1 });
 marketplaceListingSchema.index({ status: 1, price: 1 });
+marketplaceListingSchema.index({ status: 1, subject: 1, difficulty: 1, createdAt: -1 });
+marketplaceListingSchema.index({ status: 1, salesCount: -1, publishedAt: -1 });
+marketplaceListingSchema.index({ status: 1, publishedAt: -1, _id: -1 });
+marketplaceListingSchema.index({ status: 1, price: 1, _id: 1 });
 marketplaceListingSchema.index({ tags: 1, status: 1 });
 marketplaceListingSchema.index({ quizId: 1 });
 marketplaceListingSchema.index({ 'contentRef.contentId': 1, 'contentRef.contentType': 1 });
@@ -367,9 +405,9 @@ marketplaceListingSchema.index(
   { weights: { title: 10, tags: 5, summary: 3, description: 1 } }
 );
 
-export const MarketplaceListing =
+export const MarketplaceListing: mongoose.Model<Listing> =
   mongoose.models.MarketplaceListing
     ? mongoose.model<Listing>('MarketplaceListing')
-    : mongoose.model('MarketplaceListing', marketplaceListingSchema);
+    : mongoose.model<Listing>('MarketplaceListing', marketplaceListingSchema);
 
 export default MarketplaceListing;

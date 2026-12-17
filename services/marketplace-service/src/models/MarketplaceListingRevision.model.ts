@@ -36,6 +36,15 @@ const snapshotSchema = new mongoose.Schema(
       type: String,
       default: 'General',
     },
+    subject: String,
+    difficulty: String,
+    licenseType: String,
+    allowDownload: Boolean,
+    allowReuse: Boolean,
+    coverAssetId: String,
+    contents: [{ _id: false, contentType: String, contentId: String }],
+    previewPages: [{ _id: false, assetId: String, pageNumber: Number, textSnippet: String }],
+    verificationResponse: { type: String, maxlength: 2000, default: '' },
   },
   { _id: false }
 );
@@ -73,7 +82,7 @@ const marketplaceListingRevisionSchema = new mongoose.Schema(
     reviewStatus: {
       type: String,
       enum: {
-        values: ['pending', 'approved', 'rejected'],
+        values: ['pending', 'approved', 'rejected', 'verification_required'],
         message: 'Invalid review status: {VALUE}',
       },
       default: 'pending',

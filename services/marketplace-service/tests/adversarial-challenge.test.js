@@ -4,7 +4,12 @@ import http from 'node:http';
 import express from 'express';
 import cookieParser from 'cookie-parser';
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import { randomUUID } from 'node:crypto';
 
+const database = 'qf_marketplace_adversarial_' + randomUUID().replaceAll('-', '');
+const testMongoUri = `mongodb://127.0.0.1:27017/${database}`;
+process.env.MONGO_URI = testMongoUri;
 process.env.NODE_ENV = 'test';
 process.env.PORT = '5013';
 process.env.CLIENT_URL = 'http://localhost:5173,http://localhost:3000';
@@ -14,6 +19,14 @@ const { verifySessionToken, protect, optionalAuth } = await import('../dist/midd
 const { validateBody, validateObjectId } = await import('../dist/middleware/validation.middleware.js');
 const { errorHandler, AppError } = await import('../dist/middleware/error.middleware.js');
 const { start, shutdown } = await import('../dist/server.js');
+
+after(async () => {
+  await shutdown(false);
+  assert.match(database, /^qf_marketplace_adversarial_[a-f\d]{32}$/);
+  const client = await new mongoose.mongo.MongoClient(testMongoUri).connect();
+  try { assert.equal(client.db().databaseName, database); await client.db().dropDatabase(); }
+  finally { await client.close(); }
+});
 
 describe('Empirical Adversarial Challenge Suite — Marketplace Service', () => {
   let app;

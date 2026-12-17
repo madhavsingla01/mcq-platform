@@ -503,7 +503,7 @@ describe('Marketplace Phase 2 Domain Architecture & Models Test Suite', () => {
       // 4. archived -> draft (reactivate)
       transitionListing(mockListing, LISTING_STATUSES.DRAFT);
       assert.equal(mockListing.status, LISTING_STATUSES.DRAFT);
-      assert.equal(mockListing.publishedAt, null);
+      assert.deepEqual(mockListing.publishedAt, publishTime);
       assert.equal(mockListing.archivedAt, null);
     });
   });
@@ -971,6 +971,7 @@ describe('Marketplace Phase 2 Domain Architecture & Models Test Suite', () => {
                     ownerId: verifiedSellerId.toString(),
                     status: 'ready',
                     deletedAt: null,
+                    purpose: 'educational-resource',
                   };
                 },
               };
@@ -983,7 +984,7 @@ describe('Marketplace Phase 2 Domain Architecture & Models Test Suite', () => {
         assert.equal(result.assetId, assetUuid);
         assert.equal(result.sellerId, verifiedSellerId.toString());
         assert.equal(queriedCollection, 'mediaassets');
-        assert.deepEqual(queryProjection, { _id: 1, ownerId: 1, status: 1, deletedAt: 1 });
+        assert.deepEqual(queryProjection, { _id: 1, ownerId: 1, purpose: 1, status: 1, deletedAt: 1 });
       });
 
       it('verifyEducationalAssetOwnershipWithDb rejects missing inputs and unowned database records', async () => {
