@@ -1,0 +1,3984 @@
+{
+  "workflows": [
+    {
+      "module": "Auth/settings",
+      "resource": "Personal theme preference",
+      "scope": "Save, read, replace and clear bounded personal CSS tokens for the signed-in account",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "PASS",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "tests/personal-theme-ui.test.mjs",
+        "contracts/tests/personal-theme.test.ts",
+        "tests/integration/desktop-updates.test.mjs"
+      ],
+      "limits": [
+        "Does not establish acceptance of all account preferences or arbitrary CSS"
+      ]
+    },
+    {
+      "module": "Auth/Media",
+      "resource": "Profile fields and images",
+      "scope": "Own profile read/edit/clear, canonical image selection, Media ownership/purpose/readiness, strict field validation and account isolation",
+      "create": "N/A",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "PARTIAL",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "contracts/tests/profile.test.ts",
+        "services/auth-service/tests/profile-image.test.ts",
+        "tests/account-profile-ui.test.mjs",
+        "tests/integration/desktop-updates.test.mjs"
+      ],
+      "limits": [
+        "Create is account registration, outside this scoped row; delete means clear optional profile fields",
+        "UI evidence covers autosave/retry and account-switch isolation, not every image picker or profile route",
+        "No field revision/ETag contract has been verified for simultaneous same-field writes",
+        "Password recovery, email verification, follow relationships and general account CRUD require their own acceptance rows"
+      ]
+    },
+    {
+      "module": "Auth",
+      "resource": "Account deletion and anonymization",
+      "scope": "Atomic deactivation, session revocation, profile PII clearing, recovery-proof removal, public hiding and replay rejection",
+      "create": "N/A",
+      "read": "N/A",
+      "update": "N/A",
+      "delete": "PARTIAL",
+      "ui": "UNVERIFIED",
+      "api": "PARTIAL",
+      "tests": "PASS",
+      "evidence": [
+        "tests/integration/desktop-updates.test.mjs",
+        "services/auth-service/tests/account-cleanup.test.ts",
+        "tests/integration/account-relationships.test.mjs"
+      ],
+      "limits": [
+        "Normal deletion/replay, bounded durable cleanup, restart recovery, lease fencing and audit-before-completion were executed against disposable accounts",
+        "Controlled replica-set races cover follow versus deletion and concurrent neighbor count repair. Standalone interruption between live relationship writes and broader historical count reconciliation remain open",
+        "Preserved quizzes, comments, attempts and financial history are not arbitrary delete targets",
+        "Cross-service retention, old already-deleted accounts without cleanup tasks, and remaining deletion UI coverage remain unverified"
+      ]
+    },
+    {
+      "module": "Auth/Admin",
+      "resource": "Account security audit events",
+      "scope": "System audit of successful refresh and verified email, display to authorized administrators, read-only access and expiry filtering",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "N/A",
+      "delete": "PARTIAL",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/auth-service/tests/account-crud.test.ts",
+        "services/admin-service/tests/admin.test.ts",
+        "tests/integration/production-auth.test.mjs"
+      ],
+      "limits": [
+        "Audit writes for rotation and confirmation are best effort if audit storage is unavailable",
+        "Expiry filtering and the configured TTL index were exercised. Production retention and browser interaction with the desktop filters remain open"
+      ]
+    },
+    {
+      "module": "Auth/Social Feed",
+      "resource": "Profile relationship policy and route aliases",
+      "scope": "Follow, unfollow, block and unblock through existing Auth aliases and Social routes, private-profile policy, and interleavings with account deletion and count repair",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "N/A",
+      "delete": "PASS",
+      "ui": "UNVERIFIED",
+      "api": "PARTIAL",
+      "tests": "PASS",
+      "evidence": [
+        "tests/integration/identity-security.test.mjs",
+        "tests/integration/desktop-updates.test.mjs",
+        "services/auth-service/tests/profile-social.test.ts",
+        "contracts/tests/profile.test.ts",
+        "tests/integration/account-relationships.test.mjs",
+        "tests/social-domain-routing.test.mjs",
+        "tests/service-launch-config.test.mjs",
+        "tests/session-token-parity.test.mjs"
+      ],
+      "limits": [
+        "PASS covers the executed lifecycle, privacy, and controlled relationship races on standalone MongoDB and replica sets",
+        "Follow/unfollow aliases delegate to Social instead of duplicating domain writes; blocked historical edges cannot grant private-profile details",
+        "No editable follow record exists; update is not applicable and unfollow/unblock are explicit removal operations",
+        "Process interruption between standalone writes, historical counter drift, and atomic activity or Analytics delivery remain unverified",
+        "Frontend relationship controls and every discovery/list surface still require dedicated acceptance"
+      ]
+    },
+    {
+      "module": "Marketplace",
+      "resource": "Listing authoring and licensed retention",
+      "scope": "Owned draft create/read/edit, owner/status pagination, expected-version conflicts, review/archive/restore transitions, duplicate-aware retries, authorized unpublished-draft deletion and preservation of licensed source/history",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "PARTIAL",
+      "api": "PARTIAL",
+      "tests": "PASS",
+      "evidence": [
+        "services/marketplace-service/tests/marketplace-workflows.test.js",
+        "services/marketplace-service/tests/listing-duplication.test.js",
+        "tests/integration/marketplace-creation.test.mjs",
+        "tests/integration/marketplace-moderation.test.mjs",
+        "tests/marketplace-manage-ui.test.mjs"
+      ],
+      "limits": [
+        "Delete means soft-deleting an unlicensed unpublished draft; history-bearing listings must archive and cannot erase purchases or source content",
+        "Executed malformed-price tests reject null, booleans, arrays and objects on create/edit without changing the saved version; legacy numeric-string compatibility remains",
+        "UI evidence renders actual components with mocked APIs, including confirmation, recovery and account switching; it is not full browser/refresh/responsive acceptance",
+        "Listing request contracts are not yet fully centralized and route handlers still contain unsafe type escapes; whole-module strictness and exhaustive malformed inputs remain incomplete",
+        "Seller registration approval, financial operations, media lifecycle and provider production readiness have separate scopes"
+      ]
+    },
+    {
+      "module": "Marketplace",
+      "resource": "Purchase versions and licensed access",
+      "scope": "Concurrent free-claim deduplication, immutable purchase-term binding, owned license/history reads, expiry and revocation, archive/takedown distinction, protected Quiz/Media delivery and sandbox verified-payment/refund replay handling",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "PARTIAL",
+      "api": "PARTIAL",
+      "tests": "PASS",
+      "evidence": [
+        "services/marketplace-service/tests/purchase-versions.test.js",
+        "services/marketplace-service/tests/commerce-lifecycle.test.js",
+        "services/marketplace-service/tests/commerce-dispute-race.test.js",
+        "services/marketplace-service/tests/listing-restrictions.test.js",
+        "tests/integration/marketplace-creation.test.mjs",
+        "tests/integration/marketplace-social.test.mjs",
+        "tests/marketplace-library-ui.test.mjs",
+        "tests/marketplace-buyer-ui.test.mjs"
+      ],
+      "limits": [
+        "Update covers authorized license/payment state transitions; purchase versions and financial history remain immutable and are not arbitrary update/delete targets",
+        "Payment verification uses a local Stripe protocol fixture in test mode; no live payment provider or payout readiness is claimed",
+        "API evidence includes the real Gateway/Auth/Quiz/Media/Parser/Marketplace/Admin/Social boundaries with an installed scanner and official signature database",
+        "Component UI checks cover protected content removal, retry, pagination and account isolation with mocked HTTP; complete browser/responsive acceptance remains unverified",
+        "Not every payment/counter/delivery crash window or load/stress condition is covered; production finance and whole-route strict typing remain incomplete"
+      ]
+    },
+    {
+      "module": "Quiz Core",
+      "resource": "Question bank copy-on-use",
+      "scope": "Copy an owned bank question into an owned quiz; enforce existing attempted-quiz immutability and ten-question challenge limit; update counts/marks and retain independent snapshots",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "PARTIAL",
+      "api": "PARTIAL",
+      "tests": "PASS",
+      "evidence": [
+        "tests/integration/desktop-updates.test.mjs",
+        "services/quiz-service/tests/quizImmutability.test.ts",
+        "services/quiz-service/tests/questionBank.test.js",
+        "tests/question-bank-ui.test.mjs"
+      ],
+      "limits": [
+        "Update/delete evidence means editing or deleting the source bank question does not mutate the copied quiz snapshot",
+        "Record payload/media validation, semantic duplicates and versioned edits now have their own scoped acceptance row",
+        "Transactional storage shares the existing authoring boundary; standalone concurrent quiz authoring and failure rollback are not established by the sequential integration cases",
+        "Desktop picker/import/uncertain-copy handling has component coverage; full browser copy and complete Quiz CRUD acceptance remain open."
+      ]
+    },
+    {
+      "module": "Quiz Core",
+      "resource": "Owned question bank records",
+      "scope": "Authenticated create/read/edit/delete, strict bounded fields/queries, media ownership, optional expected versions, semantic duplicates, ordinary concurrent creates, explicit forced-copy compatibility and historical fingerprint lookup; protected desktop management, owner-bound response contracts, tab recovery and revision-bound edit/delete",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "PASS",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "contracts/tests/question-bank.test.ts",
+        "services/quiz-service/tests/questionBank.test.js",
+        "services/quiz-service/tests/publishedQuestionPolicy.test.ts",
+        "tests/integration/desktop-updates.test.mjs",
+        "apps/desktop-web/src/routes/AppRouter.jsx",
+        "tests/question-bank-ui.test.mjs",
+        "apps/desktop-web/src/pages/QuestionBank/QuestionBankPage.tsx",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "UI PASS is scoped to 16 client/component checks and read-only live empty/editor/sidebar inspection; browser CRUD/keyboard/all-theme acceptance remains ERR-013. Mobile is deferred.",
+        "Callers omitting version retain compatibility but do not receive stale-client detection for already-completed edits; new clients must send the returned version",
+        "Forced/historical duplicates remain intact and exempt from the partial unique constraint",
+        "Bulk import is per-question idempotent, not an all-or-none transaction",
+        "Copy into a quiz and cross-service deletion/recovery have separate acceptance scopes"
+      ]
+    },
+    {
+      "module": "Media / Marketplace",
+      "resource": "Private source-library membership",
+      "scope": "Owner-only removal from source-library listing and reversal; preserve source file, active listing and entitlement",
+      "create": "N/A",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "PASS",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/media-service/tests/educationalAsset.test.ts",
+        "tests/marketplace-manage-ui.test.mjs",
+        "tests/integration/marketplace-creation.test.mjs"
+      ],
+      "limits": [
+        "Removal is reversible membership hiding, not deletion of source bytes or purchase history",
+        "Real Gateway/Auth/Media/Parser/Marketplace integration and direct Media HTTP/Mongo prove owner binding, replay/restore and continuing licensed access; JSDOM proves confirmation/undo/failure; full browser workflow remains unverified",
+        "List remains bounded to existing 100-record resource-library limit; persistent removed-entry browse/restore screen is not implemented"
+      ]
+    },
+    {
+      "module": "Quiz Core",
+      "resource": "Ordinary quiz-edit input recovery",
+      "scope": "Authorized quiz replacement prevalidates full parent and Questions before destructive writes; preserves written/dropdown/multiple-select semantics and scoring totals across existing aliases",
+      "create": "N/A",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/quiz-service/src/services/quiz/authoringPreflight.ts",
+        "services/quiz-service/tests/authoringPreflight.test.ts",
+        "tests/integration/desktop-updates.test.mjs",
+        "tests/quiz-source-releases.test.mjs",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS is scoped to preflight failures, typed question persistence and existing authorization; not all Quiz CRUD",
+        "Standalone database-failure recovery and start/copy/publication/delete races remain open",
+        "Legacy normalizer and compatibility coercions remain; this is not complete request-contract migration",
+        "No current browser mutation or all-theme accessibility acceptance is established by API tests"
+      ]
+    },
+    {
+      "module": "Quiz Core",
+      "resource": "Published quiz routes and revisions",
+      "scope": "Direct Quiz creation, owner editing and deletion, symbolic lookup, catalog filters, question visibility, cover changes, and owner revision history",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "tests/integration/draft-api.test.mjs",
+        "tests/quiz-attempt-concurrency.test.mjs",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "Scope covers the existing Quiz route aliases on disposable databases, with the legacy challenge creation aliases and sealed question views exercised through Gateway",
+        "Standalone multi-write interruption and broader concurrency remain open. End-to-end browser acceptance and file-generated quiz migration have separate verification"
+      ]
+    },
+    {
+      "module": "Quiz Core / Attempt",
+      "resource": "Transactional authoring and attempt starts",
+      "scope": "Quiz Core replacement/delete/bank-copy versus Attempt start use a hidden parent fence, atomic snapshot/totals/start outbox and post-commit response; ordinary duplicate starts recover one attempt",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "tests/quiz-attempt-concurrency.test.mjs",
+        "tests/quiz-source-releases.test.mjs",
+        "tests/integration/desktop-updates.test.mjs",
+        "services/attempt-service/src/services/quiz/attemptStartBoundary.ts",
+        "services/quiz-service/src/services/quiz/authoringBoundary.ts",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS requires transactional Quiz storage and coordinated upgraded Quiz/Attempt writers; standalone and other unfenced writers remain open; Challenge coordination has a separate scoped row",
+        "Tests use real HTTP handlers/domain repositories with independent service connection pools, not a production multi-process deployment or capacity test",
+        "forceNew remains explicit restart behavior; cancellation/idempotency budgets and full lifecycle outboxes are separate gates",
+        "Browser/player and mixed-version rollout acceptance are not established by these backend tests"
+      ]
+    },
+    {
+      "module": "Challenge / Quiz Core / Attempt",
+      "resource": "Transactional Challenge publication and deletion",
+      "scope": "Challenge-owned publication/update/delete using independent connection pools, canonical question reads/counts, competitive participation guards and retained creator practice snapshots",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "PASS",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "tests/quiz-attempt-concurrency.test.mjs",
+        "services/challenge-service/src/services/authoringBoundary.ts",
+        "services/challenge-service/tests/challenge.test.ts",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS covers named regression cases on transactional Quiz storage with coordinated upgraded writers; standalone crash/partial-write recovery remains open",
+        "Created-event durability is tested; complete analytics lifecycle outboxes, all Challenge mutations and production topology are not certified",
+        "No UI/layout change, browser workflow acceptance, measured load capacity or full strict TypeScript migration is established"
+      ]
+    },
+    {
+      "module": "Attempt / Analytics",
+      "resource": "Creatorless attempt lifecycle compatibility",
+      "scope": "Legacy nullable-creator public starts/restarts, session-bound guest submissions/results and both submission aliases for creatorless or removed sources; owned events retain canonical creator and replay",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/attempt-service/src/services/quiz/attemptEventCreator.ts",
+        "tests/quiz-attempt-concurrency.test.mjs",
+        "tests/integration/desktop-updates.test.mjs",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS covers the named HTTP/session/snapshot/event cases only, not all Attempt CRUD or production analytics",
+        "Ownerless creator-scoped events are intentionally absent; no creator is inferred and canonical schemas remain unchanged",
+        "Concurrent finalization and completion/aggregate/activity/outbox atomicity, standalone recovery and browser acceptance remain open"
+      ]
+    },
+    {
+      "module": "Attempt / Quiz / local activity / Analytics",
+      "resource": "Transactional Attempt progress and finalization",
+      "scope": "Authorized answer/time/progress and both submission aliases coordinate terminal state, shared totals, local activity and required completion/ranked outbox before response; explicit restart preserves abandoned history",
+      "create": "N/A",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/attempt-service/src/services/quiz/attemptMutationBoundary.ts",
+        "services/attempt-service/src/models/Attempt.model.ts",
+        "tests/quiz-attempt-concurrency.test.mjs",
+        "tests/integration/desktop-updates.test.mjs",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS covers named cases on transactional storage with coordinated writer versions; standalone multi-record crash/recovery remains open",
+        "A nontransactional versioned model save is checked; legacy missing versions and other direct/unfenced writers require separate inventory and acceptance",
+        "Other lifecycle events, full stress/load, request cancellation and browser/production rollout are not certified"
+      ]
+    },
+    {
+      "module": "Analytics / Studio",
+      "resource": "Typed projection ingestion boundary",
+      "scope": "Validate consumed projection fields, legacy numeric strings/aliases and nested answers before persistence; reject malformed events without receipts or counters, repair/replay once, retain raw ledger payload/fingerprint and live 1001-question compatibility",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "N/A",
+      "delete": "N/A",
+      "ui": "UNVERIFIED",
+      "api": "PASS",
+      "tests": "PASS",
+      "evidence": [
+        "services/analytics-service/src/validators/projection-input.validator.ts",
+        "services/analytics-service/src/validators/events.validator.ts",
+        "services/analytics-service/tests/projection-validation.test.js",
+        "services/analytics-service/tests/events-ingest.test.js",
+        "tests/integration/analytics-pipeline.test.mjs",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS covers consumed projection fields and named local cases, not complete canonical event adoption or every unknown ledger extension",
+        "Existing projection defaults/formulas remain; historical malformed events may require review before replay; no records were rewritten or deleted",
+        "Financial precision/currency/ledger policy, browser accessibility, actual load capacity and production release remain separate gates"
+      ]
+    },
+    {
+      "module": "Desktop Admin theme / Studio",
+      "resource": "Validated browser theme history and saved report boundaries",
+      "scope": "Shared versioned Admin JSON schema, validated local history/recovery, native listener cleanup, and whitelisted saved-report metrics; actual shared component props replace consumer casts",
+      "create": "PASS",
+      "read": "PASS",
+      "update": "PASS",
+      "delete": "N/A",
+      "ui": "PASS",
+      "api": "N/A",
+      "tests": "PASS",
+      "evidence": [
+        "contracts/tests/admin-theme.test.ts",
+        "tests/theme-type-boundaries.test.mjs",
+        "tests/analytics-studio-ui.test.mjs",
+        "apps/desktop-web/src/pages/Admin/ThemeManager/AdminThemeManager.tsx",
+        "docs/maintenance/VERIFICATION.md"
+      ],
+      "limits": [
+        "PASS is local component/schema scope, not real-browser visual acceptance, server-wide theme publication or administrative authority",
+        "Shared JSX internals remain outside strict checking; source prop declarations do not complete their migration",
+        "ERR-137 calculation/component cases are resolved; complete CSS semantics, multi-key/multi-tab/account persistence and rendered browser accessibility remain open"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "module": "social-core",
+      "resource": "Activity",
+      "file": "packages/social-core/src/models/Activity.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Attempt",
+      "file": "packages/social-core/src/models/Attempt.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Block",
+      "file": "packages/social-core/src/models/Block.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Conversation",
+      "file": "packages/social-core/src/models/Conversation.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Follow",
+      "file": "packages/social-core/src/models/Follow.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Message",
+      "file": "packages/social-core/src/models/Message.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Notification",
+      "file": "packages/social-core/src/models/Notification.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Quiz",
+      "file": "packages/social-core/src/models/Quiz.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "QuizComment",
+      "file": "packages/social-core/src/models/QuizComment.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "QuizInteraction",
+      "file": "packages/social-core/src/models/QuizInteraction.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "QuizShare",
+      "file": "packages/social-core/src/models/QuizShare.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "Report",
+      "file": "packages/social-core/src/models/Report.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "social-core",
+      "resource": "User",
+      "file": "packages/social-core/src/models/User.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "admin-service",
+      "resource": "AdminAuditLog",
+      "file": "services/admin-service/src/models/AdminAuditLog.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "admin-service",
+      "resource": "AdminMembership",
+      "file": "services/admin-service/src/models/AdminMembership.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "admin-service",
+      "resource": "AdminRole",
+      "file": "services/admin-service/src/models/AdminRole.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "admin-service",
+      "resource": "ModerationReport",
+      "file": "services/admin-service/src/models/ModerationReport.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "AnalyticsEvent",
+      "file": "services/analytics-service/src/models/AnalyticsEvent.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "DailyAudienceMetric",
+      "file": "services/analytics-service/src/models/DailyAudienceMetric.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "DailyChallengeMetric",
+      "file": "services/analytics-service/src/models/DailyChallengeMetric.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "DailyCreatorMetric",
+      "file": "services/analytics-service/src/models/DailyCreatorMetric.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "DailyMarketplaceMetric",
+      "file": "services/analytics-service/src/models/DailyMarketplaceMetric.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "DailyQuizMetric",
+      "file": "services/analytics-service/src/models/DailyQuizMetric.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "ProcessedEvent",
+      "file": "services/analytics-service/src/models/ProcessedEvent.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "analytics-service",
+      "resource": "index",
+      "file": "services/analytics-service/src/models/index.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Activity",
+      "file": "services/attempt-service/src/models/Activity.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Attempt",
+      "file": "services/attempt-service/src/models/Attempt.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Conversation",
+      "file": "services/attempt-service/src/models/Conversation.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Follow",
+      "file": "services/attempt-service/src/models/Follow.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Message",
+      "file": "services/attempt-service/src/models/Message.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Notification",
+      "file": "services/attempt-service/src/models/Notification.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Question",
+      "file": "services/attempt-service/src/models/Question.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Quiz",
+      "file": "services/attempt-service/src/models/Quiz.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "QuizComment",
+      "file": "services/attempt-service/src/models/QuizComment.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "QuizInteraction",
+      "file": "services/attempt-service/src/models/QuizInteraction.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "QuizShare",
+      "file": "services/attempt-service/src/models/QuizShare.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "Upload",
+      "file": "services/attempt-service/src/models/Upload.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "attempt-service",
+      "resource": "User",
+      "file": "services/attempt-service/src/models/User.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "auth-service",
+      "resource": "Follow",
+      "file": "services/auth-service/src/models/Follow.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "auth-service",
+      "resource": "Quiz",
+      "file": "services/auth-service/src/models/Quiz.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "auth-service",
+      "resource": "User",
+      "file": "services/auth-service/src/models/User.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "challenge-service",
+      "resource": "Attempt",
+      "file": "services/challenge-service/src/models/Attempt.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "challenge-service",
+      "resource": "Challenge",
+      "file": "services/challenge-service/src/models/Challenge.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "challenge-service",
+      "resource": "Question",
+      "file": "services/challenge-service/src/models/Question.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "challenge-service",
+      "resource": "User",
+      "file": "services/challenge-service/src/models/User.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceEntitlement",
+      "file": "services/marketplace-service/src/models/MarketplaceEntitlement.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceListing",
+      "file": "services/marketplace-service/src/models/MarketplaceListing.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceListingRevision",
+      "file": "services/marketplace-service/src/models/MarketplaceListingRevision.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceOrder",
+      "file": "services/marketplace-service/src/models/MarketplaceOrder.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplacePurchaseVersion",
+      "file": "services/marketplace-service/src/models/MarketplacePurchaseVersion.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceSourcePreparation",
+      "file": "services/marketplace-service/src/models/MarketplaceSourcePreparation.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "MarketplaceVisit",
+      "file": "services/marketplace-service/src/models/MarketplaceVisit.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "SellerAccount",
+      "file": "services/marketplace-service/src/models/SellerAccount.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "SellerApplication",
+      "file": "services/marketplace-service/src/models/SellerApplication.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "SellerProfile",
+      "file": "services/marketplace-service/src/models/SellerProfile.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "SellerStore",
+      "file": "services/marketplace-service/src/models/SellerStore.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "SellerVerification",
+      "file": "services/marketplace-service/src/models/SellerVerification.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "commerce-delivery",
+      "file": "services/marketplace-service/src/models/commerce-delivery.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "content-reference",
+      "file": "services/marketplace-service/src/models/content-reference.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "index",
+      "file": "services/marketplace-service/src/models/index.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "moderation-delivery",
+      "file": "services/marketplace-service/src/models/moderation-delivery.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "marketplace-service",
+      "resource": "seller-event.schema",
+      "file": "services/marketplace-service/src/models/seller-event.schema.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "media-service",
+      "resource": "MediaAsset",
+      "file": "services/media-service/src/models/MediaAsset.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "media-service",
+      "resource": "MediaReleaseCapture",
+      "file": "services/media-service/src/models/MediaReleaseCapture.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "media-service",
+      "resource": "MediaSourceRelease",
+      "file": "services/media-service/src/models/MediaSourceRelease.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "Conversation",
+      "file": "services/message-service/src/models/Conversation.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "Follow",
+      "file": "services/message-service/src/models/Follow.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "Message",
+      "file": "services/message-service/src/models/Message.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "Quiz",
+      "file": "services/message-service/src/models/Quiz.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "QuizComment",
+      "file": "services/message-service/src/models/QuizComment.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "QuizShare",
+      "file": "services/message-service/src/models/QuizShare.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "message-service",
+      "resource": "User",
+      "file": "services/message-service/src/models/User.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "ImportJob",
+      "file": "services/parser-service/src/models/ImportJob.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "ImportRow",
+      "file": "services/parser-service/src/models/ImportRow.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "MappingTemplate",
+      "file": "services/parser-service/src/models/MappingTemplate.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "Quiz",
+      "file": "services/parser-service/src/models/Quiz.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "Upload",
+      "file": "services/parser-service/src/models/Upload.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "parser-service",
+      "resource": "User",
+      "file": "services/parser-service/src/models/User.model.js",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "Attempt",
+      "file": "services/quiz-service/src/models/Attempt.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "Question",
+      "file": "services/quiz-service/src/models/Question.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "QuestionBank",
+      "file": "services/quiz-service/src/models/QuestionBank.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "Quiz",
+      "file": "services/quiz-service/src/models/Quiz.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "QuizRevision",
+      "file": "services/quiz-service/src/models/QuizRevision.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "QuizSourceRelease",
+      "file": "services/quiz-service/src/models/QuizSourceRelease.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "Upload",
+      "file": "services/quiz-service/src/models/Upload.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    },
+    {
+      "module": "quiz-service",
+      "resource": "User",
+      "file": "services/quiz-service/src/models/User.model.ts",
+      "create": "UNVERIFIED",
+      "read": "UNVERIFIED",
+      "update": "UNVERIFIED",
+      "delete": "UNVERIFIED",
+      "ui": "UNVERIFIED",
+      "api": "UNVERIFIED",
+      "tests": "UNVERIFIED"
+    }
+  ],
+  "endpoints": [
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/health",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 31
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/reports/submit",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 40
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/marketplace/reports",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 41
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/marketplace/reports/owned",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 42
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/marketplace/reports/restriction-appeal",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 43
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/marketplace/reports/:id/appeal",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 44
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/session",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 50
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/overview",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 58
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/users",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 61
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/users/:id",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 62
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/users/:id/suspend",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 63
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/users/:id/restore",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 64
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/users/:id/role",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 65
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/content",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 68
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/content/:id",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 69
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/content/:id/restrict",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 70
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/content/:id/restore",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 71
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/reports",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 74
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/marketplace/reports",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 75
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/marketplace/reports/:id/decision",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 76
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/marketplace/reports/:id/notify",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 77
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/marketplace/reports/:id/notice-proof",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 78
+    },
+    {
+      "service": "admin-service",
+      "method": "POST",
+      "path": "/reports/:id/resolve",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 79
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/audit-logs",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 82
+    },
+    {
+      "service": "admin-service",
+      "method": "GET",
+      "path": "/system",
+      "file": "services/admin-service/src/routes/admin.routes.ts",
+      "line": 85
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "GET",
+      "path": "/status",
+      "file": "services/ai-integration-service/src/presentation/http/routes/ai.routes.ts",
+      "line": 8
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "POST",
+      "path": "/imports",
+      "file": "services/ai-integration-service/src/presentation/http/routes/authoring.routes.ts",
+      "line": 20
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "POST",
+      "path": "/generation",
+      "file": "services/ai-integration-service/src/presentation/http/routes/authoring.routes.ts",
+      "line": 22
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "GET",
+      "path": "/",
+      "file": "services/ai-integration-service/src/presentation/http/routes/draft.routes.ts",
+      "line": 55
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "GET",
+      "path": "/:id",
+      "file": "services/ai-integration-service/src/presentation/http/routes/draft.routes.ts",
+      "line": 56
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/ai-integration-service/src/presentation/http/routes/draft.routes.ts",
+      "line": 61
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "PATCH",
+      "path": "/:id",
+      "file": "services/ai-integration-service/src/presentation/http/routes/draft.routes.ts",
+      "line": 65
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/ai-integration-service/src/presentation/http/routes/mcp.routes.ts",
+      "line": 95
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "GET",
+      "path": "/",
+      "file": "services/ai-integration-service/src/presentation/http/routes/webhook.routes.ts",
+      "line": 20
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/ai-integration-service/src/presentation/http/routes/webhook.routes.ts",
+      "line": 21
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "GET",
+      "path": "/:id/deliveries",
+      "file": "services/ai-integration-service/src/presentation/http/routes/webhook.routes.ts",
+      "line": 25
+    },
+    {
+      "service": "ai-integration-service",
+      "method": "DELETE",
+      "path": "/:id",
+      "file": "services/ai-integration-service/src/presentation/http/routes/webhook.routes.ts",
+      "line": 27
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/search-insights",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 24
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/revenue",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 35
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/conversion",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 45
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/downloads",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 55
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/trends",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 65
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/retention",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 75
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/retention-benchmark",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 85
+    },
+    {
+      "service": "analytics-service",
+      "method": "GET",
+      "path": "/studio/challenge",
+      "file": "services/analytics-service/src/routes/analytics.routes.ts",
+      "line": 95
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 33
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/my-attempts",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 34
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/user",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 35
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/start",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 36
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/studio-retention/:quizId",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 37
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/studio-retention-benchmark/:quizId",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 41
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/studio-challenge/:challengeId",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 45
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/in-progress",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 49
+    },
+    {
+      "service": "attempt-service",
+      "method": "PATCH",
+      "path": "/:id/dismiss-from-continue",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 50
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/submission-calendar",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 51
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id/questions",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 52
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id/result",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 53
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id/review",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 54
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/:id/answer",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 55
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/:id/sync-time",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 56
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/:id/submit",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 57
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 58
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/attempts/:attemptId/result",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 61
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id/attempt/active",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 62
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/:id/attempt",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 63
+    },
+    {
+      "service": "attempt-service",
+      "method": "PUT",
+      "path": "/:id/attempt/:attemptId",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 64
+    },
+    {
+      "service": "attempt-service",
+      "method": "PUT",
+      "path": "/:id/attempt/:attemptId/sync-progress",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 65
+    },
+    {
+      "service": "attempt-service",
+      "method": "POST",
+      "path": "/:id/attempt/:attemptId/sync-progress",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 66
+    },
+    {
+      "service": "attempt-service",
+      "method": "GET",
+      "path": "/:id/attempt/:attemptId/result",
+      "file": "services/attempt-service/src/routes/attempts.routes.ts",
+      "line": 67
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/registration-policy",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 38
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/check-username",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 39
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/users/search",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 40
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/bootstrap",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 41
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/register",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 44
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/login",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 53
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/logout",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 59
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/refresh",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 60
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/me",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 62
+    },
+    {
+      "service": "auth-service",
+      "method": "DELETE",
+      "path": "/me/preferences",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 63
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/me/sessions",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 65
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/sessions/:sessionId/revoke",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 66
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/sessions/revoke",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 69
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/avatar",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 72
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/banner",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 73
+    },
+    {
+      "service": "auth-service",
+      "method": "DELETE",
+      "path": "/me/banner",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 74
+    },
+    {
+      "service": "auth-service",
+      "method": "PATCH",
+      "path": "/me",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 75
+    },
+    {
+      "service": "auth-service",
+      "method": "PUT",
+      "path": "/me",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 97
+    },
+    {
+      "service": "auth-service",
+      "method": "DELETE",
+      "path": "/me",
+      "file": "services/auth-service/src/routes/auth.routes.ts",
+      "line": 119
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/me/email-verification",
+      "file": "services/auth-service/src/routes/email-verification.routes.ts",
+      "line": 15
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/email-verification",
+      "file": "services/auth-service/src/routes/email-verification.routes.ts",
+      "line": 18
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/me/email-verification/confirm",
+      "file": "services/auth-service/src/routes/email-verification.routes.ts",
+      "line": 22
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/email-verification/:id",
+      "file": "services/auth-service/src/routes/internal-email-verification.routes.ts",
+      "line": 6
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/password-reset/request",
+      "file": "services/auth-service/src/routes/password-reset.routes.ts",
+      "line": 14
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/password-reset/confirm",
+      "file": "services/auth-service/src/routes/password-reset.routes.ts",
+      "line": 25
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/search",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 17
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/:username",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 18
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/:username/quizzes",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 20
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/:username/activity",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 21
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/:username/followers",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 22
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/:username/following",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 23
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/:username/follow",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 24
+    },
+    {
+      "service": "auth-service",
+      "method": "DELETE",
+      "path": "/:username/follow",
+      "file": "services/auth-service/src/routes/profile.routes.ts",
+      "line": 25
+    },
+    {
+      "service": "auth-service",
+      "method": "GET",
+      "path": "/verification-status",
+      "file": "services/auth-service/src/routes/registration-verification.routes.ts",
+      "line": 41
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/resend-verification",
+      "file": "services/auth-service/src/routes/registration-verification.routes.ts",
+      "line": 48
+    },
+    {
+      "service": "auth-service",
+      "method": "POST",
+      "path": "/verify-email",
+      "file": "services/auth-service/src/routes/registration-verification.routes.ts",
+      "line": 58
+    },
+    {
+      "service": "challenge-service",
+      "method": "GET",
+      "path": "/health",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 17
+    },
+    {
+      "service": "challenge-service",
+      "method": "GET",
+      "path": "/overview",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 26
+    },
+    {
+      "service": "challenge-service",
+      "method": "GET",
+      "path": "/:idOrCode/leaderboard",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 29
+    },
+    {
+      "service": "challenge-service",
+      "method": "GET",
+      "path": "/",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 32
+    },
+    {
+      "service": "challenge-service",
+      "method": "GET",
+      "path": "/:idOrCode",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 35
+    },
+    {
+      "service": "challenge-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 38
+    },
+    {
+      "service": "challenge-service",
+      "method": "POST",
+      "path": "/drafts/:id/validate",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 39
+    },
+    {
+      "service": "challenge-service",
+      "method": "PUT",
+      "path": "/:idOrCode",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 45
+    },
+    {
+      "service": "challenge-service",
+      "method": "DELETE",
+      "path": "/:idOrCode",
+      "file": "services/challenge-service/src/routes/challenge.routes.ts",
+      "line": 46
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/config",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 251
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/orders",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 254
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/checkout",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 299
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/orders/my",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 345
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/orders/:id/reconcile",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 350
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/orders/:id/receipt",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 372
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/orders/:id/cancel",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 385
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/orders/:id/refund",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 395
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/onboarding",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 421
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/earnings",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 446
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/payouts",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 458
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/earnings/report",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 469
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/conversion/report",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 474
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/downloads/report",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 479
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/admin/orders/:id/reconcile",
+      "file": "services/marketplace-service/src/routes/commerce.routes.ts",
+      "line": 484
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/health",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 272
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/ready",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 273
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/catalog",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 275
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/profile",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 338
+    },
+    {
+      "service": "marketplace-service",
+      "method": "PUT",
+      "path": "/seller/profile",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 346
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/creator/listings",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 380
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/creator/listings/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 405
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id/purchase-versions/:versionId",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 410
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/entitlements",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 423
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id/claim",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 448
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id/access",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 462
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id/preview",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 478
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 495
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id/duplicate",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 509
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id/source-preparations",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 555
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id/source-preparations/:preparationId",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 567
+    },
+    {
+      "service": "marketplace-service",
+      "method": "PATCH",
+      "path": "/listings/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 573
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id/transition",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 604
+    },
+    {
+      "service": "marketplace-service",
+      "method": "DELETE",
+      "path": "/listings/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 636
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/sellers",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 649
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/review/sellers/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 656
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/queue",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 681
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 688
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/review/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 697
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id/preview-opened",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 728
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 741
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings/:id/related",
+      "file": "services/marketplace-service/src/routes/marketplace.routes.ts",
+      "line": 772
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/audit",
+      "file": "services/marketplace-service/src/routes/restrictions.routes.ts",
+      "line": 21
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/cases/:id/context",
+      "file": "services/marketplace-service/src/routes/restrictions.routes.ts",
+      "line": 42
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/cases/:id/notice",
+      "file": "services/marketplace-service/src/routes/restrictions.routes.ts",
+      "line": 49
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/listings",
+      "file": "services/marketplace-service/src/routes/restrictions.routes.ts",
+      "line": 76
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/listings/:id",
+      "file": "services/marketplace-service/src/routes/restrictions.routes.ts",
+      "line": 94
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/public-images/:assetId",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 12
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/store-images/:assetId",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 17
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/center",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 22
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/store",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 26
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/store/featured-options",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 30
+    },
+    {
+      "service": "marketplace-service",
+      "method": "PUT",
+      "path": "/seller/store",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 36
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/stores/:slug",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 42
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/stores/:slug/featured",
+      "file": "services/marketplace-service/src/routes/seller-center.routes.ts",
+      "line": 47
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/capabilities",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 33
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/verification/connections",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 37
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/verification",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 40
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/verification/sessions",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 44
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/account",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 54
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/registration-availability",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 58
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/registration-policy",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 61
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/application",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 64
+    },
+    {
+      "service": "marketplace-service",
+      "method": "PUT",
+      "path": "/seller/application",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 69
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/seller/application/requirements",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 76
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/application/submit",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 81
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/application/withdraw",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 88
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/application/restart",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 95
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/seller/application/appeal",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 102
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/seller-applications",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 109
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/seller-applications/:id",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 117
+    },
+    {
+      "service": "marketplace-service",
+      "method": "GET",
+      "path": "/review/seller-applications/:id/account",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 127
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/review/seller-applications/:id/account",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 135
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/review/seller-applications/:id",
+      "file": "services/marketplace-service/src/routes/seller-registration.routes.ts",
+      "line": 144
+    },
+    {
+      "service": "marketplace-service",
+      "method": "POST",
+      "path": "/:provider",
+      "file": "services/marketplace-service/src/routes/seller-verification-webhooks.routes.ts",
+      "line": 8
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/chat/:conversationId/attachments",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 24
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/chat/:conversationId/attachments/:assetId",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 25
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/chat/:conversationId/messages/:messageId/attachments/:assetId",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 26
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/clip-capabilities",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 27
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/clips",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 28
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/clips/image-url",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 29
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/clips/validate-references",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 30
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/clips/access",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 31
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/clips/:id/content",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 32
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/clips/:id",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 33
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/clips/:id/retry",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 34
+    },
+    {
+      "service": "media-service",
+      "method": "DELETE",
+      "path": "/clips/:id",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 35
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/images",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 37
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/profile-images/validate-reference",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 38
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/validate-url",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 39
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 40
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/assets/initiate",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 43
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/educational-assets",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 44
+    },
+    {
+      "service": "media-service",
+      "method": "DELETE",
+      "path": "/educational-assets/:id/library-entry",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 45
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/educational-assets/:id/library-entry/restore",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 46
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/assets/:id/source-releases",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 47
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/source-releases/:releaseId",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 48
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/resource-release-captures/:captureId",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 49
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/resource-release-storage",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 50
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/assets/:id/upload",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 51
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/status",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 52
+    },
+    {
+      "service": "media-service",
+      "method": "POST",
+      "path": "/assets/:id/retry",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 53
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/access",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 54
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/spreadsheet",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 55
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/content",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 56
+    },
+    {
+      "service": "media-service",
+      "method": "DELETE",
+      "path": "/assets/:id",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 58
+    },
+    {
+      "service": "media-service",
+      "method": "GET",
+      "path": "/assets/:id/:variant?",
+      "file": "services/media-service/src/routes/media.routes.ts",
+      "line": 59
+    },
+    {
+      "service": "message-service",
+      "method": "GET",
+      "path": "/conversations",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 23
+    },
+    {
+      "service": "message-service",
+      "method": "POST",
+      "path": "/start",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 24
+    },
+    {
+      "service": "message-service",
+      "method": "GET",
+      "path": "/unread-count",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 25
+    },
+    {
+      "service": "message-service",
+      "method": "GET",
+      "path": "/search-users",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 26
+    },
+    {
+      "service": "message-service",
+      "method": "GET",
+      "path": "/conversations/:conversationId",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 28
+    },
+    {
+      "service": "message-service",
+      "method": "POST",
+      "path": "/conversations/:conversationId/clear",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 29
+    },
+    {
+      "service": "message-service",
+      "method": "DELETE",
+      "path": "/conversations/:conversationId",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 30
+    },
+    {
+      "service": "message-service",
+      "method": "POST",
+      "path": "/conversations/:conversationId/messages",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 31
+    },
+    {
+      "service": "message-service",
+      "method": "PATCH",
+      "path": "/conversations/:conversationId/read",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 32
+    },
+    {
+      "service": "message-service",
+      "method": "PATCH",
+      "path": "/:messageId",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 35
+    },
+    {
+      "service": "message-service",
+      "method": "DELETE",
+      "path": "/:messageId",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 36
+    },
+    {
+      "service": "message-service",
+      "method": "POST",
+      "path": "/:messageId/reactions",
+      "file": "services/message-service/src/routes/message.routes.ts",
+      "line": 37
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/jobs",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 30
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/jobs/spreadsheet-view",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 31
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/api/v1/parser/jobs",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 32
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/samples/:format",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 38
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/templates",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 41
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/templates",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 42
+    },
+    {
+      "service": "parser-service",
+      "method": "PATCH",
+      "path": "/templates/:templateId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 43
+    },
+    {
+      "service": "parser-service",
+      "method": "DELETE",
+      "path": "/templates/:templateId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 44
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/inspect/:uploadId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 47
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/jobs",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 48
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/imports/jobs",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 49
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/imports/jobs/:jobId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 50
+    },
+    {
+      "service": "parser-service",
+      "method": "DELETE",
+      "path": "/imports/jobs/:jobId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 51
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/imports/jobs/:jobId/rows",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 52
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/jobs/:jobId/rows/bulk",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 53
+    },
+    {
+      "service": "parser-service",
+      "method": "PATCH",
+      "path": "/imports/jobs/:jobId/rows/:rowId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 54
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/jobs/:jobId/cancel",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 55
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/jobs/:jobId/retry",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 56
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/imports/jobs/:jobId/errors.csv",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 57
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/imports/jobs/:jobId/commit",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 58
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/parse/:uploadId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 61
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/map/:uploadId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 62
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/preview/:uploadId",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 63
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/preview/:uploadId/search",
+      "file": "services/parser-service/src/routes/parser.routes.js",
+      "line": 64
+    },
+    {
+      "service": "parser-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/parser-service/src/routes/upload.routes.js",
+      "line": 11
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/my",
+      "file": "services/parser-service/src/routes/upload.routes.js",
+      "line": 12
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/:id",
+      "file": "services/parser-service/src/routes/upload.routes.js",
+      "line": 13
+    },
+    {
+      "service": "parser-service",
+      "method": "GET",
+      "path": "/:id/duplicate",
+      "file": "services/parser-service/src/routes/upload.routes.js",
+      "line": 14
+    },
+    {
+      "service": "parser-service",
+      "method": "DELETE",
+      "path": "/:id",
+      "file": "services/parser-service/src/routes/upload.routes.js",
+      "line": 15
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/attempts/:attemptId/result",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 7
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/attempt/active",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 8
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/attempt",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 9
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/:id/attempt/:attemptId",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 10
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/:id/attempt/:attemptId/sync-progress",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 11
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/attempt/:attemptId/sync-progress",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 12
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/attempt/:attemptId/result",
+      "file": "services/quiz-service/src/routes/attemptCompatibility.routes.ts",
+      "line": 13
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/source-releases",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 47
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/source-releases/:releaseId",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 48
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/generate",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 50
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/imports/commit",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 51
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/imports/:id/questions",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 52
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/challenge",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 53
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/manual",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 54
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/media-validation",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 55
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/my",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 60
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/my/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 61
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/discovery/catalog",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 62
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/explore-activity",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 63
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/drafts",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 66
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/drafts/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 67
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/drafts/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 68
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/drafts/:id/questions",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 69
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/drafts/:id/validate",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 70
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/drafts/:id/publish",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 71
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/drafts/:id/duplicate",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 72
+    },
+    {
+      "service": "quiz-service",
+      "method": "DELETE",
+      "path": "/drafts/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 73
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/bank",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 77
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/bank",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 78
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/bank/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 79
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/bank/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 80
+    },
+    {
+      "service": "quiz-service",
+      "method": "DELETE",
+      "path": "/bank/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 81
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/bank/from-quiz/:quizId",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 82
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/bank/use/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 83
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/code/:quizCode",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 86
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 88
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/revisions",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 89
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/revisions/:revisionId",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 90
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/revisions/:revisionId/restore",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 91
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/leaderboard",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 92
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 93
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/:id/cover",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 94
+    },
+    {
+      "service": "quiz-service",
+      "method": "DELETE",
+      "path": "/:id/cover",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 95
+    },
+    {
+      "service": "quiz-service",
+      "method": "DELETE",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 96
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/analytics",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 97
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/attempts",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 98
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/questions",
+      "file": "services/quiz-service/src/routes/quiz.routes.ts",
+      "line": 99
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 11
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/challenge",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 12
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/manual",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 13
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 14
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 15
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 16
+    },
+    {
+      "service": "quiz-service",
+      "method": "PUT",
+      "path": "/:id/settings",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 17
+    },
+    {
+      "service": "quiz-service",
+      "method": "DELETE",
+      "path": "/:id",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 18
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/questions",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 19
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/analytics",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 20
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/:id/attempts",
+      "file": "services/quiz-service/src/routes/quizzes.routes.ts",
+      "line": 21
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/universal",
+      "file": "services/quiz-service/src/routes/search.routes.ts",
+      "line": 13
+    },
+    {
+      "service": "quiz-service",
+      "method": "POST",
+      "path": "/insights",
+      "file": "services/quiz-service/src/routes/search.routes.ts",
+      "line": 14
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/trending-tags",
+      "file": "services/quiz-service/src/routes/search.routes.ts",
+      "line": 17
+    },
+    {
+      "service": "quiz-service",
+      "method": "GET",
+      "path": "/tags/:tag",
+      "file": "services/quiz-service/src/routes/search.routes.ts",
+      "line": 20
+    },
+    {
+      "service": "social-comments-service",
+      "method": "GET",
+      "path": "/quizzes/:quizId/comments",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 15
+    },
+    {
+      "service": "social-comments-service",
+      "method": "POST",
+      "path": "/quizzes/:quizId/comments",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 16
+    },
+    {
+      "service": "social-comments-service",
+      "method": "PATCH",
+      "path": "/comments/:commentId",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 17
+    },
+    {
+      "service": "social-comments-service",
+      "method": "DELETE",
+      "path": "/comments/:commentId",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 18
+    },
+    {
+      "service": "social-comments-service",
+      "method": "POST",
+      "path": "/comments/:commentId/like",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 19
+    },
+    {
+      "service": "social-comments-service",
+      "method": "DELETE",
+      "path": "/comments/:commentId/like",
+      "file": "services/social-comments-service/src/routes/social.routes.js",
+      "line": 20
+    },
+    {
+      "service": "social-feed-service",
+      "method": "POST",
+      "path": "/marketplace-events",
+      "file": "services/social-feed-service/src/routes/internal.routes.js",
+      "line": 4
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/challenges-overview",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 28
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/feed",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 29
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/explore",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 30
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/profile/:username",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 32
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/users/:username/access",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 33
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/users/:username/quizzes",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 34
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/users/:username/activity",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 35
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/users/:username/followers",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 36
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/users/:username/following",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 37
+    },
+    {
+      "service": "social-feed-service",
+      "method": "POST",
+      "path": "/users/:username/follow",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 38
+    },
+    {
+      "service": "social-feed-service",
+      "method": "DELETE",
+      "path": "/users/:username/follow",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 39
+    },
+    {
+      "service": "social-feed-service",
+      "method": "POST",
+      "path": "/users/:username/block",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 40
+    },
+    {
+      "service": "social-feed-service",
+      "method": "DELETE",
+      "path": "/users/:username/block",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 41
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/blocks",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 42
+    },
+    {
+      "service": "social-feed-service",
+      "method": "POST",
+      "path": "/reports",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 43
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/notifications",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 45
+    },
+    {
+      "service": "social-feed-service",
+      "method": "GET",
+      "path": "/notifications/unread-count",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 46
+    },
+    {
+      "service": "social-feed-service",
+      "method": "PATCH",
+      "path": "/notifications/read-all",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 47
+    },
+    {
+      "service": "social-feed-service",
+      "method": "PATCH",
+      "path": "/notifications/:id/read",
+      "file": "services/social-feed-service/src/routes/social.routes.js",
+      "line": 48
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "GET",
+      "path": "/bookmarks",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 17
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "GET",
+      "path": "/share-contacts",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 18
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "POST",
+      "path": "/quizzes/:quizId/like",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 20
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "DELETE",
+      "path": "/quizzes/:quizId/like",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 21
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "POST",
+      "path": "/quizzes/:quizId/bookmark",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 22
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "DELETE",
+      "path": "/quizzes/:quizId/bookmark",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 23
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "POST",
+      "path": "/quizzes/:quizId/share",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 24
+    },
+    {
+      "service": "social-interactions-service",
+      "method": "POST",
+      "path": "/quizzes/:quizId/share-direct",
+      "file": "services/social-interactions-service/src/routes/social.routes.js",
+      "line": 25
+    }
+  ]
+}

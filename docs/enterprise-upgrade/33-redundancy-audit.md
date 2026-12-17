@@ -1,5 +1,7 @@
 # QuizFocus repository redundancy audit
 
+For the 2026-11-18 cleanup and current service layout, see [Social service consolidation](../social-service-consolidation.md). This document records the earlier audit state.
+
 **Reviewed:** 2026-11-09  
 **Scope:** service source, gateway, desktop/mobile clients, manifests, tests and active import graphs.  
 **Method:** exact-copy findings are based on byte-identical source; dead-code findings require no production import/caller in the observed source graph. This is an evidence-ranked cleanup backlog, not permission to delete code without validating runtime/build references.

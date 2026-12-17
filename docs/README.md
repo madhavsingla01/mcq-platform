@@ -1,34 +1,30 @@
-# Documentation Pointer
-All project documentation, specifications, and architecture plans are consolidated at:
-[docs/](../../docs/README.md)
+# QuizFocus project maintenance
 
-The current Step 01 modernization report is tracked here:
+Start here. Older reports document their dated scope; they are not release approval.
 
-1. [Current state audit](enterprise-upgrade/01-current-state-audit.md)
-2. [Messaging inventory and sequence](enterprise-upgrade/02-messaging-inventory.md)
-3. [Messaging V2 architecture proposal](enterprise-upgrade/03-messaging-v2-architecture.md)
-4. [API contracts](enterprise-upgrade/04-api-contracts.md)
-5. [Security and risks](enterprise-upgrade/05-security-and-risk-register.md)
-6. [Database decision and migration roadmap](enterprise-upgrade/06-migration-roadmap.md)
-7. [Verification report](enterprise-upgrade/07-step-01-verification-report.md)
+| Current document | Purpose |
+| --- | --- |
+| [Project status and phase control](maintenance/PROJECT_STATUS.md) | Verified slices, construction, future scope, phase exit gates |
+| [Test commands](maintenance/TEST_COMMANDS.md) | Separate load, stress, soak, recovery, concurrency, security and UI checks |
+| [Maintenance rules](maintenance/RULES.md) | Rules for future changes, phase control and verification |
+| [Errors](maintenance/ERRORS.md) | Open/resolved defects with evidence and next actions |
+| [Page system designs](maintenance/PAGE_DESIGN.md) | Purpose, sidebar, ownership and acceptance rules for shared screens |
+| [Verification log](maintenance/VERIFICATION.md) | Commands actually executed and their limits |
+| [Document inventory](maintenance/DOCUMENT_INDEX.md) | Every workspace Markdown document |
+| [Source review](maintenance/SOURCE_REVIEW.md) | All explicit unfinished-work signals from original docs |
 
-Step 02 architecture implementation and evidence:
+## Domain references
 
-1. [Service boundaries and before/after diagrams](enterprise-upgrade/10-service-boundaries.md)
-2. [Domain ownership contracts](enterprise-upgrade/11-domain-ownership.md)
-3. [Gateway architecture and error contract](enterprise-upgrade/12-api-gateway-architecture.md)
-4. [Service communication and lifecycle diagrams](enterprise-upgrade/13-service-communication.md)
-5. [Database ownership and access exceptions](enterprise-upgrade/14-database-ownership.md)
-6. [Shared packages and dependency direction](enterprise-upgrade/15-shared-packages.md)
-7. [Frontend compatibility](enterprise-upgrade/16-frontend-api-integration.md)
-8. [Migration, rollback and deferred work](enterprise-upgrade/17-migration-and-compatibility.md)
-9. [Step 02 implementation report and Step 03 handoff](enterprise-upgrade/18-step-02-report.md)
-10. [Architecture decisions](enterprise-upgrade/19-architecture-decisions.md)
+- [CRUD audit](crud-audit/findings.md), [matrix](crud-audit/matrix.md), [resource standard](crud-audit/resource-standard.md)
+- [TypeScript migration](typescript-migration.md)
+- [AI Integration](../services/ai-integration-service/README.md), [remote clients/OAuth](../services/ai-integration-service/remote-integrations.md), [SDK](../packages/sdk/README.md)
+- [Marketplace phase tracker](enterprise-seller-marketplace/progress.md), [requirements](enterprise-seller-marketplace/requirements.md), [architecture](enterprise-seller-marketplace/architecture.md)
+- [Studio analytics](quizfocus-studio-status.md)
+- [Account CRUD matrix](account-crud-matrix.md), [profile API](profile-account-api.md), [account cleanup](account-cleanup.md), [question bank](question-bank-api.md), [personal CSS](personal-theme-css.md)
+- [Architecture/security history](enterprise-upgrade/01-current-state-audit.md), [decisions](enterprise-upgrade/19-architecture-decisions.md), [security matrix](enterprise-upgrade/27-security-test-matrix.md)
 
-[Accessible audio and video quizzes, API, and verification](enterprise-upgrade/20-accessible-media-worklog.md)
+## Consolidated history
 
-[Step 03 identity, authorization, privacy and Step 04 handoff](enterprise-upgrade/29-step-03-report.md)
+Twenty scattered root trackers, test reports and workspace plans moved under `docs/archive/` without discarding unique content; three verified identical copies were consolidated. [Relocations](maintenance/relocations.json) records old/new paths, checksums and deduplication. Relative Markdown links were adjusted. Package READMEs, fixture documentation and agent/skill instructions remain alongside their consumers. Historical CP/F/Step identifiers do not override current acceptance gates.
 
-[Social service split and repository redundancy audit](enterprise-upgrade/33-redundancy-audit.md)
-
-[Full project audit and prioritized findings](enterprise-upgrade/34-full-project-audit.md)
+After editing docs run `npm run maintenance:update`, then `npm run maintenance:check`. This refreshes inventory and checks current links/phase records. It never declares features complete automatically.

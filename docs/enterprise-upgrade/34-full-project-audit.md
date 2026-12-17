@@ -1,5 +1,7 @@
 # Full project audit
 
+Historical report: the findings below describe 2026-11-09. Source links were refreshed for later TypeScript renames/Social consolidation on 2026-12-01; this does not assert those historical defects remain open. Use [current errors](../maintenance/ERRORS.md) and [phase status](../maintenance/PROJECT_STATUS.md).
+
 **Reviewed:** 2026-11-09  
 **Scope:** Current working-tree snapshot of the 13 service packages and two web apps; runtime code, service boundaries, package manifests/lockfiles, CI and test wiring, deployment configuration, and the existing architecture, security, and redundancy reports.  
 **Method:** Static source/configuration review plus `npm run test:ci` and `npm run security:audit`. This is a risk-ranked engineering audit, not a penetration test or a certification.
@@ -27,7 +29,7 @@ The new services' route tests import Express-backed routers and each package dec
 
 ### P1 — Uncaught exceptions are logged without terminating affected services
 
-**Evidence:** [`auth-service/src/server.js`](../../services/auth-service/src/server.js), [`quiz-service/src/server.js`](../../services/quiz-service/src/server.js), and the shared [`social-service/src/serviceApp.js`](../../services/social-service/src/serviceApp.js) register `uncaughtException` handlers that only log. Similar logging-only handlers exist in several other service entrypoints.
+**Evidence:** [`auth-service/src/server.js`](../../services/auth-service/src/server.ts), [`quiz-service/src/server.js`](../../services/quiz-service/src/server.ts), and the shared [`social-service/src/serviceApp.js`](../../packages/social-core/src/serviceApp.js) register `uncaughtException` handlers that only log. Similar logging-only handlers exist in several other service entrypoints.
 
 Registering an `uncaughtException` listener prevents Node's default fatal exit. Continuing to accept requests after an unexpected synchronous exception can leave in-memory state or partially completed operations inconsistent, and prevents the process manager from reliably restarting the instance.
 

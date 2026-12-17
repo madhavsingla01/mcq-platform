@@ -1,0 +1,108 @@
+[
+  {
+    "from": "AI_SERVICES_USER_GUIDE.md",
+    "to": "docs/archive/platform-root/AI_SERVICES_USER_GUIDE.md",
+    "sha256AfterConsolidation": "8940a7e673f3fad31b63d7a6afa1aa766d4cd9c87afc1200f390cb2aae406b92"
+  },
+  {
+    "from": "PROJECT.md",
+    "to": "docs/archive/platform-root/PROJECT.md",
+    "sha256AfterConsolidation": "8f1b03398d793686fa5d401f7ae223eeff8b12570837b36d184c5adfc2be8870"
+  },
+  {
+    "from": "PROJECT_TRACKER.md",
+    "to": "docs/archive/platform-root/PROJECT_TRACKER.md",
+    "sha256AfterConsolidation": "beac3350acb6a9ea47051680734598426e70ef65af4369cbe937f421fd93d698"
+  },
+  {
+    "from": "TEST_INFRA.md",
+    "to": "docs/archive/platform-root/TEST_INFRA.md",
+    "sha256AfterConsolidation": "fb08c96b178dbb1afd1f732e1115ab55708a813f2abd3f8ab400fa9969305f51"
+  },
+  {
+    "from": "TEST_READY.md",
+    "to": "docs/archive/workspace-docs/TEST_READY.md",
+    "sha256AfterConsolidation": "d5c7d5f2a8d51c10f70caf940c5633c0354d5248f3ba79affd89e666d5f18aa7",
+    "deduplicatedFrom": "docs/archive/platform-root/TEST_READY.md",
+    "reason": "Exact duplicate content consolidated; canonical copy retained"
+  },
+  {
+    "from": "../PROJECT_TRACKER.md",
+    "to": "docs/archive/platform-root/PROJECT_TRACKER.md",
+    "sha256AfterConsolidation": "beac3350acb6a9ea47051680734598426e70ef65af4369cbe937f421fd93d698",
+    "deduplicatedFrom": "docs/archive/workspace-root/PROJECT_TRACKER.md",
+    "reason": "Exact duplicate content consolidated; canonical copy retained"
+  },
+  {
+    "from": "../TEST_INFRA.md",
+    "to": "docs/archive/platform-root/TEST_INFRA.md",
+    "sha256AfterConsolidation": "fb08c96b178dbb1afd1f732e1115ab55708a813f2abd3f8ab400fa9969305f51",
+    "deduplicatedFrom": "docs/archive/workspace-root/TEST_INFRA.md",
+    "reason": "Exact duplicate content consolidated; canonical copy retained"
+  },
+  {
+    "from": "../TEST_READY.md",
+    "to": "docs/archive/workspace-root/TEST_READY.md",
+    "sha256AfterConsolidation": "606cffdcd2d189c989a1ca00e9e6bd32de47c25786fa9e09e800e44dc702e37d"
+  },
+  {
+    "from": "../docs/PROGRESS.md",
+    "to": "docs/archive/workspace-docs/PROGRESS.md",
+    "sha256AfterConsolidation": "c11bdaf4583d9d848e5c268a896aa09cede9fd0a1fcc980a6fa5a02533cbe012"
+  },
+  {
+    "from": "../docs/PROJECT_TRACKER.md",
+    "to": "docs/archive/workspace-docs/PROJECT_TRACKER.md",
+    "sha256AfterConsolidation": "9733a24d63410c29f4b79709f7fd7978fed1643a76f4829f21b603cc32e4421d"
+  },
+  {
+    "from": "../docs/SECURITY_AND_LOGIC.md",
+    "to": "docs/archive/workspace-docs/SECURITY_AND_LOGIC.md",
+    "sha256AfterConsolidation": "d3d1fadd2db4de49e0aff5b955eccf991375ba66d3dde5dd0dab0208a823286b"
+  },
+  {
+    "from": "../docs/TEST_READY.md",
+    "to": "docs/archive/workspace-docs/TEST_READY.md",
+    "sha256AfterConsolidation": "d5c7d5f2a8d51c10f70caf940c5633c0354d5248f3ba79affd89e666d5f18aa7"
+  },
+  {
+    "from": "../docs/guides/ADMIN_GUIDE.md",
+    "to": "docs/archive/workspace-docs/guides/ADMIN_GUIDE.md",
+    "sha256AfterConsolidation": "b4121c950c6979b61f142f1c2e582bc9c73550a9ead6f3ee4a3832488417e16c"
+  },
+  {
+    "from": "../docs/mcq-extractor/README.md",
+    "to": "docs/archive/workspace-docs/mcq-extractor/README.md",
+    "sha256AfterConsolidation": "f739513ea4831c652e319b6a56c4a18b7830f317210ac0dd5fcc2e18abc2b04b"
+  },
+  {
+    "from": "../docs/plans/admin_panel_plan.md",
+    "to": "docs/archive/workspace-docs/plans/admin_panel_plan.md",
+    "sha256AfterConsolidation": "9ec290ad5f0634b52ae8d62e3ed18fabb0ee6fe3f9c33f48f5f51b046d0f880c"
+  },
+  {
+    "from": "../docs/plans/CHALLENGES_ARCHITECTURE_AND_ROADMAP.md",
+    "to": "docs/archive/workspace-docs/plans/CHALLENGES_ARCHITECTURE_AND_ROADMAP.md",
+    "sha256AfterConsolidation": "7a207ee47c54e9743dd218474f64f62009bd87c6cddcd063343937ab4828c26f"
+  },
+  {
+    "from": "../docs/plans/messaging_upgrade_plan.md",
+    "to": "docs/archive/workspace-docs/plans/messaging_upgrade_plan.md",
+    "sha256AfterConsolidation": "806b7a223853b53f066eb158e576d05bf78208891f303638e6a3f2c9fb1cc3c8"
+  },
+  {
+    "from": "../docs/plans/mobile_redesign_report.md",
+    "to": "docs/archive/workspace-docs/plans/mobile_redesign_report.md",
+    "sha256AfterConsolidation": "5ff76176b609fb53da4cff39ef0011338f900826d3953c46bbfbf8e25b51deaf"
+  },
+  {
+    "from": "../docs/plans/QUIZFOCUS_CURRENT_ROADMAP.md",
+    "to": "docs/archive/workspace-docs/plans/QUIZFOCUS_CURRENT_ROADMAP.md",
+    "sha256AfterConsolidation": "422a2acf64e44c63a3fd7f1c498c662974bf3707964042a6ccbccd330d5f947a"
+  },
+  {
+    "from": "../docs/plans/quiz_id_symbol_search_plan.md",
+    "to": "docs/archive/workspace-docs/plans/quiz_id_symbol_search_plan.md",
+    "sha256AfterConsolidation": "ed39e1d80077b6a3f7860abfc3630b9f17b2c8a27caa51219e9b6a014386fefe"
+  }
+]

@@ -1,0 +1,440 @@
+[
+  {
+    "module": "Auth/settings",
+    "resource": "Personal theme preference",
+    "scope": "Save, read, replace and clear bounded personal CSS tokens for the signed-in account",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "PASS",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "tests/personal-theme-ui.test.mjs",
+      "contracts/tests/personal-theme.test.ts",
+      "tests/integration/desktop-updates.test.mjs"
+    ],
+    "limits": [
+      "Does not establish acceptance of all account preferences or arbitrary CSS"
+    ]
+  },
+  {
+    "module": "Auth/Media",
+    "resource": "Profile fields and images",
+    "scope": "Own profile read/edit/clear, canonical image selection, Media ownership/purpose/readiness, strict field validation and account isolation",
+    "create": "N/A",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "PARTIAL",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "contracts/tests/profile.test.ts",
+      "services/auth-service/tests/profile-image.test.ts",
+      "tests/account-profile-ui.test.mjs",
+      "tests/integration/desktop-updates.test.mjs"
+    ],
+    "limits": [
+      "Create is account registration, outside this scoped row; delete means clear optional profile fields",
+      "UI evidence covers autosave/retry and account-switch isolation, not every image picker or profile route",
+      "No field revision/ETag contract has been verified for simultaneous same-field writes",
+      "Password recovery, email verification, follow relationships and general account CRUD require their own acceptance rows"
+    ]
+  },
+  {
+    "module": "Auth",
+    "resource": "Account deletion and anonymization",
+    "scope": "Atomic deactivation, session revocation, profile PII clearing, recovery-proof removal, public hiding and replay rejection",
+    "create": "N/A",
+    "read": "N/A",
+    "update": "N/A",
+    "delete": "PARTIAL",
+    "ui": "UNVERIFIED",
+    "api": "PARTIAL",
+    "tests": "PASS",
+    "evidence": [
+      "tests/integration/desktop-updates.test.mjs",
+      "services/auth-service/tests/account-cleanup.test.ts",
+      "tests/integration/account-relationships.test.mjs"
+    ],
+    "limits": [
+      "Normal deletion/replay, bounded durable cleanup, restart recovery, lease fencing and audit-before-completion were executed against disposable accounts",
+      "Controlled replica-set races cover follow versus deletion and concurrent neighbor count repair. Standalone interruption between live relationship writes and broader historical count reconciliation remain open",
+      "Preserved quizzes, comments, attempts and financial history are not arbitrary delete targets",
+      "Cross-service retention, old already-deleted accounts without cleanup tasks, and remaining deletion UI coverage remain unverified"
+    ]
+  },
+  {
+    "module": "Auth/Admin",
+    "resource": "Account security audit events",
+    "scope": "System audit of successful refresh and verified email, display to authorized administrators, read-only access and expiry filtering",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "N/A",
+    "delete": "PARTIAL",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/auth-service/tests/account-crud.test.ts",
+      "services/admin-service/tests/admin.test.ts",
+      "tests/integration/production-auth.test.mjs"
+    ],
+    "limits": [
+      "Audit writes for rotation and confirmation are best effort if audit storage is unavailable",
+      "Expiry filtering and the configured TTL index were exercised. Production retention and browser interaction with the desktop filters remain open"
+    ]
+  },
+  {
+    "module": "Auth/Social Feed",
+    "resource": "Profile relationship policy and route aliases",
+    "scope": "Follow, unfollow, block and unblock through existing Auth aliases and Social routes, private-profile policy, and interleavings with account deletion and count repair",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "N/A",
+    "delete": "PASS",
+    "ui": "UNVERIFIED",
+    "api": "PARTIAL",
+    "tests": "PASS",
+    "evidence": [
+      "tests/integration/identity-security.test.mjs",
+      "tests/integration/desktop-updates.test.mjs",
+      "services/auth-service/tests/profile-social.test.ts",
+      "contracts/tests/profile.test.ts",
+      "tests/integration/account-relationships.test.mjs",
+      "tests/social-domain-routing.test.mjs",
+      "tests/service-launch-config.test.mjs",
+      "tests/session-token-parity.test.mjs"
+    ],
+    "limits": [
+      "PASS covers the executed lifecycle, privacy, and controlled relationship races on standalone MongoDB and replica sets",
+      "Follow/unfollow aliases delegate to Social instead of duplicating domain writes; blocked historical edges cannot grant private-profile details",
+      "No editable follow record exists; update is not applicable and unfollow/unblock are explicit removal operations",
+      "Process interruption between standalone writes, historical counter drift, and atomic activity or Analytics delivery remain unverified",
+      "Frontend relationship controls and every discovery/list surface still require dedicated acceptance"
+    ]
+  },
+  {
+    "module": "Marketplace",
+    "resource": "Listing authoring and licensed retention",
+    "scope": "Owned draft create/read/edit, owner/status pagination, expected-version conflicts, review/archive/restore transitions, duplicate-aware retries, authorized unpublished-draft deletion and preservation of licensed source/history",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "PARTIAL",
+    "api": "PARTIAL",
+    "tests": "PASS",
+    "evidence": [
+      "services/marketplace-service/tests/marketplace-workflows.test.js",
+      "services/marketplace-service/tests/listing-duplication.test.js",
+      "tests/integration/marketplace-creation.test.mjs",
+      "tests/integration/marketplace-moderation.test.mjs",
+      "tests/marketplace-manage-ui.test.mjs"
+    ],
+    "limits": [
+      "Delete means soft-deleting an unlicensed unpublished draft; history-bearing listings must archive and cannot erase purchases or source content",
+      "Executed malformed-price tests reject null, booleans, arrays and objects on create/edit without changing the saved version; legacy numeric-string compatibility remains",
+      "UI evidence renders actual components with mocked APIs, including confirmation, recovery and account switching; it is not full browser/refresh/responsive acceptance",
+      "Listing request contracts are not yet fully centralized and route handlers still contain unsafe type escapes; whole-module strictness and exhaustive malformed inputs remain incomplete",
+      "Seller registration approval, financial operations, media lifecycle and provider production readiness have separate scopes"
+    ]
+  },
+  {
+    "module": "Marketplace",
+    "resource": "Purchase versions and licensed access",
+    "scope": "Concurrent free-claim deduplication, immutable purchase-term binding, owned license/history reads, expiry and revocation, archive/takedown distinction, protected Quiz/Media delivery and sandbox verified-payment/refund replay handling",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "PARTIAL",
+    "api": "PARTIAL",
+    "tests": "PASS",
+    "evidence": [
+      "services/marketplace-service/tests/purchase-versions.test.js",
+      "services/marketplace-service/tests/commerce-lifecycle.test.js",
+      "services/marketplace-service/tests/commerce-dispute-race.test.js",
+      "services/marketplace-service/tests/listing-restrictions.test.js",
+      "tests/integration/marketplace-creation.test.mjs",
+      "tests/integration/marketplace-social.test.mjs",
+      "tests/marketplace-library-ui.test.mjs",
+      "tests/marketplace-buyer-ui.test.mjs"
+    ],
+    "limits": [
+      "Update covers authorized license/payment state transitions; purchase versions and financial history remain immutable and are not arbitrary update/delete targets",
+      "Payment verification uses a local Stripe protocol fixture in test mode; no live payment provider or payout readiness is claimed",
+      "API evidence includes the real Gateway/Auth/Quiz/Media/Parser/Marketplace/Admin/Social boundaries with an installed scanner and official signature database",
+      "Component UI checks cover protected content removal, retry, pagination and account isolation with mocked HTTP; complete browser/responsive acceptance remains unverified",
+      "Not every payment/counter/delivery crash window or load/stress condition is covered; production finance and whole-route strict typing remain incomplete"
+    ]
+  },
+  {
+    "module": "Quiz Core",
+    "resource": "Question bank copy-on-use",
+    "scope": "Copy an owned bank question into an owned quiz; enforce existing attempted-quiz immutability and ten-question challenge limit; update counts/marks and retain independent snapshots",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "PARTIAL",
+    "api": "PARTIAL",
+    "tests": "PASS",
+    "evidence": [
+      "tests/integration/desktop-updates.test.mjs",
+      "services/quiz-service/tests/quizImmutability.test.ts",
+      "services/quiz-service/tests/questionBank.test.js",
+      "tests/question-bank-ui.test.mjs"
+    ],
+    "limits": [
+      "Update/delete evidence means editing or deleting the source bank question does not mutate the copied quiz snapshot",
+      "Record payload/media validation, semantic duplicates and versioned edits now have their own scoped acceptance row",
+      "Transactional storage shares the existing authoring boundary; standalone concurrent quiz authoring and failure rollback are not established by the sequential integration cases",
+      "Desktop picker/import/uncertain-copy handling has component coverage; full browser copy and complete Quiz CRUD acceptance remain open."
+    ]
+  },
+  {
+    "module": "Quiz Core",
+    "resource": "Owned question bank records",
+    "scope": "Authenticated create/read/edit/delete, strict bounded fields/queries, media ownership, optional expected versions, semantic duplicates, ordinary concurrent creates, explicit forced-copy compatibility and historical fingerprint lookup; protected desktop management, owner-bound response contracts, tab recovery and revision-bound edit/delete",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "PASS",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "contracts/tests/question-bank.test.ts",
+      "services/quiz-service/tests/questionBank.test.js",
+      "services/quiz-service/tests/publishedQuestionPolicy.test.ts",
+      "tests/integration/desktop-updates.test.mjs",
+      "apps/desktop-web/src/routes/AppRouter.jsx",
+      "tests/question-bank-ui.test.mjs",
+      "apps/desktop-web/src/pages/QuestionBank/QuestionBankPage.tsx",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "UI PASS is scoped to 16 client/component checks and read-only live empty/editor/sidebar inspection; browser CRUD/keyboard/all-theme acceptance remains ERR-013. Mobile is deferred.",
+      "Callers omitting version retain compatibility but do not receive stale-client detection for already-completed edits; new clients must send the returned version",
+      "Forced/historical duplicates remain intact and exempt from the partial unique constraint",
+      "Bulk import is per-question idempotent, not an all-or-none transaction",
+      "Copy into a quiz and cross-service deletion/recovery have separate acceptance scopes"
+    ]
+  },
+  {
+    "module": "Media / Marketplace",
+    "resource": "Private source-library membership",
+    "scope": "Owner-only removal from source-library listing and reversal; preserve source file, active listing and entitlement",
+    "create": "N/A",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "PASS",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/media-service/tests/educationalAsset.test.ts",
+      "tests/marketplace-manage-ui.test.mjs",
+      "tests/integration/marketplace-creation.test.mjs"
+    ],
+    "limits": [
+      "Removal is reversible membership hiding, not deletion of source bytes or purchase history",
+      "Real Gateway/Auth/Media/Parser/Marketplace integration and direct Media HTTP/Mongo prove owner binding, replay/restore and continuing licensed access; JSDOM proves confirmation/undo/failure; full browser workflow remains unverified",
+      "List remains bounded to existing 100-record resource-library limit; persistent removed-entry browse/restore screen is not implemented"
+    ]
+  },
+  {
+    "module": "Quiz Core",
+    "resource": "Ordinary quiz-edit input recovery",
+    "scope": "Authorized quiz replacement prevalidates full parent and Questions before destructive writes; preserves written/dropdown/multiple-select semantics and scoring totals across existing aliases",
+    "create": "N/A",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/quiz-service/src/services/quiz/authoringPreflight.ts",
+      "services/quiz-service/tests/authoringPreflight.test.ts",
+      "tests/integration/desktop-updates.test.mjs",
+      "tests/quiz-source-releases.test.mjs",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS is scoped to preflight failures, typed question persistence and existing authorization; not all Quiz CRUD",
+      "Standalone database-failure recovery and start/copy/publication/delete races remain open",
+      "Legacy normalizer and compatibility coercions remain; this is not complete request-contract migration",
+      "No current browser mutation or all-theme accessibility acceptance is established by API tests"
+    ]
+  },
+  {
+    "module": "Quiz Core",
+    "resource": "Published quiz routes and revisions",
+    "scope": "Direct Quiz creation, owner editing and deletion, symbolic lookup, catalog filters, question visibility, cover changes, and owner revision history",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "tests/integration/draft-api.test.mjs",
+      "tests/quiz-attempt-concurrency.test.mjs",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "Scope covers the existing Quiz route aliases on disposable databases, with the legacy challenge creation aliases and sealed question views exercised through Gateway",
+      "Standalone multi-write interruption and broader concurrency remain open. End-to-end browser acceptance and file-generated quiz migration have separate verification"
+    ]
+  },
+  {
+    "module": "Quiz Core / Attempt",
+    "resource": "Transactional authoring and attempt starts",
+    "scope": "Quiz Core replacement/delete/bank-copy versus Attempt start use a hidden parent fence, atomic snapshot/totals/start outbox and post-commit response; ordinary duplicate starts recover one attempt",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "tests/quiz-attempt-concurrency.test.mjs",
+      "tests/quiz-source-releases.test.mjs",
+      "tests/integration/desktop-updates.test.mjs",
+      "services/attempt-service/src/services/quiz/attemptStartBoundary.ts",
+      "services/quiz-service/src/services/quiz/authoringBoundary.ts",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS requires transactional Quiz storage and coordinated upgraded Quiz/Attempt writers; standalone and other unfenced writers remain open; Challenge coordination has a separate scoped row",
+      "Tests use real HTTP handlers/domain repositories with independent service connection pools, not a production multi-process deployment or capacity test",
+      "forceNew remains explicit restart behavior; cancellation/idempotency budgets and full lifecycle outboxes are separate gates",
+      "Browser/player and mixed-version rollout acceptance are not established by these backend tests"
+    ]
+  },
+  {
+    "module": "Challenge / Quiz Core / Attempt",
+    "resource": "Transactional Challenge publication and deletion",
+    "scope": "Challenge-owned publication/update/delete using independent connection pools, canonical question reads/counts, competitive participation guards and retained creator practice snapshots",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "PASS",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "tests/quiz-attempt-concurrency.test.mjs",
+      "services/challenge-service/src/services/authoringBoundary.ts",
+      "services/challenge-service/tests/challenge.test.ts",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS covers named regression cases on transactional Quiz storage with coordinated upgraded writers; standalone crash/partial-write recovery remains open",
+      "Created-event durability is tested; complete analytics lifecycle outboxes, all Challenge mutations and production topology are not certified",
+      "No UI/layout change, browser workflow acceptance, measured load capacity or full strict TypeScript migration is established"
+    ]
+  },
+  {
+    "module": "Attempt / Analytics",
+    "resource": "Creatorless attempt lifecycle compatibility",
+    "scope": "Legacy nullable-creator public starts/restarts, session-bound guest submissions/results and both submission aliases for creatorless or removed sources; owned events retain canonical creator and replay",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/attempt-service/src/services/quiz/attemptEventCreator.ts",
+      "tests/quiz-attempt-concurrency.test.mjs",
+      "tests/integration/desktop-updates.test.mjs",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS covers the named HTTP/session/snapshot/event cases only, not all Attempt CRUD or production analytics",
+      "Ownerless creator-scoped events are intentionally absent; no creator is inferred and canonical schemas remain unchanged",
+      "Concurrent finalization and completion/aggregate/activity/outbox atomicity, standalone recovery and browser acceptance remain open"
+    ]
+  },
+  {
+    "module": "Attempt / Quiz / local activity / Analytics",
+    "resource": "Transactional Attempt progress and finalization",
+    "scope": "Authorized answer/time/progress and both submission aliases coordinate terminal state, shared totals, local activity and required completion/ranked outbox before response; explicit restart preserves abandoned history",
+    "create": "N/A",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/attempt-service/src/services/quiz/attemptMutationBoundary.ts",
+      "services/attempt-service/src/models/Attempt.model.ts",
+      "tests/quiz-attempt-concurrency.test.mjs",
+      "tests/integration/desktop-updates.test.mjs",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS covers named cases on transactional storage with coordinated writer versions; standalone multi-record crash/recovery remains open",
+      "A nontransactional versioned model save is checked; legacy missing versions and other direct/unfenced writers require separate inventory and acceptance",
+      "Other lifecycle events, full stress/load, request cancellation and browser/production rollout are not certified"
+    ]
+  },
+  {
+    "module": "Analytics / Studio",
+    "resource": "Typed projection ingestion boundary",
+    "scope": "Validate consumed projection fields, legacy numeric strings/aliases and nested answers before persistence; reject malformed events without receipts or counters, repair/replay once, retain raw ledger payload/fingerprint and live 1001-question compatibility",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "N/A",
+    "delete": "N/A",
+    "ui": "UNVERIFIED",
+    "api": "PASS",
+    "tests": "PASS",
+    "evidence": [
+      "services/analytics-service/src/validators/projection-input.validator.ts",
+      "services/analytics-service/src/validators/events.validator.ts",
+      "services/analytics-service/tests/projection-validation.test.js",
+      "services/analytics-service/tests/events-ingest.test.js",
+      "tests/integration/analytics-pipeline.test.mjs",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS covers consumed projection fields and named local cases, not complete canonical event adoption or every unknown ledger extension",
+      "Existing projection defaults/formulas remain; historical malformed events may require review before replay; no records were rewritten or deleted",
+      "Financial precision/currency/ledger policy, browser accessibility, actual load capacity and production release remain separate gates"
+    ]
+  },
+  {
+    "module": "Desktop Admin theme / Studio",
+    "resource": "Validated browser theme history and saved report boundaries",
+    "scope": "Shared versioned Admin JSON schema, validated local history/recovery, native listener cleanup, and whitelisted saved-report metrics; actual shared component props replace consumer casts",
+    "create": "PASS",
+    "read": "PASS",
+    "update": "PASS",
+    "delete": "N/A",
+    "ui": "PASS",
+    "api": "N/A",
+    "tests": "PASS",
+    "evidence": [
+      "contracts/tests/admin-theme.test.ts",
+      "tests/theme-type-boundaries.test.mjs",
+      "tests/analytics-studio-ui.test.mjs",
+      "apps/desktop-web/src/pages/Admin/ThemeManager/AdminThemeManager.tsx",
+      "docs/maintenance/VERIFICATION.md"
+    ],
+    "limits": [
+      "PASS is local component/schema scope, not real-browser visual acceptance, server-wide theme publication or administrative authority",
+      "Shared JSX internals remain outside strict checking; source prop declarations do not complete their migration",
+      "ERR-137 calculation/component cases are resolved; complete CSS semantics, multi-key/multi-tab/account persistence and rendered browser accessibility remain open"
+    ]
+  }
+]

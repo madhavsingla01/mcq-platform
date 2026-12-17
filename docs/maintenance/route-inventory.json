@@ -1,0 +1,446 @@
+[
+  {
+    "path": "/login",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 124,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/verify-email",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 131,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/password-recovery",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 132,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/register",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 134,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 143,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/stores/:slug",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 144,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/explore",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 154,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quizzes",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 155,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 158,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/:listingId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 159,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/library",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 160,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/seller/register",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 161,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/seller",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 162,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/seller/store",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 163,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/manage/new",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 165,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace/manage/:listingId/edit",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 166,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/guide",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 167,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/how-it-works",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 168,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 171,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create/upload",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 172,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create/import-pdf",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 173,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create/manual",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 174,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create/quiz",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 175,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/create/challenge",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 176,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/upload",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 177,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/mapping/:uploadId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 179,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/result/:attemptId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 180,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/result/:attemptId/performance",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 181,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/result/:attemptId/timeline",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 182,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/result/:attemptId/review",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 183,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quiz/:quizId/settings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 184,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quizzes/:quizId/settings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 185,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quiz/:quizId/edit",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 186,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quizzes/:quizId/edit",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 187,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/quiz/:quizId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 190,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/dashboard",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 193,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/question-bank",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 194,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/my-quizzes",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 195,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/studio",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 196,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/analytics",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 197,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/attempts",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 198,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenges",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 201,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenges/:quizId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 202,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenges/:quizId/standings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 203,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenges/:quizId/leaderboard",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 204,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenge/:quizId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 205,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenge/:quizId/standings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 206,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenge/:quizId/leaderboard",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 207,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/challenge",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 208,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competitions",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 209,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competitions/:quizId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 210,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competitions/:quizId/standings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 211,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competitions/:quizId/leaderboard",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 212,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competition/:quizId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 213,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competition/:quizId/standings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 214,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/competition/:quizId/leaderboard",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 215,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/settings",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 218,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/settings/:tab",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 219,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/notifications",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 222,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/messages",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 225,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/messages/:conversationId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 226,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/profile/:profileId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 229,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/users/:profileId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 230,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/:profileId",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 231,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/admin",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 236,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/users",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 244,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/content",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 245,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/marketplace",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 246,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/seller-applications",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 247,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/reports",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 248,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/audit-logs",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 249,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/theme-manager",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 250,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/system",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 251,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  },
+  {
+    "path": "/*",
+    "source": "apps/desktop-web/src/routes/AppRouter.jsx",
+    "line": 255,
+    "acceptance": "UNVERIFIED unless a named workflow is recorded in VERIFICATION.md"
+  }
+]

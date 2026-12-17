@@ -11,13 +11,20 @@ The platform is organized as a multi-package monorepo containing:
   - `quiz-service` (Port 5002): Quiz creation, question bank, tagging, search.
   - `parser-service` (Port 5003): Ingestion and parsing of CSV/XLSX quiz files.
   - `attempt-service` (Port 5004): Exam attempts, submission evaluation, timing, scoring.
-  - `social-service` (Port 5005): Discovery, explore feed, creator following, user public profiles.
+  - `social-feed-service` (Port 5010): Discovery, explore feed, creator following, user public profiles, notifications.
+  - `social-interactions-service` (Port 5011): Quiz reactions, bookmarks, and sharing.
+  - `social-comments-service` (Port 5012): Quiz comments and comment reactions.
   - `message-service` (Port 5006): Socket.IO direct messaging and notifications.
   - `media-service` (Port 5007): Image uploads, Sharp optimization, asset delivery.
   - `admin-service` (Port 5008): Moderation, issue reports, platform health logs.
   - `challenge-service` (Port 5009): Multiplayer arenas, duels, real-time leaderboard aggregation.
+  - `marketplace-service` (Port 5013): Listings, discovery, entitlements, and test-mode commerce.
+  - `ai-integration-service` (Port 5014): Authenticated draft APIs and MCP authoring tools.
+  - `analytics-service` (Port 5015): Reporting and creator analytics.
 
 ## Feature Inventory
+The feature and milestone tables below record the original project plan. References to `social-service` in those historical tasks refer to the current Social implementation in `packages/social-core` and the three split services listed above.
+
 | # | Feature | Description | Milestone | Source |
 |---|---------|-------------|-----------|--------|
 | F1 | Strict Orange & Dark Neutral Palette | Replace 222 unapproved hex codes (blues, purples, greens, cool slate) with pure Orange (`#FF4500`), dark neutral glass (`#121214`, `#18181B`), and true black (`#000000`). Fix light mode bleed in `AIWorkspace.jsx` and `NavigatorSidebar.jsx`. | M1 | survey_ui |
@@ -79,7 +86,8 @@ The platform is organized as a multi-package monorepo containing:
   - `auth-service/src/`: Auth routes, controllers, User model, JWT middleware.
   - `quiz-service/src/`: Quiz CRUD, Question models, search.
   - `attempt-service/src/`: Attempt evaluation, scoring, attempt history routes.
-  - `social-service/src/`: Explore feed, aggregation pipeline, social graph.
+  - `social-feed-service/src/`, `social-interactions-service/src/`, `social-comments-service/src/`: Social API routes.
+  - `packages/social-core/src/`: Shared Social controllers, models, and policies.
   - `admin-service/src/`: Report submission, moderation, health.
   - `message-service/src/`, `media-service/src/`, `challenge-service/src/`, `parser-service/src/`.
 - `tests/e2e/`: End-to-end opaque-box test runner and test suites (Tiers 1-4).
