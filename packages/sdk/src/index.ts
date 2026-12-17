@@ -151,6 +151,8 @@ export class QuizFocusClient {
     method: 'GET' | 'POST' | 'PATCH', path: string, schema: T, options?: RequestOptions, body?: unknown, key?: string,
   ): Promise<z.output<T>> {
     const deadline = Date.now() + this.timeoutMs;
+    // Keep Node alive until stalled token providers or custom fetches time out.
+    // AbortSignal.timeout() uses an unref'd timer in Node.
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
     const signal = options?.signal ? AbortSignal.any([options.signal, timeout.signal]) : timeout.signal;
