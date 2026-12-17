@@ -14,6 +14,7 @@ import { connectDB, getAuthDb, getQuizDb, getAttemptDb } from './config/db.js';
 import adminRoutes from './routes/admin.routes.js';
 import { errorHandler, notFoundHandler } from './middleware/error.middleware.js';
 import AdminRole, { DEFAULT_ROLES } from './models/AdminRole.model.js';
+import ModerationReport from './models/ModerationReport.model.js';
 import { csrfProtection } from './middleware/csrf.middleware.js';
 
 const app = express();
@@ -81,6 +82,7 @@ const seedDefaultRoles = async () => {
 const start = async () => {
   try {
     await connectDB();
+    await ModerationReport.init();
     await seedDefaultRoles();
 
     app.listen(env.PORT, () => {

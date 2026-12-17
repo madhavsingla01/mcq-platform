@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+
+const auditTestId = randomUUID().replaceAll('-', '');
 process.env.NODE_ENV = 'test';
 process.env.PORT = '5008';
-process.env.MONGO_URI = 'mongodb://127.0.0.1:27017/admin-tests';
-process.env.AUTH_MONGO_URI = 'mongodb://127.0.0.1:27017/auth-tests';
+process.env.MONGO_URI = `mongodb://127.0.0.1:27017/qf_admin_audit_${auditTestId}`;
+process.env.AUTH_MONGO_URI = `mongodb://127.0.0.1:27017/qf_auth_audit_${auditTestId}`;
 process.env.QUIZ_MONGO_URI = 'mongodb://127.0.0.1:27017/quiz-tests';
 process.env.ATTEMPT_MONGO_URI = 'mongodb://127.0.0.1:27017/attempt-tests';
 process.env.JWT_SECRET = 'admin-service-test-secret-at-least-32-chars!';
@@ -13,7 +17,6 @@ process.env.AUTH_SERVICE_URL = 'http://127.0.0.1:5001';
 process.env.QUIZ_SERVICE_URL = 'http://127.0.0.1:5002';
 process.env.PARSER_SERVICE_URL = 'http://127.0.0.1:5003';
 process.env.ATTEMPT_SERVICE_URL = 'http://127.0.0.1:5004';
-process.env.SOCIAL_SERVICE_URL = 'http://127.0.0.1:5005';
 process.env.MESSAGE_SERVICE_URL = 'http://127.0.0.1:5006';
 process.env.MEDIA_SERVICE_URL = 'http://127.0.0.1:5007';
 process.env.CHALLENGE_SERVICE_URL = 'http://127.0.0.1:5009';
@@ -88,6 +91,7 @@ test('hasAdminPermission and routes enforce RBAC hierarchy', async () => {
     const cases: ReadonlyArray<readonly [string, number]> = [
       ['/admin/health', 200],
       ['/admin/overview', 401],
+      ['/admin/session', 401],
       ['/admin/users', 401],
       ['/admin/content', 401],
       ['/admin/reports', 401],
@@ -113,4 +117,72 @@ test('admin AppError generates standard error responses', () => {
   const forbidden = new AppError('Insufficient admin permissions', 403);
   assert.equal(forbidden.statusCode, 403);
   assert.equal(forbidden.status, 'fail');
+});
+
+test('security audit records are permission-scoped, read-only, and filtered by expiry', async t => {
+  const { connectDB, getAuthDb } = await import('../src/config/db.js');
+  const { default: AdminMembership } = await import('../src/models/AdminMembership.model.js');
+  const { default: AdminRole } = await import('../src/models/AdminRole.model.js');
+  const { default: router } = await import('../src/routes/admin.routes.js');
+  const { default: express } = await import('express');
+  const { errorHandler } = await import('../src/middleware/error.middleware.js');
+  const { default: env } = await import('../src/config/env.js');
+
+  const primary = await connectDB();
+  const auth = getAuthDb();
+  assert.ok(auth);
+  t.after(async () => {
+    await Promise.all([primary.connection.dropDatabase(), auth.dropDatabase()]);
+    await primary.disconnect();
+  });
+  await auth.asPromise();
+  assert.ok(auth.db);
+  const events = auth.db.collection('authsecurityaudits');
+  const accounts = auth.db.collection('users');
+  const current = new Date();
+  const actorId = new Types.ObjectId();
+  await events.insertMany([
+    { event: 'login', outcome: 'succeeded', actorId: String(actorId), createdAt: current, expiresAt: new Date(Date.now() + 60000), extraData: 'internal-only' },
+    { event: 'login', outcome: 'denied', createdAt: current, expiresAt: new Date(0) },
+    { event: 'logout', outcome: 'revoked', createdAt: current, expiresAt: new Date(Date.now() + 60000) },
+  ]);
+  await AdminRole.create([
+    { name: 'Security reader', slug: 'audit-reader', permissions: ['view_audit_logs'] },
+    { name: 'Report reviewer', slug: 'report-reviewer', permissions: ['manage_reports'] },
+  ]);
+  async function actor(roleSlug: string) {
+    const id = new Types.ObjectId();
+    const sid = randomUUID();
+    await accounts.insertOne({
+      _id: id, isActive: true, role: 'user', tokenVersion: 0,
+      sessions: [{ sessionId: sid, expiresAt: new Date(Date.now() + 60000) }],
+    });
+    await AdminMembership.create({ userId: id, roleSlugs: [roleSlug] });
+    return jwt.sign({ id: String(id), sid, tokenVersion: 0 }, env.JWT_SECRET, { expiresIn: '1m', algorithm: 'HS256' });
+  }
+  const [reader, reviewer] = await Promise.all([actor('audit-reader'), actor('report-reviewer')]);
+
+  const app = express();
+  app.use('/admin', router, (_req, res) => { res.sendStatus(404); });
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.close(); });
+  const address = server.address();
+  assert.ok(address && typeof address !== 'string');
+  const url = `http://127.0.0.1:${address.port}/admin/audit-logs?source=security&action=login`;
+  assert.equal((await fetch(url)).status, 401);
+  assert.equal((await fetch(url, { headers: { Authorization: `Bearer ${reviewer}` } })).status, 403);
+  const headers = { Authorization: `Bearer ${reader}` };
+  const response = await fetch(url, { headers });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'private, no-store');
+  const body = await response.json();
+  assert.equal(body.data.pagination.total, 1);
+  assert.equal(body.data.logs[0].actorId, String(actorId));
+  assert.equal(body.data.logs[0].reason, 'succeeded');
+  assert.equal(JSON.stringify(body).includes('internal-only'), false);
+  assert.equal((await fetch(url, { headers, method: 'DELETE' })).status, 404);
+  assert.equal((await fetch(url, { headers, method: 'PATCH' })).status, 404);
+  assert.equal(await events.countDocuments(), 3);
 });

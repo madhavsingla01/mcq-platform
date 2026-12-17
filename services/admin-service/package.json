@@ -6,12 +6,13 @@
   "scripts": {
     "dev": "nodemon --watch src --ext ts,json --exec \"npm run build && npm start\"",
     "start": "node dist/server.js",
-    "test": "tsc -p tsconfig.test.json && node --test dist/test-build/tests/admin.test.js",
+    "test": "tsc -p tsconfig.test.json && node --test \"dist/test-build/tests/*.test.js\"",
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "build": "tsc -p tsconfig.json",
     "pretest": "npm run build"
   },
   "dependencies": {
+    "@quizfocus/contracts": "file:../../contracts",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^16.4.0",

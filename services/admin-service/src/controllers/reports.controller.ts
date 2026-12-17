@@ -164,6 +164,7 @@ export const resolveReport = catchAsync(async (req, res) => {
 
   const report = await ModerationReport.findById(id);
   if (!report) throw new AppError('Report not found', 404);
+  if (report.targetType === 'marketplace_listing') throw new AppError('Use the versioned Marketplace case workflow to resolve this report', 409);
 
   const actsOnQuiz = action === 'restricted' && (report.targetType === 'quiz' || report.targetType === 'challenge');
   const actsOnUser = action === 'suspended' && report.targetType === 'user';

@@ -14,7 +14,7 @@ const moderationReportSchema = new mongoose.Schema(
     targetType: {
       type: String,
       required: true,
-      enum: ['quiz', 'challenge', 'user', 'comment', 'question', 'feedback'],
+      enum: ['quiz', 'challenge', 'user', 'comment', 'question', 'feedback', 'marketplace_listing'],
       index: true,
     },
     targetId: {
@@ -84,12 +84,28 @@ const moderationReportSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    listingComplaintKey: { type: String },
+    appeals: { type: [new mongoose.Schema({
+      statement: { type: String, required: true, maxlength: 2000 }, submittedAt: { type: Date, required: true },
+      outcome: { type: String, enum: ['pending', 'accepted', 'rejected'], default: 'pending' },
+      notes: { type: String, maxlength: 500, default: '' }, decidedAt: { type: Date, default: null },
+    }, { _id: false })], default: [] },
+    marketplaceHistory: { type: [new mongoose.Schema({
+      actorId: { type: mongoose.Schema.Types.ObjectId, required: true }, action: { type: String, required: true },
+      notes: { type: String, maxlength: 500, default: '' }, occurredAt: { type: Date, required: true },
+    }, { _id: false })], default: [] },
+    marketplaceNotice: { type: new mongoose.Schema({
+      eventId: { type: String, required: true }, caseId: { type: String, required: true },
+      decision: { type: String, enum: ['report_resolved', 'appeal_accepted', 'appeal_rejected'], required: true },
+      notes: { type: String, required: true, maxlength: 500 },
+    }, { _id: false }), default: null },
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 moderationReportSchema.index({ status: 1, createdAt: -1 });
 moderationReportSchema.index({ targetType: 1, targetId: 1, status: 1 });
+moderationReportSchema.index({ listingComplaintKey: 1 }, { unique: true, sparse: true });
 
 const ModerationReport = mongoose.model('ModerationReport', moderationReportSchema);
 export default ModerationReport;

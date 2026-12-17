@@ -26,7 +26,6 @@ const serviceUrls = {
   quiz: required('QUIZ_SERVICE_URL'),
   parser: required('PARSER_SERVICE_URL'),
   attempt: required('ATTEMPT_SERVICE_URL'),
-  social: required('SOCIAL_SERVICE_URL'),
   message: required('MESSAGE_SERVICE_URL'),
   media: required('MEDIA_SERVICE_URL'),
   challenge: required('CHALLENGE_SERVICE_URL'),

@@ -36,6 +36,7 @@ function readError(value: unknown) {
   if ('name' in err && err.name === 'CastError') {
     return new AppError(`Invalid identifier: ${'value' in err ? String(err.value) : ''}`, 400);
   }
+  if ('name' in err && err.name === 'VersionError') return new AppError('This report changed. Refresh before trying again.', 409);
   if ('code' in err && err.code === 11000) return new AppError('A record with the specified unique key already exists', 409);
   if ('name' in err && ['JsonWebTokenError', 'TokenExpiredError'].includes(String(err.name))) {
     return new AppError('Invalid or expired authentication token', 401);

@@ -21,6 +21,9 @@ import {
 } from '../controllers/reports.controller.js';
 import { listAuditLogs } from '../controllers/audit.controller.js';
 import { getSystemHealth } from '../controllers/system.controller.js';
+import { requireAdminUser } from '../middleware/request.js';
+import { submitMarketplaceReport, ownerMarketplaceReports, appealMarketplaceReport, appealMarketplaceRestriction, listMarketplaceReports,
+  decideMarketplaceReport, retryMarketplaceNotice, marketplaceNoticeProof } from '../controllers/marketplace-reports.controller.js';
 
 const router = Router();
 
@@ -35,9 +38,21 @@ router.get('/health', (req, res) => {
 
 // Report submission (can be called by authenticated users or admins)
 router.post('/reports/submit', optionalAuth, submitReport);
+router.post('/marketplace/reports', optionalAuth, submitMarketplaceReport);
+router.get('/marketplace/reports/owned', optionalAuth, ownerMarketplaceReports);
+router.post('/marketplace/reports/restriction-appeal', optionalAuth, appealMarketplaceRestriction);
+router.post('/marketplace/reports/:id/appeal', optionalAuth, appealMarketplaceReport);
 
 // All routes below require Admin authentication
 router.use(protectAdmin);
+
+// Evaluated against current Auth sessions and current role memberships on every call.
+router.get('/session', (req, res) => {
+  const actor = requireAdminUser(req);
+  res.set('Cache-Control', 'private, no-store').json({ success: true, data: {
+    actorId: String(actor._id), permissions: [...new Set(actor.permissions)].sort(),
+  } });
+});
 
 // Dashboard Overview
 router.get('/overview', getDashboardOverview);
@@ -57,6 +72,10 @@ router.post('/content/:id/restore', requirePermission('restrict_content'), resto
 
 // Reports Queue
 router.get('/reports', requirePermission('manage_reports'), listReports);
+router.get('/marketplace/reports', requirePermission('manage_reports'), listMarketplaceReports);
+router.post('/marketplace/reports/:id/decision', requirePermission('manage_reports'), decideMarketplaceReport);
+router.post('/marketplace/reports/:id/notify', requirePermission('manage_reports'), retryMarketplaceNotice);
+router.get('/marketplace/reports/:id/notice-proof', requirePermission('manage_reports'), marketplaceNoticeProof);
 router.post('/reports/:id/resolve', requirePermission('manage_reports'), resolveReport);
 
 // Audit Logs
