@@ -30,7 +30,6 @@ services:
       - QUIZ_SERVICE_URL=http://quiz-service:5002
       - PARSER_SERVICE_URL=http://parser-service:5003
       - ATTEMPT_SERVICE_URL=http://attempt-service:5004
-      - SOCIAL_SERVICE_URL=http://social-service:5005
       - SOCIAL_FEED_SERVICE_URL=http://social-feed-service:5010
       - SOCIAL_INTERACTIONS_SERVICE_URL=http://social-interactions-service:5011
       - SOCIAL_COMMENTS_SERVICE_URL=http://social-comments-service:5012
@@ -40,12 +39,12 @@ services:
       - CHALLENGE_SERVICE_URL=http://challenge-service:5009
       - MARKETPLACE_SERVICE_URL=http://marketplace-service:5013
       - AI_INTEGRATION_SERVICE_URL=http://ai-integration-service:5014
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
     depends_on:
       - auth-service
       - quiz-service
       - parser-service
       - attempt-service
-      - social-service
       - social-feed-service
       - social-interactions-service
       - social-comments-service
@@ -55,13 +54,14 @@ services:
       - challenge-service
       - marketplace-service
       - ai-integration-service
+      - analytics-service
     restart: unless-stopped
 
   # ── Service 1: Auth & User Profiles ──
   auth-service:
     build:
-      context: ./services/auth-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/auth-service/Dockerfile
     container_name: mcq-auth-service
     expose:
       - "5001"
@@ -77,6 +77,18 @@ services:
       - JWT_EXPIRES_IN=15m
       - JWT_REFRESH_EXPIRES_IN=7d
       - AUTH_TRUST_PROXY_HOPS=1
+      - MEDIA_SERVICE_URL=http://media-service:5007
+      - AUTH_EMAIL_DELIVERY_URL=${AUTH_EMAIL_DELIVERY_URL:-}
+      - SOCIAL_FEED_SERVICE_URL=http://social-feed-service:5010
+      - AUTH_EMAIL_DELIVERY_KEY=${AUTH_EMAIL_DELIVERY_KEY:-}
+      - AUTH_TERMS_VERSION=${AUTH_TERMS_VERSION:-}
+      - AUTH_TERMS_URL=${AUTH_TERMS_URL:-}
+      - AUTH_PRIVACY_VERSION=${AUTH_PRIVACY_VERSION:-}
+      - AUTH_PRIVACY_URL=${AUTH_PRIVACY_URL:-}
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_AUTH_INGEST_KEY=${ANALYTICS_AUTH_INGEST_KEY:-}
+      - AUTH_SECURITY_AUDIT_RETENTION_DAYS=${AUTH_SECURITY_AUDIT_RETENTION_DAYS:-90}
+      - AUTH_ACCOUNT_CLEANUP_INTERVAL_MS=${AUTH_ACCOUNT_CLEANUP_INTERVAL_MS:-5000}
     depends_on:
       mongo:
         condition: service_healthy
@@ -85,18 +97,21 @@ services:
   # ── Service 2: Quiz & Question Core ──
   quiz-service:
     build:
-      context: ./services/quiz-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/quiz-service/Dockerfile
     container_name: mcq-quiz-service
     expose:
       - "5002"
     volumes:
-      - uploads-data:/app/src/uploads
+      - uploads-data:/app/services/quiz-service/src/uploads
     environment:
       - INTEGRATION_DELEGATION_SECRET=${INTEGRATION_DELEGATION_SECRET:-}
+      - MEDIA_REFERENCE_DELEGATION_SECRET=${MEDIA_REFERENCE_DELEGATION_SECRET:-}
       - MEDIA_SERVICE_URL=http://media-service:5007
       - ATTEMPT_SERVICE_URL=http://attempt-service:5004
       - PORT=5002
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_QUIZ_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
@@ -115,13 +130,14 @@ services:
   # ── Service 3: Ingestion & Smart Parser ──
   parser-service:
     build:
-      context: ./services/parser-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/parser-service/Dockerfile
     container_name: mcq-parser-service
     expose:
       - "5003"
     volumes:
-      - uploads-data:/app/src/uploads
+      - uploads-data:/app/services/parser-service/src/uploads
+      - uploads-data:/app/media-storage:ro
     environment:
       - PORT=5003
       - NODE_ENV=production
@@ -129,6 +145,7 @@ services:
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in the root .env file}
+      - MEDIA_EDUCATIONAL_STORAGE_PATH=/app/media-storage/media-assets
       - MAX_FILE_SIZE_GUEST=20480
       - MAX_FILE_SIZE_AUTH=10485760
       - MAX_IMPORT_ROWS=${MAX_IMPORT_ROWS:?Set MAX_IMPORT_ROWS in the root .env file}
@@ -148,41 +165,13 @@ services:
       - "5004"
     environment:
       - PORT=5004
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_ATTEMPT_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in the root .env file}
-      - MAX_FILE_SIZE_GUEST=20480
-      - MAX_FILE_SIZE_AUTH=10485760
-      - MAX_IMPORT_ROWS=${MAX_IMPORT_ROWS:?Set MAX_IMPORT_ROWS in the root .env file}
-      - CACHE_DEFAULT_TTL_MS=${CACHE_DEFAULT_TTL_MS:?Set CACHE_DEFAULT_TTL_MS in the root .env file}
-      - CACHE_SHORT_TTL_MS=${CACHE_SHORT_TTL_MS:?Set CACHE_SHORT_TTL_MS in the root .env file}
-    depends_on:
-      mongo:
-        condition: service_healthy
-    restart: unless-stopped
-
-  # ── Service 5: Social & Community ──
-  social-service:
-    build:
-      context: ./services/social-service
-      dockerfile: Dockerfile
-    container_name: mcq-social-service
-    expose:
-      - "5005"
-    environment:
-      - PORT=5005
-      - MESSAGE_SERVICE_URL=http://message-service:5006
-      - NODE_ENV=production
-      - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
-      - MONGO_URI=mongodb://mongo:27017/mcq-platform
-      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
-      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET:?Set JWT_REFRESH_SECRET in the root .env file}
-      - MAX_FILE_SIZE_GUEST=20480
-      - MAX_FILE_SIZE_AUTH=10485760
-      - MAX_IMPORT_ROWS=${MAX_IMPORT_ROWS:?Set MAX_IMPORT_ROWS in the root .env file}
-      - CACHE_DEFAULT_TTL_MS=${CACHE_DEFAULT_TTL_MS:?Set CACHE_DEFAULT_TTL_MS in the root .env file}
     depends_on:
       mongo:
         condition: service_healthy
@@ -198,6 +187,9 @@ services:
       - "5010"
     environment:
       - PORT=5010
+      - MARKETPLACE_NOTIFICATION_SIGNING_KEY=${MARKETPLACE_NOTIFICATION_SIGNING_KEY:-}
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_SOCIAL_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
@@ -221,6 +213,8 @@ services:
       - "5011"
     environment:
       - PORT=5011
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_SOCIAL_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
@@ -247,6 +241,8 @@ services:
       - "5012"
     environment:
       - PORT=5012
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_SOCIAL_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
@@ -283,14 +279,15 @@ services:
   # ── Service 10: Image Processing & Delivery ──
   media-service:
     build:
-      context: ./services/media-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/media-service/Dockerfile
     container_name: mcq-media-service
     expose:
       - "5007"
     volumes:
       - uploads-data:/app/media-storage
     environment:
+      - MEDIA_REFERENCE_DELEGATION_SECRET=${MEDIA_REFERENCE_DELEGATION_SECRET:-}
       - MEDIA_CONTENT_MONGO_URI=mongodb://mongo:27017/mcq-platform
       - PORT=5007
       - NODE_ENV=production
@@ -298,6 +295,7 @@ services:
       - MONGO_URI=mongodb://mongo:27017/mcq_media
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       - MEDIA_STORAGE_PATH=/app/media-storage/media-assets
+      - PARSER_SERVICE_URL=http://parser-service:5003
       - MEDIA_MAX_FILE_SIZE=12582912
     depends_on:
       mongo:
@@ -307,8 +305,8 @@ services:
   # ── Service 11: Administrative Control Center ──
   admin-service:
     build:
-      context: ./services/admin-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/admin-service/Dockerfile
     container_name: mcq-admin-service
     expose:
       - "5008"
@@ -322,13 +320,13 @@ services:
       - ATTEMPT_MONGO_URI=mongodb://mongo:27017/mcq-platform
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
       - ADMIN_EMAIL=${ADMIN_EMAIL:?Set ADMIN_EMAIL in the root .env file}
+      - MARKETPLACE_SERVICE_URL=http://marketplace-service:5013
       - HEALTH_CHECK_TIMEOUT_MS=2500
       - GATEWAY_URL=http://api-gateway:5000
       - AUTH_SERVICE_URL=http://auth-service:5001
       - QUIZ_SERVICE_URL=http://quiz-service:5002
       - PARSER_SERVICE_URL=http://parser-service:5003
       - ATTEMPT_SERVICE_URL=http://attempt-service:5004
-      - SOCIAL_SERVICE_URL=http://social-service:5005
       - MESSAGE_SERVICE_URL=http://message-service:5006
       - MEDIA_SERVICE_URL=http://media-service:5007
       - CHALLENGE_SERVICE_URL=http://challenge-service:5009
@@ -348,6 +346,8 @@ services:
     environment:
       - INTEGRATION_DELEGATION_SECRET=${INTEGRATION_DELEGATION_SECRET:-}
       - PORT=5009
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_CHALLENGE_INGEST_KEY:-}
       - NODE_ENV=production
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
@@ -364,13 +364,18 @@ services:
   # ── Service 13: Marketplace Service ──
   marketplace-service:
     build:
-      context: ./services/marketplace-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/marketplace-service/Dockerfile
     container_name: mcq-marketplace-service
     expose:
       - "5013"
     environment:
       - PORT=5013
+      - ADMIN_SERVICE_URL=http://admin-service:5008
+      - SOCIAL_FEED_SERVICE_URL=http://social-feed-service:5010
+      - MARKETPLACE_NOTIFICATION_SIGNING_KEY=${MARKETPLACE_NOTIFICATION_SIGNING_KEY:-}
+      - ANALYTICS_SERVICE_URL=http://analytics-service:5015
+      - ANALYTICS_INGEST_KEY=${ANALYTICS_MARKETPLACE_INGEST_KEY:-}
       - NODE_ENV=production
       - MONGO_URI=mongodb://mongo:27017/mcq-platform
       - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
@@ -399,6 +404,8 @@ services:
       - INTEGRATION_GENERATION_URL=${INTEGRATION_GENERATION_URL:-}
       - INTEGRATION_GENERATION_TOKEN=${INTEGRATION_GENERATION_TOKEN:-}
       - INTEGRATION_GENERATION_DAILY_LIMIT=${INTEGRATION_GENERATION_DAILY_LIMIT:-}
+      - DRAFT_READS_PER_MINUTE=${DRAFT_READS_PER_MINUTE:-120}
+      - DRAFT_WRITES_PER_MINUTE=${DRAFT_WRITES_PER_MINUTE:-30}
       - INTEGRATION_DELEGATION_SECRET=${INTEGRATION_DELEGATION_SECRET:-}
       - PORT=5014
       - NODE_ENV=production
@@ -415,6 +422,63 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  analytics-mongo:
+    image: mongo:7
+    command: ["mongod", "--replSet", "quizfocusAnalytics", "--bind_ip_all"]
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - analytics-mongo-data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >
+          try { rs.status(); } catch (error) {
+            if (error.code !== 94) throw error;
+            rs.initiate({_id: 'quizfocusAnalytics', members: [{_id: 0, host: 'analytics-mongo:27017'}]});
+          }
+          if (!db.adminCommand({hello: 1}).isWritablePrimary) quit(1);
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  analytics-service:
+    build:
+      context: .
+      dockerfile: services/analytics-service/Dockerfile
+    expose:
+      - "5015"
+    environment:
+      - PORT=5015
+      - AUTH_SERVICE_URL=http://auth-service:5001
+      - QUIZ_SERVICE_URL=http://quiz-service:5002
+      - ATTEMPT_SERVICE_URL=http://attempt-service:5004
+      - MARKETPLACE_SERVICE_URL=http://marketplace-service:5013
+      - ANALYTICS_STUDIO_HISTORY_DB=${ANALYTICS_STUDIO_HISTORY_DB:-}
+      - CLIENT_URL=${CLIENT_URL:?Set CLIENT_URL in the root .env file}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in the root .env file}
+      - MONGO_URI=${ANALYTICS_MONGO_URI:-mongodb://analytics-mongo:27017/quizfocus_analytics?replicaSet=quizfocusAnalytics}
+      - ANALYTICS_ATTEMPT_INGEST_KEY=${ANALYTICS_ATTEMPT_INGEST_KEY:-}
+      - ANALYTICS_CHALLENGE_INGEST_KEY=${ANALYTICS_CHALLENGE_INGEST_KEY:-}
+      - ANALYTICS_MARKETPLACE_INGEST_KEY=${ANALYTICS_MARKETPLACE_INGEST_KEY:-}
+      - ANALYTICS_QUIZ_INGEST_KEY=${ANALYTICS_QUIZ_INGEST_KEY:-}
+      - ANALYTICS_SOCIAL_INGEST_KEY=${ANALYTICS_SOCIAL_INGEST_KEY:-}
+      - ANALYTICS_AUTH_INGEST_KEY=${ANALYTICS_AUTH_INGEST_KEY:-}
+    depends_on:
+      analytics-mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5015/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 volumes:
   mongo-data:
+  analytics-mongo-data:
   uploads-data:

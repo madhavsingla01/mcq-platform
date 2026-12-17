@@ -1,0 +1,17 @@
+services:
+  auth-service:
+    environment:
+      - AUTH_EMAIL_SMTP_HOST=mailpit
+      - AUTH_EMAIL_SMTP_PORT=1025
+      - AUTH_EMAIL_SMTP_SECURE=false
+      - AUTH_EMAIL_SMTP_FROM=QuizFocus <noreply@quizfocus.local>
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: mcq-mailpit
+    ports:
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped

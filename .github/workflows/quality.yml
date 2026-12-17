@@ -47,7 +47,7 @@ jobs:
             services/social-comments-service/package-lock.json
             services/social-feed-service/package-lock.json
             services/social-interactions-service/package-lock.json
-            services/social-service/package-lock.json
+            packages/social-core/package-lock.json
 
       - name: Install locked dependencies
         shell: bash
@@ -57,6 +57,7 @@ jobs:
             . \
             contracts \
             packages/sdk \
+            packages/social-core \
             apps/desktop-web \
             apps/mobile-web \
             services/admin-service \
@@ -72,11 +73,16 @@ jobs:
             services/quiz-service \
             services/social-comments-service \
             services/social-feed-service \
-            services/social-interactions-service \
-            services/social-service
+            services/social-interactions-service
           do
             (cd "$package" && npm ci)
           done
+
+      - name: Check maintained documentation and load-runner reporting
+        run: npm run maintenance:check && npm run test:load:regression
+
+      - name: Check shared navigation styles and theme behavior
+        run: npm run contracts:build && npm run check:design-ui && npm run test:design-ui
 
       - name: Run unit, component, accessibility, and build checks
         env:
@@ -93,7 +99,7 @@ jobs:
           echo "deb [ arch=amd64 signed-by=/usr/share/keyrings/mongodb-server-8.0.gpg ] https://repo.mongodb.org/apt/ubuntu noble/mongodb-org/8.0 multiverse" \
             | sudo tee /etc/apt/sources.list.d/mongodb-org-8.0.list >/dev/null
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends mongodb-org-server ffmpeg
+          sudo apt-get install --yes --no-install-recommends mongodb-org-server ffmpeg openssl
           /usr/bin/mongod --version
           ffmpeg -version
 
@@ -109,6 +115,11 @@ jobs:
         env:
           MONGOD_BINARY: /usr/bin/mongod
         run: npm run test:media
+
+      - name: Run HTTPS integration and replica verification
+        env:
+          MONGOD_BINARY: /usr/bin/mongod
+        run: npm run test:integration:remote
 
       - name: Audit locked dependencies
         run: npm run security:audit
