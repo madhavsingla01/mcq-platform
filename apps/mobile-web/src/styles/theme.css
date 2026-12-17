@@ -1,37 +1,37 @@
 /* QuizFocus Mobile Design System & Polish Tokens */
 
 :root {
-  /* Color System */
-  --bg-base: #000000;
-  --bg-surface: #101012;
-  --bg-elevated: #18181b;
-  --bg-card: #121214;
-  --bg-subtle: #1c1c1f;
-  --bg-highlight: #26262b;
+  /* Color System — Unified Semantic Aliases */
+  --bg-base: var(--color-bg);
+  --bg-surface: var(--color-surface);
+  --bg-elevated: var(--color-surface-alt);
+  --bg-card: var(--color-card);
+  --bg-subtle: var(--color-surface-hover);
+  --bg-highlight: var(--color-surface-highlight);
   
-  --color-accent: #ff4500;
-  --color-accent-subtle: rgba(255, 69, 0, 0.12);
-  --color-accent-hover: #ff571a;
+  --color-accent: var(--color-primary);
+  --color-accent-subtle: var(--color-primary-light);
+  --color-accent-hover: var(--color-primary-hover);
   
-  --color-success: #30d158;
-  --color-success-subtle: rgba(48, 209, 88, 0.12);
-  --color-warning: #ffd60a;
-  --color-warning-subtle: rgba(255, 214, 10, 0.12);
-  --color-danger: #ff453a;
-  --color-danger-subtle: rgba(255, 69, 58, 0.12);
-  --color-info: #0a84ff;
-  --color-info-subtle: rgba(10, 132, 255, 0.12);
+  --color-success: var(--color-success);
+  --color-success-subtle: var(--color-success-light);
+  --color-warning: var(--color-warning);
+  --color-warning-subtle: var(--color-warning-light);
+  --color-danger: var(--color-danger);
+  --color-danger-subtle: var(--color-danger-light);
+  --color-info: var(--color-info);
+  --color-info-subtle: var(--color-info-light);
 
-  --color-text: #f4f4f5;
-  --color-text-secondary: #a1a1aa;
-  --color-text-muted: #71717a;
-  --color-text-dim: #52525b;
+  --color-text: var(--color-text);
+  --color-text-secondary: var(--color-text-secondary);
+  --color-text-muted: var(--color-text-muted);
+  --color-text-dim: var(--color-text-dim);
 
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-subtle: rgba(255, 255, 255, 0.05);
-  --color-border-active: rgba(255, 69, 0, 0.5);
+  --color-border: var(--color-border);
+  --color-border-subtle: var(--color-border-light);
+  --color-border-active: var(--color-border-strong);
 
-  /* Apple G2 Continuous Curvature */
+  /* Apple G2 Continuous Curvature Scale */
   --radius-xs: 6px;
   --radius-sm: 10px;
   --radius-control: 14px;
@@ -61,6 +61,62 @@
   
   --header-height: 54px;
   --tabbar-height: 64px;
+}
+
+/* ==========================================================================
+   Universal User Media Preservation Rules (Milestone 1 / R3 & AC)
+   Ensures user photos, avatars, videos, canvas renders, and document previews
+   remain authentic and are NEVER inverted, recolored, or blend-altered in any
+   theme (including High Contrast, Midnight, or OS forced-colors mode).
+   ========================================================================== */
+
+img,
+video,
+canvas,
+picture,
+audio,
+.qf-media-image,
+.qf-media-player,
+.avatar-img,
+.user-avatar,
+.tab-avatar,
+.sheet-avatar,
+.mobile-top-avatar,
+.creator-avatar,
+.contest-avatar,
+.frequent-avatar-img,
+.connection-row-img,
+.settings-sidebar-avatar-img,
+.yt-avatar-img,
+.cover-img-preview,
+.mini-cover-thumb,
+.q-media-img,
+.chat-preview-pdf canvas,
+[data-preserve-media] {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  forced-color-adjust: none !important;
+  color-scheme: normal !important;
+}
+
+/* Explicit high-contrast theme immunity */
+[data-theme="high-contrast"] img,
+[data-theme="high-contrast"] video,
+[data-theme="high-contrast"] canvas,
+[data-theme="high-contrast"] picture,
+[data-theme="high-contrast"] .qf-media-image,
+[data-theme="high-contrast"] .avatar-img,
+[data-theme="high-contrast"] [data-preserve-media],
+html.high-contrast img,
+html.high-contrast video,
+html.high-contrast canvas,
+html.high-contrast picture,
+html.high-contrast .qf-media-image,
+html.high-contrast .avatar-img,
+html.high-contrast [data-preserve-media] {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  background-color: transparent;
 }
 
 /* Global Mobile Resets */
@@ -158,11 +214,11 @@ a {
 /* Non-glowing matte accent pill/button */
 .matte-accent-btn {
   background: var(--color-accent);
-  color: #000000;
+  color: var(--color-bg);
   font-weight: 700;
   border-radius: var(--radius-pill);
   box-shadow: none; /* STRICT NO GLOW */
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--color-border);
   display: inline-flex;
   align-items: center;
   justify-content: center;

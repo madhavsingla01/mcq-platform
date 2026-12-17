@@ -13,6 +13,7 @@ const QuizAttempt = lazy(() => import('../pages/QuizAttempt/QuizAttempt'));
 const Result = lazy(() => import('../pages/Result/Result'));
 const Profile = lazy(() => import('../pages/Profile/Profile'));
 const Login = lazy(() => import('../pages/Auth/Login'));
+const PasswordRecovery = lazy(() => import('../pages/Auth/PasswordRecovery'));
 const MobileMessages = lazy(() => import('../pages/Messages/MobileMessages'));
 const MobileUploadPage = lazy(() => import('../pages/Upload/MobileUploadPage'));
 
@@ -44,6 +45,7 @@ export default function MobileRouter() {
       <Routes>
         {/* Full-screen auth page */}
         <Route path="/login" element={<Login />} />
+        <Route path="/password-recovery" element={<PasswordRecovery />} />
 
         {/* Application Shell with TopBar and BottomTabBar */}
         <Route element={<MobileShell />}>

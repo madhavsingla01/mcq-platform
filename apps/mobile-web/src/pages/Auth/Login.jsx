@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Lock, Mail, ChevronRight, Zap } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
 
@@ -95,13 +95,16 @@ export default function Login() {
         {/* Form */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+            <label htmlFor="login-email" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
               Email Address
             </label>
             <div style={{ position: 'relative' }}>
               <Mail size={18} color="var(--color-text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="email"
+                id="login-email"
+                name="email"
+                autoComplete="username"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="name@example.com"
@@ -123,13 +126,16 @@ export default function Login() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <label style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
+            <label htmlFor="login-password" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-secondary)' }}>
               Password
             </label>
             <div style={{ position: 'relative' }}>
               <Lock size={18} color="var(--color-text-muted)" style={{ position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)' }} />
               <input
                 type="password"
+                id="login-password"
+                name="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -171,6 +177,7 @@ export default function Login() {
             {isLoading ? 'Signing In...' : 'Sign In'}
           </button>
         </form>
+        <Link to="/password-recovery" style={{ display: 'grid', placeItems: 'center', minHeight: 44 }}>Forgot password?</Link>
 
         {/* Guest Continue */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'center' }}>

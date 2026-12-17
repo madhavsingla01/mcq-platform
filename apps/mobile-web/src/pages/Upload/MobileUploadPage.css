@@ -1,6 +1,6 @@
 .mobile-upload-container {
   min-height: 100dvh;
-  background: var(--bg-base, #000000);
+  background: var(--bg-base);
   padding: calc(var(--safe-top, 0px) + 12px) 16px calc(var(--safe-bottom, 0px) + 84px);
   display: flex;
   flex-direction: column;
@@ -17,9 +17,9 @@
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: var(--bg-subtle, #1c1c1f);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--color-text-secondary, #a1a1aa);
+  background: var(--bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -36,7 +36,7 @@
 .mobile-upload-title {
   font-size: 18px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
   letter-spacing: -0.02em;
 }
@@ -53,7 +53,7 @@
 
 .mobile-upload-lead {
   font-size: 14px;
-  color: var(--color-text-secondary, #a1a1aa);
+  color: var(--color-text-secondary);
   line-height: 1.45;
   margin: 0 0 10px 0;
 }
@@ -64,11 +64,11 @@
   gap: 6px;
   font-size: 11px;
   font-weight: 600;
-  color: var(--color-success, #30d158);
-  background: rgba(48, 209, 88, 0.1);
+  color: var(--color-success);
+  background: var(--color-success-light);
   padding: 4px 10px;
   border-radius: var(--radius-pill, 9999px);
-  border: 1px solid rgba(48, 209, 88, 0.2);
+  border: 1px solid var(--color-success-light);
 }
 
 /* Apple-style slide-up keyframes for bottom sheet */

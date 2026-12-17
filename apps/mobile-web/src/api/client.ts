@@ -48,7 +48,13 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (res) => res,
   (err: unknown) => {
-    return Promise.reject(axios.isAxiosError<unknown, unknown>(err) ? err.response?.data || err : err);
+    if (axios.isAxiosError<unknown, unknown>(err) && err.response) {
+      const body = err.response.data;
+      if (typeof body === 'object' && body !== null && !Array.isArray(body)) {
+        return Promise.reject({ ...body, status: err.response.status });
+      }
+    }
+    return Promise.reject(err);
   }
 );
 
@@ -164,8 +170,8 @@ export const uploadApi = {
   uploadBinary: (assetId: string, token: string, file: Blob, onProgress?: Progress) => {
     const formData = new FormData();
     formData.append('file', file);
-    return api.post(`/media/assets/${assetId}/upload?token=${token}`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+    return api.post(`/media/assets/${assetId}/upload`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data', 'x-upload-token': token },
       onUploadProgress: (e) => e.total && onProgress?.(Math.round((e.loaded * 100) / e.total)),
     });
   },
