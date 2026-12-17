@@ -1,7 +1,7 @@
 .ub-editor-card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-sm);
   padding: 22px;
 }
@@ -25,7 +25,7 @@
 .ub-inline-controls select,
 .ub-two-col select {
   height: 42px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
@@ -44,7 +44,7 @@
   width: 100%;
   min-height: 92px;
   padding: 15px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
@@ -82,7 +82,7 @@
   gap: 10px;
   padding: 8px 10px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface);
 }
 
@@ -109,7 +109,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--color-surface-alt);
   color: var(--color-text-secondary);
   font-size: 12px;
@@ -125,7 +125,7 @@
 .ub-explanation-input {
   width: 100%;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -173,15 +173,15 @@
 .ub-rating-preview {
   display: flex;
   gap: 8px;
-  color: #f59e0b;
+  color: var(--color-warning);
   flex-wrap: wrap;
 }
 
 .ub-code-box {
   min-height: 150px;
-  background: #18181b;
-  border-color: #27272a;
-  color: #f4f4f5;
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   resize: vertical;
 }
@@ -194,7 +194,7 @@
   justify-content: center;
   gap: 8px;
   border: 1px dashed var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface-alt);
   color: var(--color-text-secondary);
   text-align: center;
@@ -218,7 +218,7 @@
   width: fit-content;
   padding: 12px 16px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface-alt);
   color: var(--color-text-muted);
   font-weight: 700;
@@ -256,7 +256,7 @@
   width: 68px;
   height: 36px;
   border: 1px solid var(--color-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 0 8px;
   color: var(--color-text);
 }

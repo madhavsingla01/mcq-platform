@@ -1,3 +1,4 @@
+import IconNavigation from '../../ui/IconNavigation';
 import React, { memo, useContext, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSettingsStore } from '../../../store/settingsStore';
@@ -25,6 +26,9 @@ import {
   Zap,
   Sliders,
   Captions,
+  Contrast,
+  Monitor,
+  Type,
 } from 'lucide-react';
 
 const getMenuPosition = () => {
@@ -264,50 +268,19 @@ function SettingsDrawer({ collaboration }) {
             icon={Palette}
           >
             <SettingsRow className="settings-drawer-row settings-drawer-row--stacked" title="Theme Mode">
-              <div className="settings-drawer-segmented" role="group" aria-label="Theme mode">
-                {[
-                  { id: 'dark', label: 'Dark', icon: Moon },
-                  { id: 'oled', label: 'OLED', icon: Moon },
-                  { id: 'light', label: 'Light', icon: Sun },
-                ].map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      playAudioFeedback('click');
-                      updatePreference('theme', id);
-                    }}
-                    className={`settings-drawer-segmented-button ${theme === id ? 'active' : ''}`}
-                    aria-pressed={theme === id}
-                  >
-                    <Icon size={11} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
+              <IconNavigation label="Theme mode" selectedId={theme}
+                onSelect={id => { playAudioFeedback('click'); updatePreference('theme', id); }}
+                items={[{ id: 'black', label: 'Black', icon: <Moon /> },
+                  { id: 'light', label: 'Light', icon: <Sun /> },
+                  { id: 'midnight', label: 'Midnight', icon: <Moon /> },
+                  { id: 'high-contrast', label: 'High contrast', icon: <Contrast /> },
+                  { id: 'system', label: 'System', icon: <Monitor /> }]} />
             </SettingsRow>
 
             <SettingsRow className="settings-drawer-row settings-drawer-row--stacked" title="Font Size">
-              <div className="settings-drawer-segmented settings-drawer-segmented-small" role="group" aria-label="Font size">
-                {[
-                  ['sm', 'Small'],
-                  ['md', 'Medium'],
-                  ['lg', 'Large'],
-                ].map(([val, label]) => (
-                  <button
-                    key={val}
-                    type="button"
-                    onClick={() => {
-                      playAudioFeedback('click');
-                      setFontSize(val);
-                    }}
-                    className={`settings-drawer-segmented-button settings-drawer-segmented-button-small ${fontSize === val ? 'active' : ''}`}
-                    aria-pressed={fontSize === val}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <IconNavigation label="Font size" selectedId={fontSize}
+                onSelect={value => { playAudioFeedback('click'); setFontSize(value); }}
+                items={['sm', 'md', 'lg'].map((id, index) => ({ id, label: ['Small', 'Medium', 'Large'][index], icon: <Type /> }))} />
             </SettingsRow>
 
             <SettingsRow className="settings-drawer-row" title="Fullscreen Immersion" description="Distraction-free exam viewport">

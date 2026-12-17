@@ -2,21 +2,16 @@ import AccessibleMedia from '../../media/AccessibleMedia';
 import { memo, useMemo, useEffect, useLayoutEffect, useRef, useId, useState } from 'react';
 import { useQuizStore } from '../../../store/quizStore';
 import { useSettingsStore } from '../../../store/settingsStore';
-import ReactMarkdown from 'react-markdown';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+import MarkdownMath from '../../markdown/MarkdownMath';
 import OptionCard from '../options/OptionCard';
 import { Button } from '../../ui';
-import 'katex/dist/katex.min.css';
 import { CheckCircle2, XCircle } from 'lucide-react';
 
 const MarkdownView = memo(function MarkdownView({ content, className = '' }) {
   if (!content) return null;
   return (
     <div className={`prose max-w-none text-inherit prose-headings:text-inherit prose-p:text-inherit prose-p:my-0 prose-strong:text-inherit prose-code:text-inherit prose-p:leading-relaxed prose-pre:bg-zinc-800/80 prose-pre:text-zinc-100 prose-pre:border prose-pre:border-zinc-700/60 ${className}`}>
-      <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
-        {content}
-      </ReactMarkdown>
+      <MarkdownMath content={content} />
     </div>
   );
 });

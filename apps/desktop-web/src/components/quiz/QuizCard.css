@@ -10,7 +10,7 @@
 }
 
 .mcq-card-wrapper:focus-within {
-  z-index: 1000;
+  z-index: var(--z-dropdown);
 }
 
 /* --- Clean Rounded Quiz Card (Apple Card Materials & G2 Squircle) --- */
@@ -24,8 +24,8 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  background: var(--color-surface, #121214);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-container, 14px);
   corner-shape: squircle;
   padding: var(--card-padding, 24px);
@@ -44,7 +44,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-card:hover {
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: var(--color-border-strong);
   }
 }
 
@@ -58,10 +58,10 @@
   overflow: hidden;
   pointer-events: none;
   z-index: 0;
-  border-top-right-radius: 14px;
-  border-bottom-right-radius: 14px;
+  border-top-right-radius: var(--radius-container);
+  border-bottom-right-radius: var(--radius-container);
   corner-shape: squircle;
-  mask-image: linear-gradient(to right, transparent, #000 92%);
+  mask-image: linear-gradient(to right, transparent, var(--color-bg) 92%);
 }
 
 .clean-quiz-cover-img {
@@ -78,12 +78,12 @@
   inset: 0;
   background: linear-gradient(
     to right,
-    rgba(18, 18, 20, 0.96) 0%,
-    rgba(18, 18, 20, 0.75) 30%,
-    rgba(18, 18, 20, 0.28) 46%,
-    rgba(18, 18, 20, 0) 100%
+    var(--color-modal-backdrop) 0%,
+    var(--color-modal-backdrop) 30%,
+    var(--color-modal-backdrop) 46%,
+    var(--color-modal-backdrop) 100%
   );
-  mask-image: linear-gradient(to right, #000 0%, #000 46%, transparent 100%);
+  mask-image: linear-gradient(to right, var(--color-bg) 0%, var(--color-bg) 46%, transparent 100%);
   pointer-events: none;
 }
 
@@ -117,9 +117,9 @@
   align-self: flex-start;
   padding: 2.5px 8px;
   border-radius: 9999px;
-  background: rgba(255, 69, 0, 0.12);
-  border: 1px solid rgba(255, 69, 0, 0.35);
-  color: #ff9d5c;
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
+  color: var(--color-text);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -131,7 +131,7 @@
 }
 
 .clean-quiz-algo-icon {
-  color: #FF6B00;
+  color: var(--color-text);
   flex-shrink: 0;
 }
 
@@ -151,7 +151,7 @@
 }
 
 .clean-quiz-doc-icon {
-  color: #FF4500;
+  color: var(--color-primary);
   flex-shrink: 0;
   margin-top: 3px;
 }
@@ -160,7 +160,7 @@
   font-size: 16.5px;
   font-weight: 700;
   line-height: 1.35;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
   letter-spacing: -0.015em;
   min-width: 0;
@@ -174,12 +174,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   transition: color 0.15s ease;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 8px var(--color-modal-backdrop);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-card:hover .clean-quiz-title {
-    color: #FF4500;
+    color: var(--color-primary);
   }
 }
 
@@ -191,9 +191,9 @@
   font-family: var(--font-mono, monospace);
   font-size: 11px;
   font-weight: 600;
-  color: #E5E7EB;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm, 6px);
   padding: 2px 7px;
   cursor: copy;
@@ -207,28 +207,28 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-code-badge:hover {
-    background: rgba(255, 69, 0, 0.15);
-    border-color: rgba(255, 69, 0, 0.45);
-    color: #FFFFFF;
+    background: var(--color-primary-light);
+    border-color: var(--color-primary-light);
+    color: var(--color-text);
   }
 
   .clean-quiz-code-badge:hover .code-copy-icon {
-    color: #FFFFFF;
+    color: var(--color-text);
   }
 }
 
 .clean-quiz-code-badge .code-symbol {
-  color: var(--color-primary, #FF4500);
+  color: var(--color-primary);
   font-weight: 700;
 }
 
 .clean-quiz-code-badge .code-copy-icon {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--color-surface-hover);
   transition: color 0.14s ease;
 }
 
 .clean-quiz-code-badge .code-copy-icon.success {
-  color: #10B981;
+  color: var(--color-success);
 }
 
 .clean-quiz-tags-row {
@@ -247,10 +247,10 @@
   font-weight: 600;
   letter-spacing: 0.02em;
   padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(255, 69, 0, 0.08);
-  border: 1px solid rgba(255, 69, 0, 0.35);
-  color: #FF4500;
+  border-radius: var(--radius-xs);
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
+  color: var(--color-primary);
   cursor: pointer;
   white-space: nowrap;
   touch-action: manipulation;
@@ -261,9 +261,9 @@
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-hashtag-pill:hover,
   .clean-quiz-cat-pill:hover {
-    background: #FF4500;
-    color: #000000;
-    border-color: #FF4500;
+    background: var(--color-primary);
+    color: var(--color-bg);
+    border-color: var(--color-primary);
     transform: translateY(-1px);
   }
 }
@@ -283,7 +283,7 @@
   gap: 12px;
   margin-top: 24px;
   padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid var(--color-border);
   min-width: 0;
   max-width: 100%;
 }
@@ -294,16 +294,16 @@
   gap: 8px;
   font-size: 13.5px;
   font-weight: 550;
-  color: #a1a1aa;
+  color: var(--color-text-secondary);
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 4px var(--color-modal-backdrop);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .clean-quiz-given .given-icon {
-  color: #FF4500;
+  color: var(--color-primary);
   opacity: 0.9;
 }
 
@@ -320,10 +320,10 @@
   gap: 5px;
   height: 30px;
   padding: 0 10px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #a1a1aa;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -334,9 +334,9 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-like-btn:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.2);
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+    border-color: var(--color-border);
   }
 }
 
@@ -345,9 +345,9 @@
 }
 
 .clean-quiz-like-btn.active {
-  color: #FF4500;
-  background: rgba(255, 69, 0, 0.12);
-  border-color: rgba(255, 69, 0, 0.35);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-light);
 }
 
 .clean-quiz-play-btn {
@@ -356,10 +356,10 @@
   gap: 5px;
   height: 30px;
   padding: 0 12px;
-  border-radius: 8px;
-  background: #FF4500;
-  border: 1px solid #FF4500;
-  color: #ffffff;
+  border-radius: var(--radius-control);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  color: var(--color-primary-foreground);
   font-size: 12.5px;
   font-weight: 650;
   cursor: pointer;
@@ -370,8 +370,9 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-play-btn:hover {
-    background: var(--color-primary-hover, #FF5714);
-    border-color: var(--color-primary-hover, #FF5714);
+    background: var(--color-primary-hover);
+    border-color: var(--color-primary-hover);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 2px 10px rgba(255, 69, 0, 0.4);
   }
 }
@@ -390,9 +391,9 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: #ffffff;
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -404,8 +405,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .mcq-dots-trigger-btn:hover {
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.24);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border-strong);
   }
 }
 
@@ -414,9 +415,9 @@
 }
 
 .mcq-dots-trigger-btn.active {
-  background: #FF4500;
-  border-color: #FF4500;
-  color: #ffffff;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-primary-foreground);
 }
 
 .mcq-dropdown-menu {
@@ -424,18 +425,19 @@
   top: calc(100% + 6px);
   right: 0;
   min-width: 195px;
-  background: var(--color-surface, #121214);
+  background: var(--color-surface);
   backdrop-filter: var(--material-blur);
   -webkit-backdrop-filter: var(--material-blur);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-container, 14px);
   corner-shape: squircle;
   padding: 6px;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   display: flex;
   flex-direction: column;
   gap: 2px;
-  z-index: 1001;
+  z-index: var(--z-dropdown, 1000);
   transform-origin: top right;
   animation: mcqDropIn 0.16s var(--ease-out);
 }
@@ -450,7 +452,7 @@
   background: transparent;
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 550;
   cursor: pointer;
@@ -462,8 +464,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .mcq-dropdown-item:hover {
-    background: rgba(255, 255, 255, 0.08);
-    color: #ffffff;
+    background: var(--color-surface-hover);
+    color: var(--color-text);
   }
 }
 
@@ -472,36 +474,36 @@
 }
 
 .mcq-dropdown-item.primary-action {
-  color: #FF4500;
+  color: var(--color-primary);
   font-weight: 650;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mcq-dropdown-item.primary-action:hover {
-    background: rgba(255, 69, 0, 0.12);
+    background: var(--color-primary-light);
   }
 }
 
 .mcq-dropdown-item.danger {
-  color: var(--color-danger, #EF4444);
+  color: var(--color-danger);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .mcq-dropdown-item.danger:hover {
-    background: rgba(239, 68, 68, 0.12);
+    background: var(--color-danger-light);
   }
 }
 
 .mcq-dropdown-divider {
   height: 1px;
-  background: var(--color-border-subtle, rgba(255, 255, 255, 0.08));
+  background: var(--color-border-subtle);
   margin: 4px 0;
 }
 
 @keyframes mcqDropIn {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.97);
+    transform: translateY(-4px) scale(0.95);
   }
   to {
     opacity: 1;
@@ -535,7 +537,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--color-primary, #FF4500);
+  background: var(--color-primary);
   animation: pulseDot 1.8s infinite ease-in-out;
   display: inline-block;
   flex-shrink: 0;
@@ -543,7 +545,7 @@
 
 /* ── Variant: Draft Card ── */
 .clean-quiz-card.variant-draft {
-  border-left: 3.5px solid var(--color-primary, #FF4500);
+  border-left: 3.5px solid var(--color-primary);
   min-height: 140px;
   display: flex;
   flex-direction: column;
@@ -562,7 +564,7 @@
 .draft-title {
   font-size: 15.5px;
   font-weight: 700;
-  color: #FFFFFF;
+  color: var(--color-text);
   margin: 0;
   cursor: pointer;
   line-height: 1.35;
@@ -577,7 +579,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .draft-title:hover {
-    color: var(--color-primary, #FF4500);
+    color: var(--color-primary);
   }
 }
 
@@ -591,140 +593,24 @@
 .draft-category-pill {
   font-size: 11px;
   font-weight: 600;
-  color: #ff9d5c;
-  background: rgba(255, 69, 0, 0.1);
+  color: var(--color-text);
+  background: var(--color-primary-light);
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .draft-readiness-pill {
   font-size: 11px;
   font-weight: 600;
-  color: #A1A1AA;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .draft-edited-time {
   font-size: 11.5px;
-  color: #71717A;
-}
-
-/* ── Variant: Attempt (In-Progress) Card ── */
-.clean-quiz-card.variant-attempt {
-  border-left: 3px solid var(--color-primary, #FF4500);
-  min-height: 140px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.progress-card-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.progress-badge {
-  font-size: 10.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  background: rgba(255, 69, 0, 0.12);
-  color: var(--color-primary, #FF4500);
-  padding: 2px 8px;
-  border-radius: 4px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.progress-time {
-  font-size: 11.5px;
-  color: #9CA3AF;
-}
-
-.progress-title {
-  font-size: 15px;
-  font-weight: 700;
-  color: #FFFFFF;
-  margin: 0;
-  cursor: pointer;
-  line-height: 1.35;
-  transition: color 0.15s ease;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .progress-title:hover {
-    color: var(--color-primary, #FF4500);
-  }
-}
-
-.progress-bar-container {
-  width: 100%;
-  height: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 9999px;
-  overflow: hidden;
-}
-
-.progress-bar-fill {
-  height: 100%;
-  background: var(--color-primary, #FF4500);
-  border-radius: 9999px;
-  transform-origin: left;
-  transition: transform 200ms var(--ease-out);
-}
-
-.progress-card-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-top: 2px;
-}
-
-.progress-stat {
-  font-size: 12px;
-  color: #9CA3AF;
-}
-
-.progress-resume-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  border-radius: var(--radius-control, 6px);
-  corner-shape: squircle;
-  background: rgba(255, 69, 0, 0.12);
-  border: 1px solid rgba(255, 69, 0, 0.3);
-  color: var(--color-primary, #FF4500);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
-  transition: transform var(--duration-tap) var(--ease-out), background-color 140ms ease, color 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .progress-resume-btn:hover {
-    background: rgba(255, 69, 0, 0.22);
-    border-color: rgba(255, 69, 0, 0.5);
-  }
-}
-
-.progress-resume-btn:active {
-  transform: scale(0.97);
+  color: var(--color-text-muted);
 }
 
 /* ── Variant: Challenge Card ── */
@@ -745,10 +631,10 @@
 .challenge-icon-box {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   corner-shape: squircle;
-  background: #18181B;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -757,7 +643,7 @@
 .challenge-card-title {
   font-size: 14.5px;
   font-weight: 750;
-  color: #ffffff;
+  color: var(--color-text);
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -768,7 +654,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .clean-quiz-card.variant-challenge:hover .challenge-card-title {
-    color: var(--color-primary, #FF4500);
+    color: var(--color-primary);
   }
 }
 
@@ -782,30 +668,30 @@
   font-size: 10.5px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 
 .difficulty-tag.beginner {
-  background: rgba(255, 69, 0, 0.08);
-  color: #FF4500;
-  border: 1px solid rgba(255, 69, 0, 0.25);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary-light);
 }
 
 .difficulty-tag.intermediate {
-  background: rgba(245, 158, 11, 0.12);
-  color: #F59E0B;
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: var(--color-warning-light);
+  color: var(--color-warning);
+  border: 1px solid var(--color-warning-light);
 }
 
 .difficulty-tag.advanced {
-  background: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  background: var(--color-danger-light);
+  color: var(--color-danger);
+  border: 1px solid var(--color-danger-light);
 }
 
 .duration-tag {
   font-size: 11.5px;
-  color: #71717a;
+  color: var(--color-text-muted);
 }
 
 .challenge-card-footer {
@@ -820,7 +706,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #a1a1aa;
+  color: var(--color-text-secondary);
 }
 
 .challenge-actions {
@@ -832,7 +718,7 @@
 .btn-icon-bookmark {
   background: transparent;
   border: none;
-  color: #71717a;
+  color: var(--color-text-muted);
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -845,7 +731,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-icon-bookmark:hover {
-    color: #ffffff;
+    color: var(--color-text);
   }
 }
 
@@ -854,16 +740,16 @@
 }
 
 .btn-icon-bookmark.active {
-  color: var(--color-primary, #FF4500);
+  color: var(--color-primary);
 }
 
 .btn-circle-play {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: var(--color-primary, #FF4500);
+  background: var(--color-primary);
   border: none;
-  color: #ffffff;
+  color: var(--color-primary-foreground);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -875,7 +761,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-circle-play:hover {
-    background: var(--color-primary-hover, #FF5714);
+    background: var(--color-primary-hover);
     transform: scale(1.05);
   }
 }

@@ -11,6 +11,7 @@ import {
   loadAttemptSnapshot,
 } from '../utils/quizSession';
 import { reconcileAttemptSnapshot } from '../utils/attemptSnapshot';
+import { consumeQuizAttribution } from '../utils/quizAttribution';
 
 const getAttemptHeaders = (clientSessionId, sharedSessionId) => {
   const headers = {
@@ -31,6 +32,7 @@ const getAttemptPayload = (clientSessionId, sharedSessionId) => ({
 
 export function useQuizAttemptController({
   quizId,
+  attributionId,
   enabled = true,
   collaborationContext = null,
   onSubmitted,
@@ -271,6 +273,7 @@ export function useQuizAttemptController({
         reset({ clearPersisted: true });
       }
 
+      const attribution = await consumeQuizAttribution(attributionId);
       const response = await api.post(
         `/quiz/${quizId}/attempt`,
         {
@@ -278,6 +281,7 @@ export function useQuizAttemptController({
           instantFeedback,
           timerMode,
           timeLimit,
+          ...(typeof attribution === 'string' ? { attribution } : {}),
           ...getAttemptPayload(clientSessionId, sharedSessionId),
         },
         {
@@ -305,7 +309,7 @@ export function useQuizAttemptController({
     } finally {
       setLoading(false);
     }
-  }, [attemptCollaborationContext, quizId, reset, sharedSessionId, startAttemptFromServer]);
+  }, [attemptCollaborationContext, attributionId, quizId, reset, sharedSessionId, startAttemptFromServer]);
 
   const handleResume = useCallback(() => {
     setQuizEntered(true);

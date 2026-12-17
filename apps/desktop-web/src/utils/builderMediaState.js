@@ -19,7 +19,13 @@ export function fillBuilderOptions(question, entries, byPosition = false) {
 export function withMediaIds(question) {
   const options=question.options || [];
   const optionIds=options.map((option,index)=>question.optionIds?.[index] || option?.optionId || option?._id || newId()).map(String);
-  return {...question,optionIds,accessibilityMedia:question.accessibilityMedia || [],optionMedia:question.optionMedia || {}};
+  return {
+    ...question,
+    optionIds,
+    accessibilityMedia: question.accessibilityMedia || [],
+    explanationMedia: question.explanationMedia || [],
+    optionMedia: question.optionMedia || {},
+  };
 }
 export function reorderBuilderOption(question,from,to) {
   if(from<0 || to<0 || from>=question.options.length || to>=question.options.length) return question;

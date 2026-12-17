@@ -2,18 +2,8 @@ import { memo, useState, useRef, useEffect } from 'react';
 import { useAIStore } from '../../../store/aiStore';
 import { useQuizStore } from '../../../store/quizStore';
 import { X, Send, Sparkles, Bot, User } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+import MarkdownMath from '../../markdown/MarkdownMath';
 import api from '../../../api/axios';
-
-const renderMarkdown = (content) => (
-  <div className="prose prose-sm prose-invert max-w-none prose-p:leading-relaxed text-zinc-200">
-    <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
-      {content}
-    </ReactMarkdown>
-  </div>
-);
 
 function AIWorkspace({ collapsed = false }) {
   const { toggleOpen, messagesByQuestionId, addMessage, isTyping, setIsTyping, initExplanation } = useAIStore();
@@ -133,7 +123,9 @@ function AIWorkspace({ collapsed = false }) {
                   {msg.role === 'user' ? <User className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
                 </div>
                 <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${msg.role === 'user' ? 'bg-[#18181B] text-white border border-white/10 rounded-tr-sm' : 'bg-[#121214] border border-white/10 shadow-sm rounded-tl-sm'}`}>
-                  {renderMarkdown(msg.content)}
+                  <div className="prose prose-sm prose-invert max-w-none prose-p:leading-relaxed text-zinc-200">
+                    <MarkdownMath content={msg.content} />
+                  </div>
                 </div>
               </div>
             ))}

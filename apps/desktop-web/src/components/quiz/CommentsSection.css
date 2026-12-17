@@ -3,7 +3,7 @@
   padding: 24px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 16px;
+  border-radius: var(--radius-container, 14px);
 }
 
 .quiz-comments-header {
@@ -33,11 +33,11 @@
 
 .comment-error-alert {
   padding: 10px 14px;
-  background: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  color: #EF4444;
+  background: var(--color-danger-light);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
   font-size: 13px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   margin-bottom: 12px;
 }
 
@@ -49,18 +49,18 @@
 .new-comment-input {
   flex: 1;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
 .new-comment-input:focus {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgba(255, 69, 0, 0.12);
+  box-shadow: 0 0 0 3px var(--color-primary-light);
 }
 
 .btn-submit-comment {
@@ -68,10 +68,10 @@
   align-items: center;
   gap: 8px;
   padding: 0 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: none;
   background: var(--color-primary);
-  color: #ffffff;
+  color: var(--color-primary-foreground);
   font-size: 13px;
   font-weight: 650;
   cursor: pointer;
@@ -118,7 +118,7 @@
   color: var(--color-text-secondary);
   font-size: 14px;
   background: var(--color-surface-alt);
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: 1px dashed var(--color-border);
 }
 
@@ -210,9 +210,9 @@
   font-size: 11px;
   font-weight: 500;
   color: var(--color-primary);
-  background: rgba(255, 69, 0, 0.08);
+  background: var(--color-primary-light);
   padding: 1px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 
 .comment-dot {
@@ -244,7 +244,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
   padding: 4px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -264,8 +264,8 @@
   }
 
   .btn-comment-action.text-danger:hover {
-    color: #EF4444;
-    background: rgba(239, 68, 68, 0.12);
+    color: var(--color-danger);
+    background: var(--color-danger-light);
   }
 }
 
@@ -299,7 +299,7 @@
   background: transparent;
   border: none;
   padding: 3px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
@@ -320,12 +320,12 @@
   }
 
   .comment-pill-action.like.active:hover {
-    background: rgba(255, 69, 0, 0.1);
+    background: var(--color-primary-light);
   }
 }
 
 .comment-pill-action.like.active {
-  color: #FF4500;
+  color: var(--color-primary);
 }
 
 /* Inline reply box */
@@ -335,7 +335,7 @@
   padding: 10px 14px;
   background: var(--color-surface-alt);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -375,7 +375,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-tap, 120ms) var(--ease-out), color 140ms ease, background-color 140ms ease;
@@ -400,11 +400,11 @@
 .inline-reply-input {
   flex: 1;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
 }
 
@@ -417,10 +417,10 @@
   align-items: center;
   gap: 6px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-foreground);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -508,11 +508,11 @@
 .comment-edit-textarea {
   width: 100%;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   border: 1px solid var(--color-primary);
   background: var(--color-surface-alt);
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 16px;
   font-family: inherit;
   outline: none;
   resize: vertical;
@@ -529,10 +529,10 @@
   align-items: center;
   gap: 4px;
   padding: 5px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-foreground);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -543,7 +543,7 @@
   align-items: center;
   gap: 4px;
   padding: 5px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);

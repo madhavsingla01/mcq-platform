@@ -3,9 +3,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { ArrowLeft, FileText } from 'lucide-react';
+import { toast } from 'sonner';
 import api from '../../api/axios';
 import { Button, Input } from '../../components/ui';
-import { isCompletePdfQuestion, parsePdfQuestions, toDraftPdfQuestion } from './pdfQuestions';
+import FileUploadPopup from '../../components/upload/FileUploadPopup';
+import { exportPdfImport, isCompletePdfQuestion, parsePdfQuestions, toDraftPdfQuestion } from './pdfQuestions';
 import './CreateHub.css';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -23,6 +25,18 @@ export default function ImportPdf() {
   const [error, setError] = useState('');
   const questions = parsePdfQuestions(text);
   const firstIncomplete = questions.findIndex(question => !isCompletePdfQuestion(question));
+
+  async function copyIntegrationJson() {
+    setError('');
+    try {
+      const json = exportPdfImport(title, questions);
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard access is unavailable.');
+      await navigator.clipboard.writeText(json);
+      toast.success('Import JSON copied');
+    } catch (copyError) {
+      setError(copyError.name === 'NotAllowedError' ? 'Clipboard access is unavailable.' : copyError.message);
+    }
+  }
 
   async function readPdf(file) {
     if (!file) return;
@@ -89,15 +103,14 @@ export default function ImportPdf() {
           <Link to="/create" className="pdf-import-back"><ArrowLeft size={16} /> Create</Link>
         </div>
         <form className="pdf-import-form" onSubmit={createDraft}>
-          <label className="pdf-import-file">
-            <FileText size={20} aria-hidden="true" />
-            <span>Choose a text PDF</span>
-            <small>Up to 20 MB and 50 pages. Review the extracted text before creating a draft.</small>
-            <input type="file" accept=".pdf,application/pdf" disabled={Boolean(busy)} onChange={event => {
-              readPdf(event.target.files?.[0]);
-              event.target.value = '';
-            }} />
-          </label>
+          <FileUploadPopup title="Upload a text PDF" description="Choose a PDF up to 20 MB and 50 pages." accept=".pdf,application/pdf"
+            disabled={Boolean(busy)} onFilesSelected={files => { void readPdf(files[0]); }}>
+            {({ open }) => <button type="button" className="pdf-import-file" onClick={open} disabled={Boolean(busy)}>
+              <FileText size={20} aria-hidden="true" />
+              <span>Choose a text PDF</span>
+              <small>Up to 20 MB and 50 pages. Review the extracted text before creating a draft.</small>
+            </button>}
+          </FileUploadPopup>
           <Input label="Quiz title" value={title} onChange={event => setTitle(event.target.value)} required maxLength={maxTitleLength} disabled={Boolean(busy)} />
           <label htmlFor="pdf-questions">Extracted questions</label>
           <p id="pdf-format">Use numbered questions, choices such as A. and B., and an Answer: A line for each question.</p>
@@ -105,6 +118,8 @@ export default function ImportPdf() {
             value={text} onChange={event => setText(event.target.value)} placeholder={'1. Which planet is closest to the Sun?\nA. Mercury\nB. Venus\nAnswer: A'} />
           {error && <p role="alert" className="pdf-import-error">{error}</p>}
           <footer><span role="status">{busy || `${questions.length} questions detected`}</span>
+            <Button type="button" variant="secondary" onClick={copyIntegrationJson}
+              disabled={Boolean(busy) || !title.trim() || !questions.length}>Copy import JSON</Button>
             <Button type="submit" disabled={Boolean(busy) || !title.trim() || !text.trim()}>Create quiz draft</Button></footer>
         </form>
       </div>

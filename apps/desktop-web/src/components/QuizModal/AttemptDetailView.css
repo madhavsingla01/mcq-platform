@@ -15,9 +15,10 @@
   position: sticky;
   top: 0;
   background: var(--color-bg);
+  /* theme-token-ignore: local stacking */
   z-index: 10;
-  border-top-left-radius: 12px;
-  border-top-right-radius: 12px;
+  border-top-left-radius: var(--radius-container);
+  border-top-right-radius: var(--radius-container);
 }
 
 .attempt-detail-back-btn {
@@ -64,13 +65,51 @@
   min-width: 0;
 }
 
+.attempt-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.attempt-detail-full-view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2, 8px);
+  min-width: max-content;
+  min-height: var(--button-height, 40px);
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .attempt-detail-full-view-btn:hover {
+    background: var(--color-surface-alt);
+    border-color: var(--color-border-light);
+  }
+}
+
+.attempt-detail-full-view-btn:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 3px;
+}
+
 .attempt-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: 12px;
   background: var(--color-surface-alt);
   padding: 16px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: 1px solid var(--color-border);
 }
 
@@ -101,7 +140,7 @@
   flex: 1;
   min-width: 180px;
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
@@ -117,7 +156,7 @@
 
 .attempt-filter-select {
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
@@ -134,13 +173,13 @@
 .attempt-status-pill {
   font-size: 12px;
   padding: 2px 8px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   font-weight: bold;
 }
 
 .attempt-option {
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
@@ -151,13 +190,13 @@
 
 .attempt-option-correct {
   background: var(--color-success-light);
-  border-color: rgba(22, 163, 74, 0.25);
+  border-color: var(--color-success-light);
   color: var(--color-success);
 }
 
 .attempt-option-wrong {
   background: var(--color-danger-light);
-  border-color: rgba(220, 38, 38, 0.25);
+  border-color: var(--color-danger-light);
   color: var(--color-danger);
 }
 
@@ -209,8 +248,8 @@
 .attempt-explanation-box {
   margin-top: 12px;
   padding: 16px;
-  background: var(--color-primary-light, rgba(255, 69, 0, 0.08));
-  border-radius: 12px;
+  background: var(--color-primary-light);
+  border-radius: var(--radius-container);
   font-size: 14px;
   color: var(--color-text);
   border-left: 3px solid var(--color-primary);
@@ -226,7 +265,7 @@
   top: 24px;
   background: var(--color-surface-alt);
   padding: 20px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: 1px solid var(--color-border);
 }
 
@@ -239,8 +278,8 @@
 .attempt-palette-btn {
   aspect-ratio: 1;
   border: none;
-  border-radius: 6px;
-  color: #fff;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
   font-size: 12px;
   font-weight: bold;
   cursor: pointer;
@@ -280,7 +319,7 @@
 .attempt-palette-legend-item span {
   width: 12px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
   display: inline-block;
 }
 

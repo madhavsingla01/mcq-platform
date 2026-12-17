@@ -1,5 +1,7 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Clock,
   Zap,
@@ -33,6 +35,7 @@ import {
 } from '../../components/ui';
 import { clearAttemptSnapshot } from '../../utils/quizSession';
 import '../Settings/Settings.css';
+import './QuizSettings.css';
 
 const TIMER_MODES = [
   {
@@ -76,6 +79,7 @@ const DIFFICULTY_OPTIONS = [
 export default function QuizSettings() {
   const { quizId } = useParams();
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { user } = useAuthStore();
 
   const [quiz, setQuiz] = useState(null);
@@ -214,8 +218,8 @@ export default function QuizSettings() {
 
   if (loading) {
     return (
-      <div className="settings-stacked-shell">
-        <div className="settings-stacked-content-card flex items-center justify-center py-24 gap-3">
+      <div className="quiz-settings-shell">
+        <div className="quiz-settings-card flex items-center justify-center py-24 gap-3">
           <Spinner size={32} />
           <span className="text-gray-400 font-semibold text-sm">Loading quiz configuration...</span>
         </div>
@@ -225,8 +229,8 @@ export default function QuizSettings() {
 
   if (error && !quiz) {
     return (
-      <div className="settings-stacked-shell">
-        <div className="settings-stacked-content-card flex flex-col items-center justify-center py-20 gap-4 text-center">
+      <div className="quiz-settings-shell">
+        <div className="quiz-settings-card flex flex-col items-center justify-center py-20 gap-4 text-center">
           <AlertCircle size={36} color="#ef4444" />
           <p className="text-gray-300 font-medium">{error}</p>
           <Link to="/dashboard" className="settings-activity-action-btn primary">
@@ -238,13 +242,20 @@ export default function QuizSettings() {
   }
 
   return (
-    <div className="settings-page-shell">
-      <div className="settings-stacked-shell">
-        <div className="settings-stacked-content-wrap">
-          {/* Deck peek layer for stacked visual depth */}
-          <div className="settings-stacked-deck-peek" aria-hidden="true" />
-
-          <main className="settings-stacked-content-card">
+    <div className="settings-page-shell quiz-settings-page">
+      <WorkspaceSidebarSection title="On this page" order={10}>
+        <IconNavigation label="Quiz settings sections" selectedId={hash || '#quiz-settings-details'} items={[
+          { id: '#quiz-settings-details', href: '#quiz-settings-details', label: 'Quiz details', icon: <FileQuestion /> },
+          { id: '#quiz-settings-timing', href: '#quiz-settings-timing', label: 'Timer & delivery', icon: <Clock /> },
+          { id: '#quiz-settings-behavior', href: '#quiz-settings-behavior', label: 'Solving mechanics', icon: <Zap /> },
+          { id: '#quiz-settings-visibility', href: '#quiz-settings-visibility', label: 'Visibility', icon: <Shield /> },
+          { id: '#quiz-settings-session', href: '#quiz-settings-session', label: 'Practice session', icon: <RefreshCw /> },
+          ...(isOwner ? [{ id: '#quiz-settings-danger', href: '#quiz-settings-danger', label: 'Danger zone', icon: <AlertCircle /> }] : []),
+        ]} />
+      </WorkspaceSidebarSection>
+      <div className="quiz-settings-shell">
+        <div className="quiz-settings-content-wrap">
+          <section className="quiz-settings-card">
             {/* Top Stacked Header with Breadcrumbs & Actions */}
             <div className="settings-stacked-header">
               <nav className="settings-breadcrumbs" aria-label="Settings breadcrumb path">
@@ -328,6 +339,7 @@ export default function QuizSettings() {
 
               {/* 1. Quiz Metadata & Details */}
               <SettingsSection
+                id="quiz-settings-details"
                 title="Quiz Details & Classification"
                 description="General information, topic classification, and searchable tags."
                 icon={FileQuestion}
@@ -409,6 +421,7 @@ export default function QuizSettings() {
 
               {/* 2. Timer & Time Constraints */}
               <SettingsSection
+                id="quiz-settings-timing"
                 title="Timer & Examination Constraints"
                 description="Control countdown conditions, time limits, and submission rules."
                 icon={Clock}
@@ -462,6 +475,7 @@ export default function QuizSettings() {
 
               {/* 3. Question & Solving Mechanics */}
               <SettingsSection
+                id="quiz-settings-behavior"
                 title="Question & Solving Mechanics"
                 description="Configure feedback timing, answer modifications, and question ordering."
                 icon={Zap}
@@ -524,6 +538,7 @@ export default function QuizSettings() {
 
               {/* 4. Visibility & Access */}
               <SettingsSection
+                id="quiz-settings-visibility"
                 title="Visibility & Community Sharing"
                 description="Control whether this quiz is discoverable by the public community."
                 icon={Shield}
@@ -543,6 +558,7 @@ export default function QuizSettings() {
 
               {/* 5. In-Progress Session Reset */}
               <SettingsSection
+                id="quiz-settings-session"
                 title="Active Practice Session"
                 description="Manage your ongoing attempts and cached answer draft for this quiz."
                 icon={RefreshCw}
@@ -565,7 +581,8 @@ export default function QuizSettings() {
               {/* 6. Danger Zone (Owner Only) */}
               {isOwner && (
                 <SettingsSection
-                  title="Danger Zone"
+                  id="quiz-settings-danger"
+                title="Danger Zone"
                   description="Permanent actions regarding this quiz."
                   icon={AlertCircle}
                   dangerZone
@@ -602,7 +619,7 @@ export default function QuizSettings() {
                 </Button>
               </div>
             </form>
-          </main>
+          </section>
         </div>
       </div>
 

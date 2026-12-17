@@ -1,6 +1,6 @@
 aside.settings-drawer-panel {
   position: fixed;
-  z-index: 1200;
+  z-index: var(--z-modal-backdrop);
   top: var(--settings-menu-top, 84px);
   right: var(--settings-menu-right, 16px);
   bottom: auto;
@@ -13,12 +13,13 @@ aside.settings-drawer-panel {
   max-height: min(680px, calc(100dvh - var(--settings-menu-top, 84px) - 12px));
   max-width: none;
   overflow: hidden;
-  color: #f4f4f5;
+  color: var(--color-text);
   background:
-    radial-gradient(120% 90% at 100% 0%, rgba(255, 91, 39, 0.08), transparent 58%),
-    #101113;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 20px;
+    radial-gradient(120% 90% at 100% 0%, var(--color-primary-light), transparent 58%),
+    var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  /* theme-token-ignore: shadow elevation */
   box-shadow:
     0 24px 70px rgba(0, 0, 0, 0.62),
     0 4px 14px rgba(0, 0, 0, 0.34),
@@ -57,8 +58,8 @@ aside.settings-drawer-panel {
   justify-content: space-between;
   gap: 16px;
   padding: 16px 18px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.018);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-hover);
 }
 
 .settings-drawer-title-wrap {
@@ -75,10 +76,10 @@ aside.settings-drawer-panel {
   justify-content: center;
   width: 38px;
   height: 38px;
-  color: #ff9a70;
-  background: rgba(255, 87, 31, 0.12);
-  border: 1px solid rgba(255, 111, 63, 0.24);
-  border-radius: 12px;
+  color: var(--color-text);
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
+  border-radius: var(--radius-container);
 }
 
 .settings-drawer-title-copy {
@@ -89,7 +90,7 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-kicker {
-  color: #ff9a70;
+  color: var(--color-text);
   font-size: 10px;
   font-weight: 750;
   line-height: 1;
@@ -98,7 +99,7 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-heading {
-  color: #fafafa;
+  color: var(--color-text);
   font-size: 16px;
   font-weight: 750;
   line-height: 1.25;
@@ -113,19 +114,19 @@ aside.settings-drawer-panel {
   width: 34px;
   height: 34px;
   padding: 0;
-  color: #a1a1aa;
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 10px;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 140ms ease-out;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .settings-drawer-close:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.14);
+    color: var(--color-text);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border);
   }
 }
 
@@ -136,7 +137,7 @@ aside.settings-drawer-panel {
 
 .settings-drawer-close:focus-visible,
 .settings-drawer-panel button:focus-visible {
-  outline: 2px solid #ff7b40;
+  outline: 2px solid var(--color-surface);
   outline-offset: 2px;
 }
 
@@ -151,7 +152,7 @@ aside.settings-drawer-panel {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--color-surface-hover) transparent;
 }
 
 .settings-drawer-body::-webkit-scrollbar {
@@ -159,8 +160,8 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-2xl);
 }
 
 .settings-drawer-section {
@@ -169,9 +170,10 @@ aside.settings-drawer-panel {
   margin: 0;
   padding: 14px 14px 5px;
   overflow: visible;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  border-radius: 16px;
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  /* theme-token-ignore: shadow elevation */
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
 }
 
@@ -183,7 +185,7 @@ aside.settings-drawer-panel {
   padding: 0 0 12px;
   background: transparent;
   border: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .settings-drawer-section .settings-section-header-text {
@@ -201,12 +203,12 @@ aside.settings-drawer-panel {
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
-  color: #ff8a59;
+  color: var(--color-text);
 }
 
 .settings-drawer-section .settings-section-title {
   margin: 0;
-  color: #f4f4f5;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
   line-height: 1.35;
@@ -215,7 +217,7 @@ aside.settings-drawer-panel {
 
 .settings-drawer-section .settings-section-desc {
   margin: 5px 0 0 24px;
-  color: #9298a3;
+  color: var(--color-text);
   font-size: 11px;
   line-height: 1.45;
 }
@@ -231,7 +233,7 @@ aside.settings-drawer-panel {
   gap: 14px;
   min-width: 0;
   padding: 11px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .settings-drawer-row:last-child {
@@ -251,7 +253,7 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-row .settings-row-title {
-  color: #e6e8eb;
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 600;
   line-height: 1.4;
@@ -276,56 +278,6 @@ aside.settings-drawer-panel {
   width: 100%;
 }
 
-.settings-drawer-segmented {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  width: 100%;
-  min-width: 0;
-  padding: 4px;
-  background: rgba(5, 6, 8, 0.64);
-  border: 1px solid rgba(255, 255, 255, 0.075);
-  border-radius: 11px;
-}
-
-.settings-drawer-segmented-button {
-  display: inline-flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-  min-height: 30px;
-  padding: 0 7px;
-  color: #aeb5bf;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 650;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .settings-drawer-segmented-button:hover {
-    color: #f4f4f5;
-  }
-}
-
-.settings-drawer-segmented-button.active {
-  color: #fff;
-  background: linear-gradient(180deg, #ff7840, #f65a21);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 3px 9px rgba(255, 82, 29, 0.22);
-}
-
-.settings-drawer-segmented-button-small {
-  min-height: 29px;
-}
-
 .settings-drawer-row .settings-switch-label {
   position: relative;
   display: inline-flex;
@@ -346,9 +298,9 @@ aside.settings-drawer-panel {
   display: inline-block;
   width: 38px;
   height: 22px;
-  background: #303238;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 
@@ -358,15 +310,16 @@ aside.settings-drawer-panel {
   left: 2px;
   width: 16px;
   height: 16px;
-  background: #e4e6eb;
+  background: var(--color-surface);
   border-radius: 50%;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
   transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .settings-drawer-row .settings-switch-input:checked + .settings-switch-slider {
-  background: #f45b24;
-  border-color: #f45b24;
+  background: var(--color-surface);
+  border-color: var(--color-border);
 }
 
 .settings-drawer-row .settings-switch-input:checked + .settings-switch-slider .settings-switch-thumb {
@@ -374,7 +327,7 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-row .settings-switch-input:focus-visible + .settings-switch-slider {
-  outline: 2px solid #ff9a70;
+  outline: 2px solid var(--color-surface);
   outline-offset: 3px;
 }
 
@@ -391,7 +344,7 @@ aside.settings-drawer-panel {
   width: 18px;
   height: 18px;
   padding: 0;
-  color: #818894;
+  color: var(--color-text);
   background: transparent;
   border: 0;
   cursor: help;
@@ -399,7 +352,7 @@ aside.settings-drawer-panel {
 
 @media (hover: hover) and (pointer: fine) {
   .settings-drawer-row .settings-info-button:hover {
-    color: #fff;
+    color: var(--color-text);
   }
   .settings-drawer-row .settings-info-wrap:hover .settings-info-tooltip {
     opacity: 1;
@@ -409,7 +362,7 @@ aside.settings-drawer-panel {
 }
 
 .settings-drawer-row .settings-info-button:focus-visible {
-  color: #fff;
+  color: var(--color-text);
 }
 
 .settings-drawer-row .settings-info-tooltip {
@@ -420,10 +373,11 @@ aside.settings-drawer-panel {
   width: max-content;
   max-width: min(260px, calc(100vw - 48px));
   padding: 8px 10px;
-  color: #f4f4f5;
-  background: #24262b;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 9px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
   font-size: 11px;
   line-height: 1.45;
@@ -443,7 +397,7 @@ aside.settings-drawer-panel {
 .settings-drawer-inline-button {
   min-height: 32px !important;
   padding: 0 10px !important;
-  border-radius: 9px !important;
+  border-radius: var(--radius-md) !important;
   font-size: 11px !important;
 }
 
@@ -462,10 +416,10 @@ aside.settings-drawer-panel {
   min-width: 0;
   min-height: 38px;
   padding: 7px 8px;
-  color: #c5cad2;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.055);
-  border-radius: 9px;
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
   font-size: 10px;
   line-height: 1.3;
 }
@@ -477,10 +431,10 @@ aside.settings-drawer-panel {
   justify-content: center;
   min-height: 22px;
   padding: 0 6px;
-  color: #ffad86;
-  background: rgba(0, 0, 0, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
+  color: var(--color-text);
+  background: var(--color-modal-backdrop);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 9px;
   font-weight: 750;
@@ -494,22 +448,22 @@ aside.settings-drawer-panel {
   justify-content: flex-end;
   gap: 10px;
   padding: 12px 14px 14px;
-  background: rgba(255, 255, 255, 0.018);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--color-surface-hover);
+  border-top: 1px solid var(--color-border);
 }
 
 .settings-drawer-quit-btn {
   flex: 0 0 auto;
   min-height: 34px !important;
   padding: 0 11px !important;
-  border-radius: 10px !important;
+  border-radius: var(--radius-md) !important;
   font-size: 11px !important;
 }
 
 .ws-settings-btn[aria-expanded="true"] {
-  color: #ff9a70;
-  border-color: rgba(255, 111, 63, 0.4);
-  background: rgba(255, 87, 31, 0.1);
+  color: var(--color-text);
+  border-color: var(--color-primary-light);
+  background: var(--color-primary-light);
 }
 
 @media (max-width: 400px) {

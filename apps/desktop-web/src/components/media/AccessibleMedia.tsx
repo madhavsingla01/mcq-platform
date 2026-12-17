@@ -142,6 +142,7 @@ interface MediaAccess {
 }
 
 interface AccessibleMediaProps {
+  mediaService?: typeof MediaService;
   clips?: readonly ParticipantClip[];
   text?: string | undefined;
   quizId?: string | null | undefined;
@@ -149,7 +150,7 @@ interface AccessibleMediaProps {
   preview?: boolean;
 }
 
-export default function AccessibleMedia({ clips = [], text = '', quizId, attemptId, preview = false }: AccessibleMediaProps) {
+export default function AccessibleMedia({ clips = [], text = '', quizId, attemptId, preview = false, mediaService = MediaService }: AccessibleMediaProps) {
   const [access, setAccess] = useState<MediaAccess | null>(null);
   const [retry, setRetry] = useState(0);
   const key=JSON.stringify([quizId,attemptId,clips.map(clip=>[clip.assetId,clip.captionAssetId,clip.describedAssetId,clip.describedCaptionAssetId])]);
@@ -157,11 +158,11 @@ export default function AccessibleMedia({ clips = [], text = '', quizId, attempt
     const ids=[...new Set(clips.flatMap(clip=>[clip.assetId,clip.captionAssetId,clip.describedAssetId,clip.describedCaptionAssetId]).filter((id): id is string => typeof id === 'string' && id.length > 0))];
     if(!ids.length) return;
     const controller=new AbortController();
-    MediaService.clipAccess(ids, { quizId: quizId ?? null, attemptId: attemptId ?? null }, controller.signal).then(grants=>{
+    mediaService.clipAccess(ids, { quizId: quizId ?? null, attemptId: attemptId ?? null }, controller.signal).then(grants=>{
       if(!controller.signal.aborted)setAccess({key,grants});
     }).catch(()=>{if(!controller.signal.aborted)setAccess(previous=>({key,grants:previous?.key===key?previous.grants:null,failed:true}));});
     return ()=>controller.abort();
-  },[key,retry]);
+  },[key,retry,mediaService]);
   if(!clips.length) return null;
   const current = access?.key === key ? access : null;
   const retryAccess = () => setRetry(value => value + 1);

@@ -7,6 +7,8 @@ import { MediaService } from './media.service';
  * Handles quiz discovery, retrieval, creation, and configuration.
  */
 export const QuizService = {
+  recordExploreActivity: (quizId, kind, withAttribution = false) =>
+    api.post(`/quiz/${quizId}/explore-activity`, { kind, withAttribution }, { skipAuthRefresh: true }),
   getQuizzes: async (params = {}) => {
     const { data } = await api.get('/quizzes', { params });
     return data?.data || {};
@@ -14,6 +16,16 @@ export const QuizService = {
 
   getQuizById: async (quizId) => {
     const { data } = await api.get(`/quizzes/${quizId}`);
+    return data?.data || {};
+  },
+
+  getMyQuizzes: async (params = {}, config = {}) => {
+    const { data } = await api.get('/quiz/my', { ...config, params });
+    return data?.data || {};
+  },
+
+  updateQuiz: async (quizId, payload) => {
+    const { data } = await api.put(`/quiz/${quizId}`, payload);
     return data?.data || {};
   },
 
@@ -74,8 +86,8 @@ export const QuizService = {
   },
 
   // ── Draft Document APIs ──
-  getDrafts: async (params = {}) => {
-    const { data } = await api.get('/quiz/drafts', { params });
+  getDrafts: async (params = {}, config = {}) => {
+    const { data } = await api.get('/quiz/drafts', { ...config, params });
     return data?.data || { drafts: [] };
   },
 
@@ -102,6 +114,26 @@ export const QuizService = {
   deleteDraft: async (draftId) => {
     const { data } = await api.delete(`/quiz/drafts/${draftId}`);
     return data;
+  },
+
+  getQuizQuestions: async (quizId) => {
+    const { data } = await api.get(`/quiz/${quizId}/questions`);
+    return data?.data || {};
+  },
+
+  getQuizRevisions: async (quizId, limit = 25) => {
+    const { data } = await api.get(`/quiz/${quizId}/revisions`, { params: { limit } });
+    return data?.data || {};
+  },
+
+  getQuizRevision: async (quizId, revisionId) => {
+    const { data } = await api.get(`/quiz/${quizId}/revisions/${revisionId}`);
+    return data?.data || {};
+  },
+
+  restoreQuizRevision: async (quizId, revisionId) => {
+    const { data } = await api.post(`/quiz/${quizId}/revisions/${revisionId}/restore`);
+    return data?.data || {};
   },
 };
 

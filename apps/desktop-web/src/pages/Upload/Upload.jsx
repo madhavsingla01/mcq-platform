@@ -1,492 +1,587 @@
-import { useState, useMemo } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
-  UploadCloud,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
-  ShieldAlert,
-  FileText,
-  Sparkles,
-  RefreshCw,
+  AlertCircle,
   AlertTriangle,
-  Layers,
-  Hash,
   ArrowRight,
+  CheckCircle2,
+  Download,
   FileSpreadsheet,
-  Copy,
+  FileText,
+  History,
+  Loader2,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Trash2,
+  Upload as UploadIcon,
+  X,
 } from 'lucide-react';
-import FileDropzone from '../../components/upload/FileDropzone';
-import { Card, Button, ProgressBar } from '../../components/ui';
-import { useUploadStore } from '../../store/uploadStore';
-import { useAuthStore } from '../../store/authStore';
-import { runWithUploadPanel } from '../../store/uploadPanelStore';
-import api from '../../api/axios';
+import ImportService from '../../services/import.service';
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
 import './Upload.css';
 
-const LIFECYCLE_STEPS = [
-  { key: 'initiated', label: 'Initiated', icon: Clock, desc: 'Validated & lease allocated' },
-  { key: 'uploaded', label: 'Uploaded', icon: UploadCloud, desc: 'Binary payload transferred' },
-  { key: 'scanning', label: 'Scanning', icon: ShieldCheck, desc: 'MIME & macro security verification' },
-  { key: 'processing', label: 'Processing', icon: Sparkles, desc: 'Metadata & column extraction' },
-  { key: 'ready', label: 'Ready', icon: CheckCircle2, desc: 'Safe preview & metadata cataloged' },
-];
+const ACCEPTED_EXTENSIONS = '.csv,.tsv,.xlsx,.xls,.json,.txt,.pdf,.docx,.zip,.bundle';
 
-function formatBytes(bytes, decimals = 1) {
-  if (!bytes || bytes <= 0) return '0 B';
-  const k = 1024;
-  const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-}
+const SAMPLE_FORMATS = [
+  { id: 'csv', label: 'CSV Starter' },
+  { id: 'tsv', label: 'TSV Starter' },
+  { id: 'xlsx', label: 'Excel (.xlsx)' },
+  { id: 'json', label: 'JSON Bank' },
+  { id: 'txt', label: 'Plain Text Q&A' },
+  { id: 'docx', label: 'Word (.docx)' },
+];
 
 export default function Upload() {
   const navigate = useNavigate();
-  const { setFile, setUploadId, setStatus, setParsedData, setAutoMapping, status, error, setError } = useUploadStore();
-  const { isAuthenticated } = useAuthStore();
+  const fileInputRef = useRef(null);
+  const uploadAbortRef = useRef(null);
 
-  const [progress, setProgress] = useState(0);
-  const [activeFile, setActiveFile] = useState(null);
-  const [securityOverrideFile, setSecurityOverrideFile] = useState(null);
-  const [isImportingAnyway, setIsImportingAnyway] = useState(false);
-  const [duplicateSuggestion, setDuplicateSuggestion] = useState(null);
+  const [viewMode, setViewMode] = useState('upload'); // 'upload' | 'history'
+  const [dragging, setDragging] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [statusLabel, setStatusLabel] = useState('');
+  const [errorState, setErrorState] = useState(null); // { message, code, isSecurity }
+  const [duplicateWarning, setDuplicateWarning] = useState(null); // { existingQuiz, uploadId }
 
-  // Metadata summary state for 'ready' state
-  const [fileMetadata, setFileMetadata] = useState(null);
-  const [failureType, setFailureType] = useState(null); // 'rejected' | 'failed' | 'quarantined' | null
-  const [failureReason, setFailureReason] = useState('');
+  // History state
+  const [jobs, setJobs] = useState([]);
+  const [uploads, setUploads] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historySearch, setHistorySearch] = useState('');
+  const [historyStatus, setHistoryStatus] = useState('all');
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  const clampedProgress = useMemo(() => Math.max(0, Math.min(100, progress)), [progress]);
-
-  const getSecurityOverrideError = (err) => {
-    const errors = err?.response?.data?.errors;
-    if (!Array.isArray(errors)) return null;
-    return errors.find((item) => item?.canImportAnyway || item?.code === 'SECURITY_VALIDATION_FAILED') || null;
-  };
-
-  const getLifecycleStepIndex = (currentStatus) => {
-    switch (currentStatus) {
-      case 'initiated':
-        return 0;
-      case 'uploading':
-      case 'uploaded':
-        return 1;
-      case 'scanning':
-        return 2;
-      case 'processing':
-      case 'parsing':
-        return 3;
-      case 'ready':
-      case 'parsed':
-        return 4;
-      default:
-        return -1;
-    }
-  };
-
-  const proceedToMapping = async (targetUploadId) => {
-    setDuplicateSuggestion(null);
-    setStatus('processing');
-    setProgress(85);
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
     try {
-      const parseRes = await api.post(`/parser/parse/${targetUploadId}`);
-      const { headers = [], rowCount = 0, preview = [], autoMapping = {}, confidence = 0, metadata = {} } = parseRes.data.data;
+      const [jobsRes, uploadsRes] = await Promise.all([
+        ImportService.listImportJobs({
+          limit: 25,
+          ...(historyStatus !== 'all' ? { status: historyStatus } : {}),
+          ...(historySearch.trim() ? { search: historySearch.trim() } : {}),
+        }),
+        ImportService.listUploads({
+          limit: 25,
+          ...(historySearch.trim() ? { search: historySearch.trim() } : {}),
+        }),
+      ]);
+      setJobs(jobsRes.jobs || []);
+      setUploads(uploadsRes.uploads || []);
+    } catch {
+      // History stays quiet when offline or unauthenticated
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historySearch, historyStatus]);
 
-      setParsedData({ headers, rowCount, preview });
-      setAutoMapping(autoMapping, confidence);
+  useEffect(() => {
+    if (viewMode === 'history') {
+      void loadHistory();
+    }
+  }, [viewMode, loadHistory]);
 
-      // Extract and catalog metadata for 'ready' state
-      const lastDot = activeFile?.name ? activeFile.name.lastIndexOf('.') : -1;
-      const ext = lastDot !== -1 ? activeFile.name.substring(lastDot).toUpperCase() : 'DOCUMENT';
-      setFileMetadata({
-        originalName: activeFile?.name || metadata.originalName || 'Uploaded Resource',
-        fileSize: activeFile?.size || metadata.fileSize || 0,
-        fileType: ext.replace('.', ''),
-        fileHash: metadata.checksum || metadata.fileHash || parseRes.data.data.fileHash || null,
-        pageCount: metadata.pageCount || (ext === '.PDF' ? rowCount : null),
-        rowCount,
-        headers,
-        isTextSearchable: metadata.isTextSearchable ?? true,
+  const handleUploadFile = async (file, { importAnyway = false } = {}) => {
+    if (!file) return;
+    setSelectedFile(file);
+    setErrorState(null);
+    setDuplicateWarning(null);
+    setUploading(true);
+    setUploadProgress(5);
+    setStatusLabel('Uploading & running security inspection...');
+
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
+    try {
+      const result = await ImportService.uploadFile(file, {
+        signal: controller.signal,
+        importAnyway,
+        onUploadProgress: (pct) => {
+          setUploadProgress(pct);
+          if (pct >= 100) setStatusLabel('Scanning structure, macros & parsing preview...');
+        },
       });
 
-      setStatus('ready');
-      setProgress(100);
-    } catch (err) {
-      const statusResponse = err.response?.status;
-      const errorMsg = err.response?.data?.message || err.message || 'Failed to parse file';
+      const uploadObj = result.upload || {};
+      const uploadId = typeof uploadObj['_id'] === 'string' ? uploadObj['_id'] : '';
 
-      if (statusResponse === 429) {
-        setFailureType('failed');
-        setFailureReason('Upload rate limit exceeded. Please wait a moment before retrying.');
-        setError('Rate limit exceeded: Please wait before requesting additional processing.');
-      } else {
-        setFailureType('failed');
-        setFailureReason(errorMsg);
-        setError(errorMsg);
-      }
-      setStatus('failed');
-    }
-  };
-
-  const uploadAndParse = async (file, { importAnyway = false } = {}) => {
-    setActiveFile(file);
-    setFile(file);
-    setFileMetadata(null);
-    setFailureType(null);
-    setFailureReason('');
-    setError(null);
-    setSecurityOverrideFile(null);
-    setDuplicateSuggestion(null);
-    setIsImportingAnyway(importAnyway);
-
-    // 1. Stage: Initiated
-    setStatus('initiated');
-    setProgress(15);
-
-    const formData = new FormData();
-    formData.append('file', file);
-    if (importAnyway) {
-      formData.append('importAnyway', 'true');
-    }
-
-    try {
-      // 2. Stage: Uploading & Uploaded
-      setStatus('uploading');
-      const uploadRes = await runWithUploadPanel(file, { purpose: 'Quiz dataset' }, (onUploadProgress) => (
-        api.post('/upload', formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          onUploadProgress: (e) => {
-            if (e.total) {
-              const uploadPct = Math.round((e.loaded * 40) / e.total) + 15; // 15% to 55%
-              setProgress(Math.max(15, Math.min(55, uploadPct)));
-            }
-            onUploadProgress(e);
-          },
-        })
-      ));
-
-      setStatus('uploaded');
-      setProgress(55);
-
-      const uploadData = uploadRes.data?.data || {};
-      const currentUploadId = uploadData.upload?.id || uploadData.id;
-      const duplicateQuiz = uploadData.duplicateQuiz;
-      const isDuplicate = uploadData.isDuplicate || uploadData.duplicateExists;
-      const fileHash = uploadData.upload?.fileHash || uploadData.fileHash;
-
-      setUploadId(currentUploadId);
-
-      // Handle duplicate detection resolution without private metadata leakage
-      if (duplicateQuiz || isDuplicate) {
-        setDuplicateSuggestion({
-          uploadId: currentUploadId,
-          duplicateQuiz,
-          isDuplicate: Boolean(isDuplicate),
-          fileHash,
+      if (result.isDuplicate && result.existingQuiz && !importAnyway) {
+        setDuplicateWarning({
+          existingQuiz: result.existingQuiz,
+          uploadId,
         });
-        setStatus('idle');
+        setUploading(false);
         return;
       }
 
-      // 3. Stage: Scanning (Security inspection)
-      setStatus('scanning');
-      setProgress(75);
-
-      // 4. Stage: Processing / Parsing
-      await proceedToMapping(currentUploadId);
-
-    } catch (err) {
-      const errStatus = err.response?.status;
-      const errData = err.response?.data;
-      const errorMessage = errData?.message || err.message || 'Something went wrong during upload/parsing';
-
-      // Classify failure state deterministically
-      if (errStatus === 429) {
-        setFailureType('failed');
-        setFailureReason('Upload rate limit exceeded. Standard quota protection engaged.');
-        setError('Upload rate limit exceeded. Please wait a moment before trying again.');
-        setStatus('failed');
-      } else if (errData?.error?.code === 'MACRO_DETECTED' || errorMessage.toLowerCase().includes('macro') || errorMessage.toLowerCase().includes('quarantine')) {
-        setFailureType('quarantined');
-        setFailureReason('Executable macros or untrusted active code detected. The asset has been isolated.');
-        setError(errorMessage);
-        setStatus('quarantined');
-      } else if (errData?.error?.code === 'MIME_SPOOFED' || errStatus === 400 || errorMessage.toLowerCase().includes('corrupted') || errorMessage.toLowerCase().includes('magic byte')) {
-        setFailureType('rejected');
-        setFailureReason('Document failed security inspection: corrupt headers or MIME signature mismatch.');
-        setError(errorMessage);
-        setStatus('rejected');
-      } else {
-        const securityOverride = getSecurityOverrideError(err);
-        if (!importAnyway && securityOverride) {
-          setSecurityOverrideFile(file);
-        }
-        setFailureType('failed');
-        setFailureReason(errorMessage);
-        setError(errorMessage);
-        setStatus('failed');
+      if (!uploadId) {
+        throw new Error('Upload completed without a valid upload record.');
       }
+
+      toast.success(`Uploaded "${file.name}". Opening column mapping workspace...`);
+      navigate(`/mapping/${uploadId}`);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        setStatusLabel('Upload cancelled.');
+        toast.info('Upload cancelled.');
+      } else {
+        const respData = err?.response?.data;
+        const msg = respData?.message || err?.message || 'Upload failed security validation or parsing.';
+        const code = respData?.failureCode || respData?.code || 'UPLOAD_ERROR';
+        setErrorState({
+          message: msg,
+          code,
+          isSecurity: Boolean(respData?.failureCode || String(msg).toLowerCase().includes('security') || String(msg).toLowerCase().includes('macro')),
+        });
+        toast.error(msg);
+      }
+      setUploading(false);
     } finally {
-      setIsImportingAnyway(false);
+      uploadAbortRef.current = null;
     }
   };
 
-  const handleDrop = (file) => {
-    uploadAndParse(file);
-  };
-
-  const handleImportAnyway = () => {
-    if (securityOverrideFile) {
-      uploadAndParse(securityOverrideFile, { importAnyway: true });
+  const handleCancelUpload = () => {
+    if (uploadAbortRef.current) {
+      uploadAbortRef.current.abort();
+      setUploading(false);
     }
   };
 
-  const handleTryAgain = () => {
-    setSecurityOverrideFile(null);
-    setFailureType(null);
-    setFailureReason('');
-    setError(null);
-    setStatus('idle');
-  };
-
-  const handleDismissDuplicate = () => {
-    setDuplicateSuggestion(null);
-  };
-
-  const handleContinueToMapping = () => {
-    const storeUploadId = useUploadStore.getState().uploadId;
-    if (storeUploadId) {
-      navigate(`/mapping/${storeUploadId}`);
+  const handleDownloadSample = async (fmt) => {
+    try {
+      const blob = await ImportService.downloadSampleFile(fmt);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quizfocus-sample.${fmt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded ${fmt.toUpperCase()} sample file.`);
+    } catch (err) {
+      toast.error(err?.message || `Could not download ${fmt.toUpperCase()} sample.`);
     }
   };
 
-  const currentStepIndex = getLifecycleStepIndex(status);
-  const isProgressing = ['initiated', 'uploading', 'uploaded', 'scanning', 'processing', 'parsing'].includes(status);
-  const isFailed = ['rejected', 'failed', 'quarantined'].includes(status);
+  const handleDeleteJob = async (jobId) => {
+    try {
+      await ImportService.deleteImportJob(jobId);
+      setJobs((prev) => prev.filter((j) => j._id !== jobId));
+      setConfirmDeleteId(null);
+      toast.success('Import staging job removed. Previously saved quizzes remain intact.');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to delete import job.');
+    }
+  };
+
+  const handleCancelJob = async (jobId) => {
+    try {
+      const res = await ImportService.cancelImportJob(jobId);
+      setJobs((prev) => prev.map((j) => (j._id === jobId ? res.job : j)));
+      toast.success('Import job cancelled.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not cancel job.');
+    }
+  };
+
+  const handleRetryJob = async (jobId) => {
+    try {
+      const res = await ImportService.retryImportJob(jobId, { sync: true });
+      setJobs((prev) => prev.map((j) => (j._id === jobId ? res.job : j)));
+      toast.success('Import job reprocessed.');
+    } catch (err) {
+      toast.error(err?.message || 'Retry failed.');
+    }
+  };
 
   return (
     <div className="qf-upload-shell">
-      <div className="qf-upload-header">
-        <h1>Educational Resource Ingestion</h1>
-        <p>Upload lecture notes, spreadsheets, question banks, or curricula to prepare them for marketplace listing.</p>
-        {!isAuthenticated && <p className="qf-upload-guest-note">Guest limit: 20KB. Log in for 50MB limit.</p>}
-      </div>
+      <WorkspaceSidebarSection title="Import Workspace" order={1}>
+        <div className="qf-sidebar-panel">
+          <div className="qf-sidebar-nav-group" role="group" aria-label="Import sections">
+            <button
+              type="button"
+              className={`qf-sidebar-nav-btn ${viewMode === 'upload' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('upload')}
+            >
+              <UploadIcon size={15} aria-hidden="true" />
+              <span>Upload Dataset</span>
+            </button>
+            <button
+              type="button"
+              className={`qf-sidebar-nav-btn ${viewMode === 'history' ? 'is-active' : ''}`}
+              onClick={() => setViewMode('history')}
+            >
+              <History size={15} aria-hidden="true" />
+              <span>Import History</span>
+            </button>
+          </div>
 
-      {/* 1. Idle & Initial Dropzone View */}
-      {status === 'idle' && (
-        <>
-          <FileDropzone onFileDrop={handleDrop} maxSize={isAuthenticated ? 52428800 : 20480} />
+          <div className="qf-sidebar-divider" />
 
-          {/* Duplicate Suggestion Card */}
-          {duplicateSuggestion && (
-            <Card className="qf-duplicate-card">
-              <div className="qf-card-header-row">
-                <Copy size={20} className="qf-accent-icon" />
-                <h4 className="qf-card-title">
-                  {duplicateSuggestion.duplicateQuiz ? 'Identical Dataset Already Exists' : 'Duplicate File Detected (SHA-256 Match)'}
-                </h4>
-              </div>
-
-              {duplicateSuggestion.duplicateQuiz ? (
-                <p className="qf-card-desc">
-                  A quiz titled <strong>"{duplicateSuggestion.duplicateQuiz.title}"</strong> ({duplicateSuggestion.duplicateQuiz.questionCount} questions) was generated from this identical file.
-                </p>
-              ) : (
-                <p className="qf-card-desc">
-                  An identical resource with matching byte checksum ({duplicateSuggestion.fileHash ? `${duplicateSuggestion.fileHash.slice(0, 16)}...` : 'verified'}) already exists in the system. You can reuse the existing asset or re-import it.
-                </p>
-              )}
-
-              <div className="qf-action-row">
-                {duplicateSuggestion.duplicateQuiz ? (
-                  <Button
-                    variant="primary"
-                    onClick={() => navigate(`/quiz/${duplicateSuggestion.duplicateQuiz.id}`)}
-                  >
-                    <span>Open Existing Quiz</span>
-                    <ArrowRight size={14} style={{ marginLeft: 6 }} />
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    onClick={() => proceedToMapping(duplicateSuggestion.uploadId)}
-                  >
-                    <span>Reuse Existing Resource</span>
-                    <ArrowRight size={14} style={{ marginLeft: 6 }} />
-                  </Button>
-                )}
-                <Button
-                  variant="secondary"
-                  onClick={() => proceedToMapping(duplicateSuggestion.uploadId)}
+          <div className="qf-sidebar-samples">
+            <span className="qf-sidebar-label">Starter Sample Files</span>
+            <div className="qf-sample-grid">
+              {SAMPLE_FORMATS.map((fmt) => (
+                <button
+                  key={fmt.id}
+                  type="button"
+                  className="qf-sample-btn"
+                  onClick={() => {
+                    void handleDownloadSample(fmt.id);
+                  }}
                 >
-                  Import & Map Anyway
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={handleDismissDuplicate}
-                >
-                  Dismiss
-                </Button>
-              </div>
-            </Card>
-          )}
-
-          {/* Active Error Card in Idle */}
-          {error && (
-            <Card className="qf-failure-card error">
-              <div className="qf-card-header-row">
-                <AlertTriangle size={20} style={{ color: 'var(--color-danger, #ff453a)' }} />
-                <h4 className="qf-card-title" style={{ color: 'var(--color-danger, #ff453a)' }}>
-                  {securityOverrideFile ? 'Security check failed' : 'Upload Issue'}
-                </h4>
-              </div>
-              <p className="qf-card-desc">{error}</p>
-              {securityOverrideFile && (
-                <p className="qf-security-note">Only import this file if you trust its source.</p>
-              )}
-              <div className="qf-action-row">
-                <Button variant="secondary" onClick={handleTryAgain}>Try Again</Button>
-                {securityOverrideFile && (
-                  <Button variant="danger" onClick={handleImportAnyway} disabled={isImportingAnyway}>
-                    {isImportingAnyway ? 'Importing...' : 'Import Anyway'}
-                  </Button>
-                )}
-              </div>
-            </Card>
-          )}
-        </>
-      )}
-
-      {/* 2. Active 5-State Lifecycle Progression View */}
-      {isProgressing && (
-        <Card className="qf-processing-container">
-          <div className="qf-lifecycle-stepper">
-            {LIFECYCLE_STEPS.map((step, idx) => {
-              const IconComponent = step.icon;
-              const isPast = currentStepIndex > idx;
-              const isCurrent = currentStepIndex === idx;
-
-              return (
-                <div
-                  key={step.key}
-                  className={`qf-stepper-step ${isPast ? 'complete' : ''} ${isCurrent ? 'active' : ''}`}
-                >
-                  <div className="qf-step-icon-wrap">
-                    <IconComponent size={18} />
-                  </div>
-                  <div className="qf-step-label">{step.label}</div>
-                  <div className="qf-step-desc">{step.desc}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="qf-progress-track-wrapper">
-            <ProgressBar value={clampedProgress} />
-            <div className="qf-progress-meta-row">
-              <span className="qf-status-pill">{status.toUpperCase()}</span>
-              <span className="qf-progress-number">{clampedProgress}% complete</span>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      {/* 3. Terminal Ready State: File Metadata Summary Card */}
-      {status === 'ready' && (
-        <Card className="qf-metadata-summary-card">
-          <div className="qf-ready-badge-row">
-            <div className="qf-ready-icon-wrap">
-              <CheckCircle2 size={32} style={{ color: 'var(--color-success, #30d158)' }} />
-            </div>
-            <div>
-              <h3 className="qf-ready-title">Resource Successfully Processed & Ready</h3>
-              <p className="qf-ready-subtitle">Safe previews generated and metadata cataloged with zero secret leakage.</p>
+                  <Download size={12} aria-hidden="true" />
+                  <span>{fmt.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
-          {fileMetadata && (
-            <div className="qf-metadata-stats-grid">
-              <div className="qf-metadata-stat-box">
-                <span className="qf-stat-label">Document Name</span>
-                <span className="qf-stat-value" title={fileMetadata.originalName}>
-                  {fileMetadata.originalName}
-                </span>
-              </div>
-              <div className="qf-metadata-stat-box">
-                <span className="qf-stat-label">Format / Size</span>
-                <span className="qf-stat-value">
-                  <span className="qf-format-pill">{fileMetadata.fileType}</span> {formatBytes(fileMetadata.fileSize)}
-                </span>
-              </div>
-              {fileMetadata.pageCount != null && (
-                <div className="qf-metadata-stat-box">
-                  <span className="qf-stat-label">Page Count</span>
-                  <span className="qf-stat-value">{fileMetadata.pageCount} Pages</span>
-                </div>
-              )}
-              {fileMetadata.rowCount != null && (
-                <div className="qf-metadata-stat-box">
-                  <span className="qf-stat-label">Items / Questions</span>
-                  <span className="qf-stat-value">{fileMetadata.rowCount} Entries</span>
-                </div>
-              )}
-              {fileMetadata.fileHash && (
-                <div className="qf-metadata-stat-box span-all">
-                  <span className="qf-stat-label">SHA-256 Checksum Fingerprint</span>
-                  <span className="qf-stat-value code-font">
-                    {fileMetadata.fileHash}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
+          <div className="qf-sidebar-divider" />
 
-          <div className="qf-action-row" style={{ marginTop: 24 }}>
-            <Button variant="primary" onClick={handleContinueToMapping}>
-              <span>Continue to Column Mapping</span>
-              <ArrowRight size={16} style={{ marginLeft: 8 }} />
-            </Button>
-            <Button variant="secondary" onClick={handleTryAgain}>
-              Upload Another File
-            </Button>
+          <div className="qf-sidebar-notes">
+            <strong>Supported Formats</strong>
+            <p>CSV, TSV, Excel (.xlsx, .xls), JSON, TXT Q&amp;A, Word (.docx), searchable PDF &amp; ZIP bundles up to 50 MB.</p>
           </div>
-        </Card>
-      )}
+        </div>
+      </WorkspaceSidebarSection>
 
-      {/* 4. Failure States: rejected, failed, quarantined */}
-      {isFailed && (
-        <Card className={`qf-failure-card ${failureType}`}>
-          <div className="qf-card-header-row">
-            {failureType === 'quarantined' ? (
-              <ShieldAlert size={28} style={{ color: 'var(--color-danger, #ff453a)' }} />
-            ) : failureType === 'rejected' ? (
-              <AlertTriangle size={28} style={{ color: 'var(--color-warning, #ffd60a)' }} />
+      {viewMode === 'upload' ? (
+        <div className="qf-upload-main">
+          <header className="qf-upload-header">
+            <h1>Universal File Import</h1>
+            <p>
+              Import quiz datasets from CSV, TSV, Excel, JSON, Word (.docx), TXT, or PDF. Review rows, fix errors inline,
+              and commit safely as a private draft.
+            </p>
+          </header>
+
+          <div
+            className={`qf-dropzone ${dragging ? 'is-dragging' : ''} ${uploading ? 'is-uploading' : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const f = e.dataTransfer?.files?.[0];
+              if (f) void handleUploadFile(f);
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_EXTENSIONS}
+              aria-label="Choose quiz dataset file"
+              disabled={uploading}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleUploadFile(f);
+              }}
+              hidden
+            />
+
+            {uploading ? (
+              <div className="qf-upload-progress-box" role="status">
+                <Loader2 size={28} className="qf-spin" aria-hidden="true" />
+                <strong>{selectedFile?.name || 'Uploading file...'}</strong>
+                <span>{statusLabel} ({uploadProgress}%)</span>
+                <div className="qf-progress-bar">
+                  <div
+                    className="qf-progress-fill"
+                    style={{ transform: `scaleX(${Math.max(0, Math.min(100, uploadProgress)) / 100})` }}
+                  />
+                </div>
+                <button type="button" className="qf-btn-secondary" onClick={handleCancelUpload}>
+                  <X size={14} aria-hidden="true" />
+                  <span>Cancel Upload</span>
+                </button>
+              </div>
             ) : (
-              <RefreshCw size={28} style={{ color: 'var(--color-danger, #ff453a)' }} />
+              <div className="qf-dropzone-idle">
+                <div className="qf-dropzone-icon">
+                  <FileSpreadsheet size={32} aria-hidden="true" />
+                </div>
+                <h2>Drop your quiz dataset here</h2>
+                <p>CSV, TSV, XLSX, XLS, JSON, TXT Q&amp;A, DOCX, or searchable PDF</p>
+                <div className="qf-action-row">
+                  <button
+                    type="button"
+                    className="qf-btn-primary"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <UploadIcon size={16} aria-hidden="true" />
+                    <span>Select File</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="qf-btn-secondary"
+                    onClick={() => setViewMode('history')}
+                  >
+                    <History size={16} aria-hidden="true" />
+                    <span>View Past Imports</span>
+                  </button>
+                </div>
+              </div>
             )}
-            <div>
-              <h4 className="qf-card-title">
-                {failureType === 'quarantined'
-                  ? 'Resource Quarantined'
-                  : failureType === 'rejected'
-                  ? 'Upload Rejected'
-                  : 'Processing Failed'}
-              </h4>
-              <p className="qf-card-desc">{failureReason || error || 'An unrecoverable processing error occurred.'}</p>
-            </div>
           </div>
 
-          <div className="qf-action-row" style={{ marginTop: 20 }}>
-            <Button variant="primary" onClick={handleTryAgain}>
-              <RefreshCw size={14} style={{ marginRight: 6 }} />
-              <span>Retry Processing</span>
-            </Button>
-            <Button variant="outline" onClick={handleTryAgain}>
-              Try Another File
-            </Button>
+          {duplicateWarning && (
+            <div className="qf-failure-card qf-duplicate-card" role="status">
+              <div className="qf-card-header-row">
+                <AlertTriangle size={20} className="qf-accent-icon" aria-hidden="true" />
+                <h3 className="qf-card-title">Exact File Already Imported</h3>
+              </div>
+              <p className="qf-card-desc">
+                You already imported this exact file as <strong>{duplicateWarning.existingQuiz?.title || 'an existing quiz'}</strong>.
+                You can open that quiz or proceed to inspect and stage a new draft anyway.
+              </p>
+              <div className="qf-action-row">
+                {duplicateWarning.existingQuiz?._id && (
+                  <button
+                    type="button"
+                    className="qf-btn-secondary"
+                    onClick={() => navigate(`/quiz/${duplicateWarning.existingQuiz._id}/edit`)}
+                  >
+                    Open Existing Quiz
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="qf-btn-primary"
+                  onClick={() => {
+                    if (duplicateWarning.uploadId) {
+                      navigate(`/mapping/${duplicateWarning.uploadId}`);
+                    } else if (selectedFile) {
+                      void handleUploadFile(selectedFile, { importAnyway: true });
+                    }
+                  }}
+                >
+                  <span>Inspect &amp; Map Anyway</span>
+                  <ArrowRight size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {errorState && (
+            <div className={`qf-failure-card ${errorState.isSecurity ? 'quarantined' : 'failed'}`} role="alert">
+              <div className="qf-card-header-row">
+                {errorState.isSecurity ? (
+                  <ShieldAlert size={20} className="qf-danger-icon" aria-hidden="true" />
+                ) : (
+                  <AlertCircle size={20} className="qf-danger-icon" aria-hidden="true" />
+                )}
+                <h3 className="qf-card-title">
+                  {errorState.isSecurity ? 'File Rejected by Security Inspection' : 'Upload Could Not Be Processed'}
+                </h3>
+              </div>
+              <p className="qf-card-desc">{errorState.message}</p>
+              <div className="qf-action-row">
+                {selectedFile && !errorState.isSecurity && (
+                  <button
+                    type="button"
+                    className="qf-btn-primary"
+                    onClick={() => {
+                      void handleUploadFile(selectedFile, { importAnyway: true });
+                    }}
+                  >
+                    <RefreshCw size={15} aria-hidden="true" />
+                    <span>Retry Import</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="qf-btn-secondary"
+                  onClick={() => {
+                    setErrorState(null);
+                    setSelectedFile(null);
+                  }}
+                >
+                  Clear
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="qf-upload-main">
+          <div className="qf-history-header">
+            <div>
+              <h1>Import History &amp; Saved Jobs</h1>
+              <p>Resume pending staged imports, inspect row errors, or clean up old temporary uploads without affecting saved quizzes.</p>
+            </div>
+            <button
+              type="button"
+              className="qf-btn-primary"
+              onClick={() => setViewMode('upload')}
+            >
+              <UploadIcon size={15} aria-hidden="true" />
+              <span>New Upload</span>
+            </button>
           </div>
-        </Card>
+
+          <div className="qf-history-filters">
+            <div className="qf-search-input-wrap">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                className="qf-input"
+                placeholder="Search filenames..."
+                aria-label="Search import history"
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+              />
+            </div>
+            <select
+              className="qf-select"
+              aria-label="Filter import jobs by status"
+              value={historyStatus}
+              onChange={(e) => setHistoryStatus(e.target.value)}
+            >
+              <option value="all">All statuses</option>
+              <option value="ready_for_review">Ready for Review</option>
+              <option value="completed">Completed</option>
+              <option value="parsing">In Progress</option>
+              <option value="failed">Failed</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+            <button type="button" className="qf-btn-secondary" onClick={() => void loadHistory()}>
+              <RefreshCw size={14} className={historyLoading ? 'qf-spin' : ''} aria-hidden="true" />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {historyLoading && jobs.length === 0 && uploads.length === 0 ? (
+            <div className="qf-empty-panel">Loading import history...</div>
+          ) : jobs.length === 0 && uploads.length === 0 ? (
+            <div className="qf-empty-panel">
+              <FileText size={24} aria-hidden="true" />
+              <p>No import jobs found yet.</p>
+              <button type="button" className="qf-btn-primary" onClick={() => setViewMode('upload')}>
+                Upload First File
+              </button>
+            </div>
+          ) : (
+            <div className="qf-history-list" role="list">
+              {jobs.map((job) => (
+                <div key={job._id} role="listitem" className="qf-history-card">
+                  <div className="qf-history-card-main">
+                    <div className="qf-history-title-row">
+                      <strong>{job.sourceFile?.originalName || 'Imported file'}</strong>
+                      <span className={`qf-status-pill is-${job.status}`}>{job.status}</span>
+                      {job.sourceFile?.type && (
+                        <span className="qf-status-pill">{job.sourceFile.type.toUpperCase()}</span>
+                      )}
+                    </div>
+                    <p className="qf-history-meta">
+                      {job.progress.totalRows} rows · {job.progress.validCount} valid · {job.progress.invalidCount} errors
+                      {job.commitResult?.quizId ? ' · Draft committed' : ''}
+                    </p>
+                  </div>
+                  <div className="qf-action-row">
+                    <button
+                      type="button"
+                      className="qf-btn-secondary"
+                      onClick={() => navigate(`/mapping/${job.uploadId}?jobId=${encodeURIComponent(job._id)}`)}
+                    >
+                      Open Workspace
+                    </button>
+                    {['queued', 'parsing', 'validating'].includes(job.status) && (
+                      <button
+                        type="button"
+                        className="qf-btn-secondary"
+                        onClick={() => {
+                          void handleCancelJob(job._id);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    {['failed', 'cancelled'].includes(job.status) && (
+                      <button
+                        type="button"
+                        className="qf-btn-secondary"
+                        onClick={() => {
+                          void handleRetryJob(job._id);
+                        }}
+                      >
+                        Retry
+                      </button>
+                    )}
+                    {confirmDeleteId === job._id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="qf-btn-danger"
+                          onClick={() => {
+                            void handleDeleteJob(job._id);
+                          }}
+                        >
+                          Confirm Delete
+                        </button>
+                        <button
+                          type="button"
+                          className="qf-btn-secondary"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          Keep
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        className="qf-btn-icon"
+                        aria-label={`Delete import job ${job.sourceFile?.originalName || job._id}`}
+                        onClick={() => setConfirmDeleteId(job._id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {uploads
+                .filter((u) => !jobs.some((j) => j.uploadId === String(u['_id'])))
+                .map((u) => {
+                  const id = String(u['_id'] || '');
+                  return (
+                    <div key={id} role="listitem" className="qf-history-card">
+                      <div className="qf-history-card-main">
+                        <div className="qf-history-title-row">
+                          <strong>{String(u['originalName'] || 'Dataset')}</strong>
+                          <span className="qf-status-pill">{String(u['status'] || 'uploaded')}</span>
+                        </div>
+                        <p className="qf-history-meta">
+                          {String(u['fileType'] || '').toUpperCase()} · Uploaded dataset awaiting column mapping
+                        </p>
+                      </div>
+                      <div className="qf-action-row">
+                        <button
+                          type="button"
+                          className="qf-btn-primary"
+                          onClick={() => navigate(`/mapping/${id}`)}
+                        >
+                          <CheckCircle2 size={14} aria-hidden="true" />
+                          <span>Map &amp; Import</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

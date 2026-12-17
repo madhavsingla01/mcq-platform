@@ -13,6 +13,7 @@ import {
   CornerDownRight,
   ChevronDown,
   ChevronUp,
+  Flag,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { Spinner } from '../ui';
@@ -67,6 +68,7 @@ function CommentNode({
   onLike,
   onReply,
   onShare,
+  onReport,
   replyingTo,
   replyBody,
   setReplyBody,
@@ -213,6 +215,17 @@ function CommentNode({
                   <Share2 size={isRoot ? 13 : 12} />
                   <span>Share</span>
                 </button>
+                {!isOwner && isAuthenticated && (
+                  <button
+                    type="button"
+                    className="comment-pill-action report"
+                    onClick={() => onReport?.(comment)}
+                    title={isRoot ? 'Report comment' : 'Report reply'}
+                  >
+                    <Flag size={isRoot ? 13 : 12} />
+                    <span>Report</span>
+                  </button>
+                )}
               </>
             )}
             <button
@@ -308,6 +321,7 @@ function CommentNode({
                   onLike={onLike}
                   onReply={onReply}
                   onShare={onShare}
+                  onReport={onReport}
                   replyingTo={replyingTo}
                   replyBody={replyBody}
                   setReplyBody={setReplyBody}
@@ -425,6 +439,25 @@ export default function CommentsSection({ quizId, quiz = null, initialCount = 0,
       toast.error(requestError.response?.data?.message || 'Failed to post reply.');
     } finally {
       setSubmittingReply(false);
+    }
+  };
+
+  const handleReport = async (comment) => {
+    if (!isAuthenticated) {
+      toast.error('Please log in to report content.');
+      return;
+    }
+    try {
+      await api.post('/social/reports', {
+        targetType: 'comment',
+        targetId: String(comment._id),
+        targetTitle: (comment.body || '').slice(0, 80),
+        reason: 'comment_moderation',
+        description: 'Comment reported by community user.',
+      });
+      toast.success('Report submitted for moderation review.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit report.');
     }
   };
 
@@ -594,6 +627,7 @@ export default function CommentsSection({ quizId, quiz = null, initialCount = 0,
             onLike={handleToggleLike}
             onReply={handleReply}
             onShare={setSharingComment}
+            onReport={handleReport}
             replyingTo={replyingTo}
             replyBody={replyBody}
             setReplyBody={setReplyBody}

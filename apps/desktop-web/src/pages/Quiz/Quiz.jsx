@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, Link } from 'react-router-dom';
 import { Lock, AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { Button, Spinner, showCustomDialog } from '../../components/ui';
 import QuizEntryScreen from '../../components/quiz/QuizEntryScreen';
@@ -12,6 +12,7 @@ import api from '../../api/axios';
 export default function Quiz() {
   const { quizId } = useParams();
   const navigate = useNavigate();
+  const attributionId = useLocation().state?.attributionId;
   const user = useAuthStore((state) => state.user);
   
   
@@ -41,6 +42,7 @@ export default function Quiz() {
     prevQuestion,
   } = useQuizAttemptController({
     quizId,
+    attributionId,
     collaborationContext,
     onSubmitted: (_, submittedAttemptId) => navigate(`/result/${submittedAttemptId}`),
   });

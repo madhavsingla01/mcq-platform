@@ -2,10 +2,14 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { AudioLines, Image as ImageIcon, Plus, Repeat2, Trash2, Video } from 'lucide-react';
 import { MediaService } from '../../services/media.service';
 import { canUseVisibleMediaText } from '../../utils/builderMediaState';
+import FileUploadPopup from '../upload/FileUploadPopup';
 import AccessibleMedia from './AccessibleMedia';
 import './MediaEditor.css';
-let capabilitiesPromise;
-const capabilities = () => capabilitiesPromise ||= MediaService.clipCapabilities().finally(()=>{capabilitiesPromise=null;});
+const capabilityRequests = new WeakMap();
+const capabilities = service => {
+  if (!capabilityRequests.has(service)) capabilityRequests.set(service, service.clipCapabilities().finally(() => capabilityRequests.delete(service)));
+  return capabilityRequests.get(service);
+};
 const mediaTypes = {
   audio: { name: 'Audio', label: 'Spoken clip', Icon: AudioLines },
   video: { name: 'Video', label: 'Video clip', Icon: Video },
@@ -18,7 +22,8 @@ function Requirement({ required, added = false }) {
   </span>;
 }
 
-export default function MediaEditor({ clips = [], onChange, contextLabel, text = '', active = true }) {
+/** @param {{ clips?: import('./AccessibleMedia').ParticipantClip[], onChange: (clips: import('./AccessibleMedia').ParticipantClip[]) => void, contextLabel: string, text?: string, active?: boolean, service?: typeof MediaService }} props */
+export default function MediaEditor({ clips = [], onChange, contextLabel, text = '', active = true, service = MediaService }) {
   const id=useId(),valueRef=useRef(clips),changeRef=useRef(onChange),controllers=useRef(new Map()),files=useRef(new Map());
   valueRef.current=clips;changeRef.current=onChange;
   const [limits,setLimits]=useState(null),[notice,setNotice]=useState(''),[progress,setProgress]=useState({});
@@ -27,16 +32,16 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
   useEffect(() => {
     if (!active) return;
     let closed = false;
-    capabilities().then(value => { if (!closed) setLimits(value); }).catch(() => {
+    capabilities(service).then(value => { if (!closed) setLimits(value); }).catch(() => {
       if (!closed) setNotice('Media settings could not load. Check the connection and try again.');
     });
     return () => { closed = true; };
-  }, [active]);
+  }, [active, service]);
 
   const checkProcessor = async () => {
     setChecking(true);
     try {
-      const config = await capabilities();
+      const config = await capabilities(service);
       setLimits(config);
       setNotice(config.processorReady ? 'Media processing is ready.' : 'Media processing is still unavailable.');
     } catch {
@@ -55,7 +60,7 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
     const check=async()=>{
       for(const clip of valueRef.current.filter(item=>item.pendingAssetId && item.uploadState!=='failed')) {
         try {
-          const asset=await MediaService.getClip(clip.pendingAssetId);
+          const asset=await service.getClip(clip.pendingAssetId);
           if(stopped) return;
           if(valueRef.current.find(item=>item.kind===clip.kind)?.pendingAssetId!==clip.pendingAssetId)continue;
           if(asset.status==='ready')complete(clip.kind,clip.pendingTarget || 'assetId',asset);
@@ -72,7 +77,7 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
     };
     if(pendingKey)check();
     return ()=>{stopped=true;clearTimeout(timer);};
-  },[pendingKey]);
+  },[pendingKey,service]);
   useEffect(()=>()=>controllers.current.forEach(controller=>controller.abort()),[]);
 
   const upload=async(kind,target,source,retry=false)=>{
@@ -81,7 +86,7 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
     const requiresProcessor = ['audio', 'video'].includes(actualKind);
     const linked = typeof source === 'string';
     let config=limits;
-    try {if(!config || requiresProcessor && !config.processorReady)config=await capabilities();setLimits(config);} catch {setNotice('Upload limits could not load. Try again.');return;}
+    try {if(!config || requiresProcessor && !config.processorReady)config=await capabilities(service);setLimits(config);} catch {setNotice('Upload limits could not load. Try again.');return;}
     const max = { captions: config.maxCaptionSize, image: config.maxImageSize }[actualKind] ?? config.maxFileSize;
     const limit = max < 1048576 ? `${Math.round(max/1024)} KB` : `${Math.round(max/1048576)} MB`;
     if(!linked && source.size>max){setNotice(`${contextLabel}: this file exceeds the ${limit} limit.`);return;}
@@ -93,13 +98,13 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
     const controller=new AbortController();controllers.current.set(key,controller);
     const requestId=retry && current.uploadRequestId?current.uploadRequestId:crypto.randomUUID();
     patch(kind,{uploadState:'uploading',uploadRequestId:requestId,pendingTarget:target,pendingAssetId:null,equivalenceReviewed:false});
-    if(current.pendingAssetId)MediaService.deleteClip(current.pendingAssetId,true).catch(()=>{});
+    if(current.pendingAssetId)service.deleteClip(current.pendingAssetId,true).catch(()=>{});
     setNotice('');setProgress(previous=>({...previous,[kind]:0}));
     try {
       const options = { signal: controller.signal, uploadRequestId: requestId };
       const asset = linked
-        ? await MediaService.importClipImage(source, options)
-        : await MediaService.uploadClip(source, actualKind, { ...options,
+        ? await service.importClipImage(source, options)
+        : await service.uploadClip(source, actualKind, { ...options,
           onUploadProgress: event => setProgress(previous => ({ ...previous, [kind]: Math.min(99, Math.round(event.loaded / (event.total || source.size) * 100)) })),
         });
       if(controller.signal.aborted)return;
@@ -116,11 +121,11 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
     const clip=valueRef.current.find(item=>item.kind===kind);
     controllers.current.forEach((controller,key)=>{if(key.startsWith(kind+':'))controller.abort();});
     patch(kind,{pendingAssetId:null,uploadState:''});
-    if(clip.pendingAssetId)MediaService.deleteClip(clip.pendingAssetId,true).catch(()=>{});
+    if(clip.pendingAssetId)service.deleteClip(clip.pendingAssetId,true).catch(()=>{});
     setNotice('Replacement cancelled. The previous attachment is kept.');
   };
   const retry=async clip=>{
-    if(clip.pendingAssetId){try{await MediaService.retryClip(clip.pendingAssetId);if(valueRef.current.find(item=>item.kind===clip.kind)?.pendingAssetId===clip.pendingAssetId)patch(clip.kind,{uploadState:'processing'});setNotice('Processing retried.');}catch(error){setNotice(error.response?.data?.message || 'Choose the file again to retry.');}}
+    if(clip.pendingAssetId){try{await service.retryClip(clip.pendingAssetId);if(valueRef.current.find(item=>item.kind===clip.kind)?.pendingAssetId===clip.pendingAssetId)patch(clip.kind,{uploadState:'processing'});setNotice('Processing retried.');}catch(error){setNotice(error.response?.data?.message || 'Choose the file again to retry.');}}
     else {const file=files.current.get(`${clip.kind}:${clip.pendingTarget||'assetId'}`);if(file)upload(clip.kind,clip.pendingTarget||'assetId',file,true);else setNotice('Choose the original file again to retry this upload.');}
   };
   if (!active) return null;
@@ -158,14 +163,16 @@ export default function MediaEditor({ clips = [], onChange, contextLabel, text =
         const usesVisibleText = !clip.transcript?.trim() && textCanSubstitute;
         const captionsRequired = Boolean(clip.meaningfulAudio);
         const descriptionRequired = captionsRequired && clip.essentialVisuals && !clip.integratedDescription;
-        const choose=(target,accept,label,Icon)=><label className="qf-media-file">
-          {Icon && <Icon size={15} aria-hidden="true" />} {label}
-          <input className="qf-media-file-input" type="file" accept={accept} disabled={busy || !limits} aria-label={`${label} for ${contextLabel}`}
-            onChange={event=>{const file=event.target.files?.[0];event.target.value='';upload(clip.kind,target,file);}} />
-        </label>;
+        const choose=(target,accept,label,Icon)=><FileUploadPopup title={`${label} for ${contextLabel}`}
+          description={`Choose a ${name.toLowerCase()} file to upload.`} accept={accept} disabled={busy || !limits}
+          onFilesSelected={selectedFiles=>{void upload(clip.kind,target,selectedFiles[0]);}}>
+          {({open})=><button type="button" className="qf-media-file" onClick={open} disabled={busy || !limits}>
+            {Icon && <Icon size={15} aria-hidden="true" />} {label}
+          </button>}
+        </FileUploadPopup>;
         return <fieldset key={clip.kind} className="qf-media-edit-clip">
           <legend><Icon size={15} aria-hidden="true" /> {name}</legend>
-          {clip.assetId && <AccessibleMedia clips={[clip]} text={text} preview />}
+          {clip.assetId && <AccessibleMedia clips={[clip]} text={text} preview mediaService={service} />}
           <div className="qf-media-file-actions">
             {choose('assetId',limits?.formats?.[clip.kind]?.join(',') || { audio: '.mp3,.wav,.ogg,.m4a,.webm', video: '.mp4,.webm', image: '.jpg,.jpeg,.png,.webp,.gif' }[clip.kind],
               isImage ? (clip.assetId ? 'Replace image' : 'Upload image') : (clip.assetId ? 'Replace clip' : 'Upload clip'), clip.assetId ? Repeat2 : Plus)}

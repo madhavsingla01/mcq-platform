@@ -1,23 +1,16 @@
 import AccessibleMedia, { type ParticipantClip } from '../../media/AccessibleMedia';
 import { memo } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+import type { Components } from 'react-markdown';
+import MarkdownMath from '../../markdown/MarkdownMath';
 import './OptionCard.css';
+
+const markdownComponents: Components = {
+  p: ({ node: _node, ...props }) => <span {...props} />,
+};
 
 const OptionMarkdown = memo(function OptionMarkdown({ content }: { content: string | undefined }) {
   if (!content) return null;
-  return (
-    <ReactMarkdown
-      remarkPlugins={[remarkMath]}
-      rehypePlugins={[rehypeKatex]}
-      components={{
-        p: ({ node, ...props }) => <span {...props} />
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  );
+  return <MarkdownMath content={content} components={markdownComponents} />;
 });
 
 interface OptionCardProps {

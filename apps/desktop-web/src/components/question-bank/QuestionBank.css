@@ -1,0 +1,50 @@
+.question-bank-workspace { color: var(--color-text); min-inline-size: 0; max-inline-size: 1100px; margin-inline: auto; }
+.bank-content { min-inline-size: 0; }
+.bank-content > header { margin-block-end: var(--space-6); }
+.bank-content h2, .bank-content h3 { margin-block: 0 var(--space-2); overflow-wrap: anywhere; }
+.bank-content p, .bank-help { color: var(--color-text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+.bank-controls, .bank-controls form { display: grid; gap: var(--space-2); }
+.bank-controls form { margin-block: var(--space-4); }
+.bank-controls label, .bank-editor label, .bank-picker label { display: block; margin-block: var(--space-3) var(--space-2); }
+.bank-controls :is(input, select), .bank-editor :is(input:not([type="checkbox"]), textarea, select), .bank-picker select {
+  inline-size: 100%; min-inline-size: 0; box-sizing: border-box; background: var(--color-bg); color: var(--color-text);
+  border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: var(--space-3); font-size: 16px;
+}
+.bank-editor textarea { resize: vertical; }
+:is(.question-bank-workspace, .bank-controls, .bank-picker) button {
+  border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: var(--space-2) var(--space-3);
+  min-block-size: var(--button-height); background: var(--color-surface); color: var(--color-text); cursor: pointer;
+  font: inherit; touch-action: manipulation;
+}
+:is(.question-bank-workspace, .bank-controls, .bank-picker) button:disabled { opacity: .55; cursor: default; }
+:is(.question-bank-workspace, .bank-controls, .bank-picker) .bank-primary { background: var(--color-primary); color: var(--color-primary-foreground); border-color: var(--color-primary); }
+:is(.question-bank-workspace, .bank-controls) .bank-danger { color: var(--color-danger); }
+:is(.question-bank-workspace, .bank-controls, .bank-picker) :is(button, input, select, textarea, a, summary):focus-visible {
+  outline: 2px solid var(--color-border-focus); outline-offset: 3px;
+}
+.bank-editor > fieldset, .bank-option, .bank-answer-fields, .bank-cards article, .bank-empty, .bank-recovery, .bank-error, .bank-notice {
+  min-inline-size: 0; border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: var(--space-4);
+  background: var(--color-surface); margin-block-end: var(--space-4);
+}
+.bank-editor > fieldset > button[type="submit"] { margin-block-start: var(--space-5); }
+.bank-editor legend { font-weight: 600; padding-inline: var(--space-2); }
+.bank-editor legend span, .bank-editor label span, .bank-type { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.bank-choices { min-inline-size: 0; padding: 0; border: 0; margin-block: var(--space-5); }
+.bank-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+.bank-attachments, .bank-answer-disclosure { margin-block: var(--space-4); }
+.bank-attachments summary, .bank-answer-disclosure summary { cursor: pointer; padding-block: var(--space-2); }
+.bank-attachments :is(img, video) { max-inline-size: 100%; }
+.bank-check { display: flex !important; align-items: center; gap: var(--space-2); }
+.bank-check input { accent-color: var(--color-primary); inline-size: 20px; block-size: 20px; flex: none; }
+.bank-answer-child { margin-block-start: var(--space-4); padding-inline-start: var(--space-3); border-inline-start: 1px solid var(--color-border); }
+.bank-answer-fields { margin-block-start: var(--space-4); }
+.bank-cards { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--space-4); }
+.bank-cards article { block-size: 100%; box-sizing: border-box; margin: 0; }
+.bank-record-actions, .bank-pagination, .bank-picker nav { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); margin-block: var(--space-4); }
+.bank-inline-controls { margin-block-end: var(--space-6); }
+.bank-error { border-color: var(--color-danger); }
+@media (hover: hover) and (pointer: fine) {
+  :is(.question-bank-workspace, .bank-controls, .bank-picker) button:not(:disabled):hover { border-color: var(--color-primary); }
+}
+@media (max-width: 640px) { .bank-form-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (pointer: coarse) { :is(.question-bank-workspace, .bank-controls, .bank-picker) :is(button, select, summary) { min-block-size: 48px; } }

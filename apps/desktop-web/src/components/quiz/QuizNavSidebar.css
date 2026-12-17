@@ -32,7 +32,7 @@
   justify-content: center;
   min-width: 54px;
   padding: 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-2xl);
   background: var(--color-success-light);
   color: var(--color-success);
   font-size: 12px;
@@ -55,7 +55,7 @@
 
 .quiz-sidebar-index {
   aspect-ratio: 1 / 1;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
   background: var(--color-surface-alt);
   color: var(--color-text);
@@ -90,7 +90,7 @@
 
 .quiz-sidebar-index.locked {
   background: var(--color-success-light);
-  border-color: rgba(22, 163, 74, 0.25);
+  border-color: var(--color-success-light);
 }
 
 .quiz-sidebar-index.review {

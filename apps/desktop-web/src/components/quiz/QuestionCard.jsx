@@ -1,16 +1,7 @@
-import ReactMarkdown from 'react-markdown';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
+import MarkdownMath from '../markdown/MarkdownMath';
 import { Badge } from '../ui';
 import { useQuizStore } from '../../store/quizStore';
-import 'katex/dist/katex.min.css';
 import './QuestionCard.css';
-
-const renderMarkdown = (content) => (
-  <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
-    {content}
-  </ReactMarkdown>
-);
 
 export default function QuestionCard({ question, questionNumber, showExplanation = true }) {
   const { answers, isQuickMode, selectAnswer } = useQuizStore();
@@ -28,7 +19,7 @@ export default function QuestionCard({ question, questionNumber, showExplanation
         <div className="question-card-header">
           <div className="question-card-number">Q{questionNumber ?? question.questionNumber}.</div>
           <div className="question-card-body-copy">
-            {renderMarkdown(question.questionText)}
+            <MarkdownMath content={question.questionText} />
           </div>
         </div>
 
@@ -85,7 +76,7 @@ export default function QuestionCard({ question, questionNumber, showExplanation
                 disabled={isLocked}
               >
                 <span className="question-option-pill">{option.label}</span>
-                <span className="question-option-text">{renderMarkdown(option.text)}</span>
+                <span className="question-option-text"><MarkdownMath content={option.text} /></span>
                 {shouldRevealFeedback && isCorrectOption ? (
                   <span className="question-option-indicator">Correct Answer</span>
                 ) : null}
@@ -104,7 +95,7 @@ export default function QuestionCard({ question, questionNumber, showExplanation
           <div className="question-explanation-panel animate-fade-in-scale">
             <span className="question-explanation-label">Explanation</span>
             <div className="question-explanation-content">
-              {renderMarkdown(question.explanation)}
+              <MarkdownMath content={question.explanation} />
             </div>
           </div>
         ) : null}

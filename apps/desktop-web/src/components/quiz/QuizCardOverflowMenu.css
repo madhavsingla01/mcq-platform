@@ -1,5 +1,6 @@
 .quiz-card-overflow-anchor {
   position: relative;
+  /* theme-token-ignore: local stacking */
   z-index: 4;
   flex-shrink: 0;
 }
@@ -10,10 +11,10 @@
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
-  border: 1px solid #ffffff20;
-  border-radius: 8px;
-  background: #0f1014d1;
-  color: #fff;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: var(--color-surface-alt);
+  color: var(--color-text);
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -30,16 +31,17 @@
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0;
-  border: 1px solid #ffffff24;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   corner-shape: squircle;
   background: var(--color-surface);
   color: var(--color-text);
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 20px 56px #0009;
 }
 
 .quiz-card-overflow-panel::backdrop {
-  background: #0008;
+  background: var(--color-surface);
   backdrop-filter: blur(6px);
 }
 
@@ -81,7 +83,7 @@ body:has(.quiz-card-overflow-panel[open]) { overflow: hidden; }
   min-height: 36px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -89,8 +91,8 @@ body:has(.quiz-card-overflow-panel[open]) { overflow: hidden; }
   text-align: left;
   touch-action: manipulation;
 }
-.quiz-card-overflow-action.primary { color: #ff8b63; }
-.quiz-card-overflow-action.danger { color: #ff8585; }
+.quiz-card-overflow-action.primary { color: var(--color-primary); }
+.quiz-card-overflow-action.danger { color: var(--color-danger); }
 .quiz-card-overflow-action:disabled { opacity: 0.5; cursor: not-allowed; }
 @media (min-width: 600px) {
   .quiz-card-overflow-section dl,
@@ -101,6 +103,6 @@ body:has(.quiz-card-overflow-panel[open]) { overflow: hidden; }
   }
 }
 @media (hover: hover) and (pointer: fine) {
-  .quiz-card-overflow-trigger:hover, .quiz-card-overflow-close:hover { border-color: #ff4500; }
-  .quiz-card-overflow-action:hover:not(:disabled) { background: #ffffff0c; }
+  .quiz-card-overflow-trigger:hover, .quiz-card-overflow-close:hover { border-color: var(--color-primary); }
+  .quiz-card-overflow-action:hover:not(:disabled) { background: var(--color-surface-hover); }
 }

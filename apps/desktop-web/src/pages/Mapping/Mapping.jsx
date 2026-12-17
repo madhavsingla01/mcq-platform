@@ -1,821 +1,1347 @@
-import { usePageSearch } from '../../components/search/PageSearchContext';
-import { useState, useEffect, useRef } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import {
-  Table,
-  SlidersHorizontal,
-  ChevronDown,
-  RefreshCw,
-  Settings,
-  Sliders,
-  Image as ImageIcon,
-  Clock,
-  Upload,
-  X,
-  Trash2,
-  Tag,
-  Globe,
-  Lock,
-  Link as LinkIcon,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Card, Button, Badge } from '../../components/ui';
-import SmallPopup from '../../components/ui/SmallPopup';
-import { useUploadStore } from '../../store/uploadStore';
-import api from '../../api/axios';
-import { compressImage } from '../../utils/imageCompressor';
-import { fileFromDataUrl } from '../../store/uploadPanelStore';
-import { MediaService } from '../../services/media.service';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  BookmarkPlus,
+  Check,
+  CheckCircle2,
+  Download,
+  Edit3,
+  EyeOff,
+  FileSpreadsheet,
+  Loader2,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import ImportService from '../../services/import.service';
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
 import './Mapping.css';
 
-const CATEGORIES = [
-  'General',
-  'Technology',
-  'Computer Science',
-  'Science',
-  'Mathematics',
-  'History',
-  'Languages',
-  'Business',
-  'Medicine',
-  'Literature',
-  'Engineering',
-  'Other',
+const STEPS = [
+  { id: 'parse', label: '1. Parse Options' },
+  { id: 'map', label: '2. Column Mapping' },
+  { id: 'review', label: '3. Staged Row Review' },
+  { id: 'commit', label: '4. Private Draft & Commit' },
 ];
 
-const DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced', 'All Levels'];
+const OPTIONAL_FIELDS = [
+  { key: 'explanation', label: 'Explanation' },
+  { key: 'questionType', label: 'Question Type' },
+  { key: 'topic', label: 'Topic / Subject' },
+  { key: 'difficulty', label: 'Difficulty' },
+  { key: 'marks', label: 'Marks / Points' },
+  { key: 'negativeMarks', label: 'Negative Marks' },
+  { key: 'section', label: 'Section / Group' },
+  { key: 'tags', label: 'Tags' },
+  { key: 'media', label: 'Media URL' },
+  { key: 'serial', label: 'Serial / Index' },
+];
 
 export default function Mapping() {
   const { uploadId } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { query } = usePageSearch();
-  const search = query.trim();
-  const [rowSearch, setRowSearch] = useState(null);
-  const { parsedData, autoMapping, confidence, setColumnMapping } = useUploadStore();
+  const initialJobId = searchParams.get('jobId');
+  const targetDraftParam = searchParams.get('targetDraftId');
+
+  const [step, setStep] = useState(initialJobId ? 'review' : 'parse');
+  const [loading, setLoading] = useState(true);
+  const [reParsing, setReParsing] = useState(false);
+  const [stagingJob, setStagingJob] = useState(false);
+  const [committing, setCommitting] = useState(false);
+
+  // Inspect state
+  const [inspection, setInspection] = useState(null);
+  const [parsingOptions, setParsingOptions] = useState({
+    sheetName: '',
+    sheetIndex: 0,
+    delimiter: 'auto',
+    encoding: 'utf-8',
+    hasHeader: true,
+  });
+
+  // Mapping & templates
   const [mapping, setMapping] = useState({
     question: '',
     options: [],
     answer: '',
     explanation: '',
-    serial: '',
-    media: '',
     topic: '',
     difficulty: '',
+    marks: '',
+    negativeMarks: '',
+    questionType: '',
+    section: '',
+    tags: '',
+    media: '',
+    serial: '',
   });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [validationErrors, setValidationErrors] = useState(null);
-  const [generatedQuizId, setGeneratedQuizId] = useState(null);
-  const [duplicateModal, setDuplicateModal] = useState(null);
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState('');
+  const [newTemplateName, setNewTemplateName] = useState('');
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
 
-  // â”€â”€ Quiz Settings & Governance Modal State â”€â”€
-  const [showFloatingSettings, setShowFloatingSettings] = useState(false);
-  const [floatingSettingsTab, setFloatingSettingsTab] = useState('general'); // 'general' | 'timer'
+  // Staged job & paginated rows
+  const [job, setJob] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [rowPagination, setRowPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
+  const [rowFilter, setRowFilter] = useState('all');
+  const [rowSearch, setRowSearch] = useState('');
+  const [editingRowId, setEditingRowId] = useState(null);
+  const [editDraft, setEditDraft] = useState(null);
+  const [rowsLoading, setRowsLoading] = useState(false);
 
-  // General & Cover Settings
+  // Commit metadata (in-workspace, no floating modal)
   const [quizTitle, setQuizTitle] = useState('');
   const [quizDescription, setQuizDescription] = useState('');
-  const [category, setCategory] = useState('General');
-  const [difficulty, setDifficulty] = useState('All Levels');
-  const [visibility, setVisibility] = useState('public');
-  const [tags, setTags] = useState([]);
-  const [tagInput, setTagInput] = useState('');
-  const [coverImage, setCoverImage] = useState('');
-  const [customCoverUrl, setCustomCoverUrl] = useState('');
-  const [coverUploading, setCoverUploading] = useState(false);
-  const fileInputRef = useRef(null);
-
-  // Timer & Delivery Settings
-  const [timerMode, setTimerMode] = useState('none'); // 'none' | 'soft' | 'strict'
+  const [quizCategory, setQuizCategory] = useState('General');
+  const [quizDifficulty, setQuizDifficulty] = useState('Intermediate');
+  const [timerMode, setTimerMode] = useState('none');
   const [timeLimit, setTimeLimit] = useState(15);
-  const [instantFeedback, setInstantFeedback] = useState(false);
-  const [allowReview, setAllowReview] = useState(true);
   const [showExplanation, setShowExplanation] = useState(true);
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(false);
+  const [allowPartialImport, setAllowPartialImport] = useState(false);
 
-  useEffect(() => {
-    if (!parsedData) {
-      // If store is empty (page refresh), fetch preview data
-      api.get(`/parser/preview/${uploadId}`).then((res) => {
-        const data = res.data.data;
-        useUploadStore.getState().setParsedData({
-          headers: data.headers,
-          rowCount: data.rowCount,
-          preview: data.preview,
-          originalName: data.originalName,
-        });
-        if (data.originalName && !quizTitle) {
-          const clean = data.originalName.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
-          setQuizTitle(clean);
-        }
-        if (data.autoMapping) {
-          useUploadStore.getState().setAutoMapping(data.autoMapping, data.confidence);
-          setMapping(data.autoMapping);
-        }
-      }).catch(() => {
-        setError('Failed to load mapping data');
-      });
-    } else {
-      if (autoMapping) {
-        setMapping({
-          question: autoMapping.question || '',
-          options: autoMapping.options || [],
-          answer: autoMapping.answer || '',
-          explanation: autoMapping.explanation || '',
-          serial: autoMapping.serial || '',
-          media: autoMapping.media || '',
-          topic: autoMapping.topic || '',
-          difficulty: autoMapping.difficulty || '',
-        });
-      }
-      const file = useUploadStore.getState().file;
-      if (file?.name && !quizTitle) {
-        const clean = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
-        setQuizTitle(clean);
-      }
+  // Stable commit idempotency key per job session
+  const commitKeyRef = useRef(`imp_commit_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+
+  const loadTemplates = useCallback(async () => {
+    try {
+      const res = await ImportService.listTemplates();
+      setTemplates(res.templates || []);
+    } catch {
+      // Templates require login; safe silent fallback for guests
     }
-  }, [uploadId, parsedData, autoMapping, quizTitle]);
+  }, []);
 
+  const loadRows = useCallback(async (jobIdToLoad, opts = {}) => {
+    if (!jobIdToLoad) return;
+    setRowsLoading(true);
+    try {
+      const res = await ImportService.getImportRows(jobIdToLoad, {
+        filter: opts.filter ?? rowFilter,
+        search: opts.search ?? rowSearch,
+        page: opts.page ?? rowPagination.page,
+        limit: 25,
+      });
+      setRows(res.rows || []);
+      setRowPagination(res.pagination || { page: 1, limit: 25, total: 0, totalPages: 1 });
+      if (res.progress) {
+        setJob((prev) => (prev ? { ...prev, progress: res.progress } : prev));
+      }
+    } catch (err) {
+      toast.error(err?.message || 'Could not load staged rows.');
+    } finally {
+      setRowsLoading(false);
+    }
+  }, [rowFilter, rowSearch, rowPagination.page]);
+
+  const runInspect = useCallback(
+    async (optsOverride = {}) => {
+      if (!uploadId) return;
+      const mergedOpts = { ...parsingOptions, ...optsOverride };
+      const data = await ImportService.inspectUpload(uploadId, mergedOpts);
+      setInspection(data);
+      setParsingOptions(data.parsingOptions || mergedOpts);
+
+      const autoMap = data.autoMapping?.mapping || {};
+      setMapping((prev) => ({
+        ...prev,
+        ...autoMap,
+        question: autoMap.question || prev.question || '',
+        options: Array.isArray(autoMap.options) && autoMap.options.length ? autoMap.options : prev.options,
+        answer: autoMap.answer || prev.answer || '',
+      }));
+
+      if (!quizTitle && data.originalName) {
+        setQuizTitle(data.originalName.replace(/\.[^/.]+$/, ''));
+      }
+      return data;
+    },
+    [uploadId, parsingOptions, quizTitle]
+  );
+
+  // Initial load
   useEffect(() => {
-    if (!search || !parsedData) return;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      api.get(`/parser/preview/${uploadId}/search`, { params: { q: search }, signal: controller.signal })
-        .then(({ data }) => { if (!controller.signal.aborted) setRowSearch({ query: search, uploadId, ...data.data }); })
-        .catch(() => { if (!controller.signal.aborted) setRowSearch({ query: search, uploadId, error: true }); });
-    }, 350);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [uploadId, parsedData, search]);
-
-  const rows = search ? (rowSearch?.query === search && rowSearch.uploadId === uploadId ? rowSearch : null) : null;
-
-  // Escape key to close settings modal
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && showFloatingSettings) {
-        setShowFloatingSettings(false);
+    let active = true;
+    const init = async () => {
+      setLoading(true);
+      try {
+        await Promise.all([runInspect({}), loadTemplates()]);
+        if (initialJobId && active) {
+          const jobRes = await ImportService.getImportJob(initialJobId);
+          setJob(jobRes.job);
+          if (jobRes.job.columnMapping) {
+            setMapping((prev) => ({ ...prev, ...jobRes.job.columnMapping }));
+          }
+          await loadRows(jobRes.job._id, { page: 1, filter: 'all', search: '' });
+          setStep('review');
+        }
+      } catch (err) {
+        if (active) {
+          toast.error(err?.response?.data?.message || err?.message || 'Failed to inspect uploaded file.');
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showFloatingSettings]);
+    void init();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadId, initialJobId]);
 
-  const handleOptionToggle = (header) => {
+  // Reload staged rows when filter/search/page changes during review
+  useEffect(() => {
+    if (job?._id && step === 'review') {
+      void loadRows(job._id, { filter: rowFilter, search: rowSearch, page: rowPagination.page });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [job?._id, step, rowFilter, rowSearch, rowPagination.page]);
+
+  // Poll job while async staging is still running
+  useEffect(() => {
+    if (!job?._id || !['queued', 'parsing', 'validating', 'committing'].includes(job.status)) {
+      return undefined;
+    }
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await ImportService.getImportJob(job._id);
+        setJob(res.job);
+        if (res.job.status === 'ready_for_review') {
+          await loadRows(res.job._id, { page: 1 });
+        }
+      } catch {
+        // Ignore transient poll glitches
+      }
+    }, 800);
+    return () => window.clearInterval(timer);
+  }, [job?._id, job?.status, loadRows]);
+
+  const handleApplyParsingOptions = async () => {
+    setReParsing(true);
+    try {
+      await runInspect(parsingOptions);
+      toast.success('Preview updated with selected parsing options.');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to re-parse with those options.');
+    } finally {
+      setReParsing(false);
+    }
+  };
+
+  const mappingValidationError = useMemo(() => {
+    if (!mapping.question) return 'Select the Question Text column.';
+    if (!Array.isArray(mapping.options) || mapping.options.length < 2) {
+      return 'Select at least 2 Option columns.';
+    }
+    if (!mapping.answer) return 'Select the Correct Answer column.';
+    const used = [
+      mapping.question,
+      ...mapping.options,
+      mapping.answer,
+      mapping.explanation,
+      mapping.topic,
+      mapping.difficulty,
+      mapping.marks,
+      mapping.negativeMarks,
+      mapping.questionType,
+      mapping.section,
+      mapping.tags,
+      mapping.media,
+      mapping.serial,
+    ].filter(Boolean);
+    if (new Set(used).size !== used.length) {
+      return 'Each mapped field must point to a distinct column.';
+    }
+    return null;
+  }, [mapping]);
+
+  const toggleOptionColumn = (header) => {
     setMapping((prev) => {
-      const isSelected = prev.options.includes(header);
+      const exists = prev.options.includes(header);
       return {
         ...prev,
-        options: isSelected
-          ? prev.options.filter((o) => o !== header)
-          : [...prev.options, header],
+        options: exists ? prev.options.filter((h) => h !== header) : [...prev.options, header],
       };
     });
   };
 
-  const processCoverFile = async (file) => {
-    if (!file || !file.type.startsWith('image/')) {
-      toast.error('Please upload a valid image file (PNG, JPG, WebP).');
-      return;
+  const handleSelectTemplate = (tplId) => {
+    setSelectedTemplateId(tplId);
+    const tpl = templates.find((t) => t._id === tplId);
+    if (!tpl) return;
+    setMapping((prev) => ({
+      ...prev,
+      ...tpl.columnMapping,
+    }));
+    if (tpl.parsingOptions) {
+      setParsingOptions((prev) => ({ ...prev, ...tpl.parsingOptions }));
     }
-    setCoverUploading(true);
-    try {
-      const result = await compressImage(file, { maxWidth: 1280, maxHeight: 720, quality: 0.85 });
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setCoverImage(e.target.result);
-        setCoverUploading(false);
-        toast.success(`Cover optimized & set! (${Math.round(result.compressedSize / 1024)} KB)`);
-      };
-      reader.readAsDataURL(result.file);
-    } catch {
-      setCoverUploading(false);
-      toast.error('Failed to process image. You can paste an image URL instead.');
-    }
+    toast.success(`Applied template "${tpl.name}".`);
   };
 
-  const validateRemoteImageUrl = async (value) => {
-    if (!value?.trim() || value.trim().startsWith('data:image/')) return true;
+  const handleSaveTemplate = async (e) => {
+    e.preventDefault();
+    if (!newTemplateName.trim() || mappingValidationError) return;
     try {
-      await MediaService.validateImageUrl(value.trim());
-      return true;
+      const res = await ImportService.createTemplate({
+        name: newTemplateName.trim(),
+        fileType: inspection?.fileType || 'any',
+        parsingOptions,
+        columnMapping: mapping,
+      });
+      setTemplates((prev) => [res.template, ...prev]);
+      setSelectedTemplateId(res.template._id);
+      setNewTemplateName('');
+      setShowSaveTemplate(false);
+      toast.success('Mapping template saved for reuse.');
     } catch (err) {
-      toast.error(err?.response?.data?.message || 'Use a public HTTPS URL for a supported image.');
-      return false;
+      toast.error(err?.response?.data?.message || err?.message || 'Sign in to save reusable templates.');
     }
   };
 
-  const applyCustomCoverUrl = async () => {
-    if (!customCoverUrl.trim()) return;
-    if (!(await validateRemoteImageUrl(customCoverUrl))) return;
-    setCoverImage(customCoverUrl.trim());
-    setCustomCoverUrl('');
-    toast.success('Cover image URL set successfully.');
-  };
-
-  const addTag = () => {
-    const raw = tagInput.trim().replace(/^#+/, '');
-    if (!raw) return;
-    if (tags.length >= 8) {
-      toast.error('Maximum of 8 tags allowed per quiz.');
-      return;
-    }
-    if (tags.some((t) => t.toLowerCase() === raw.toLowerCase())) {
-      setTagInput('');
-      return;
-    }
-    setTags([...tags, raw.toLowerCase()]);
-    setTagInput('');
-  };
-
-  const removeTag = (tagToRemove) => {
-    setTags(tags.filter((t) => t !== tagToRemove));
-  };
-
-  const handleConfirm = async ({ forceGenerate = false } = {}) => {
-    if (!mapping.question) return setError('Question column is required');
-    if (!Array.isArray(mapping.options) || mapping.options.length < 2) {
-      return setError('At least 2 option columns are required');
-    }
-    if (!mapping.answer) return setError('Correct answer column is required');
-
-    setError('');
-    setIsSubmitting(true);
-    setDuplicateModal(null);
-
+  const handleDeleteTemplate = async () => {
+    if (!selectedTemplateId) return;
     try {
-      await api.post(`/parser/map/${uploadId}`, mapping);
-      setColumnMapping(mapping);
+      await ImportService.deleteTemplate(selectedTemplateId);
+      setTemplates((prev) => prev.filter((t) => t._id !== selectedTemplateId));
+      setSelectedTemplateId('');
+      toast.success('Mapping template deleted.');
+    } catch (err) {
+      toast.error(err?.message || 'Could not delete mapping template.');
+    }
+  };
 
-      // Handle cover image upload to media service if it is a data URL
-      let finalThumbnail = coverImage || undefined;
-      if (coverImage && coverImage.startsWith('data:image/')) {
-        try {
-          const imageFile = await fileFromDataUrl(coverImage, 'quiz-cover.webp');
-          const asset = await MediaService.uploadImage(imageFile, 'quiz-cover');
-          finalThumbnail = asset?.url || coverImage;
-        } catch (uploadErr) {
-          console.warn('Cover upload to media-service failed; using data URL directly', uploadErr);
-          finalThumbnail = coverImage;
-        }
-      }
-
-      // Generate Quiz with customized rules & full settings
-      const genRes = await api.post('/quiz/generate', {
+  const handleStageRows = async () => {
+    if (!uploadId || mappingValidationError) return;
+    setStagingJob(true);
+    try {
+      const res = await ImportService.createImportJob({
         uploadId,
-        forceGenerate,
-        title: quizTitle.trim() || undefined,
-        description: quizDescription.trim() || undefined,
-        category,
-        difficulty,
-        visibility,
-        thumbnail: finalThumbnail,
-        tags,
+        parsingOptions,
+        columnMapping: mapping,
+        ...(selectedTemplateId ? { templateId: selectedTemplateId } : {}),
+        sync: true,
+      });
+      setJob(res.job);
+      commitKeyRef.current = `imp_commit_${res.job._id}`;
+      setRowFilter('all');
+      setRowSearch('');
+      setRowPagination({ page: 1, limit: 25, total: 0, totalPages: 1 });
+      await loadRows(res.job._id, { page: 1, filter: 'all', search: '' });
+      setStep('review');
+      toast.success(`Staged ${res.job.progress.totalRows} rows (${res.job.progress.validCount} valid).`);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to stage dataset rows.');
+    } finally {
+      setStagingJob(false);
+    }
+  };
+
+  const handleStartEditRow = (row) => {
+    const nq = row.normalizedQuestion || {
+      questionText: '',
+      questionType: 'multiple_choice',
+      options: [
+        { label: 'A', text: '', isCorrect: true },
+        { label: 'B', text: '', isCorrect: false },
+      ],
+      correctAnswer: '',
+      explanation: '',
+      topic: '',
+      difficulty: 'medium',
+      marks: 1,
+      sectionName: '',
+    };
+    setEditingRowId(row._id);
+    setEditDraft({
+      questionText: nq.questionText || '',
+      questionType: nq.questionType || 'multiple_choice',
+      options: (nq.options || []).map((o) => ({ ...o })),
+      correctAnswer: nq.correctAnswer || '',
+      explanation: nq.explanation || '',
+      topic: nq.topic || '',
+      difficulty: nq.difficulty || 'medium',
+      marks: nq.marks || 1,
+      sectionName: nq.sectionName || '',
+    });
+  };
+
+  const handleSaveRowEdit = async (rowId) => {
+    if (!job?._id || !editDraft) return;
+    try {
+      const res = await ImportService.updateImportRow(job._id, rowId, editDraft);
+      setRows((prev) => prev.map((r) => (r._id === rowId ? res.row : r)));
+      if (res.job) setJob(res.job);
+      setEditingRowId(null);
+      setEditDraft(null);
+      toast.success(
+        res.row.classification === 'error' ? 'Saved row (still has validation errors).' : 'Row fixed & validated.'
+      );
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update row.');
+    }
+  };
+
+  const handleToggleExcludeRow = async (row) => {
+    if (!job?._id) return;
+    try {
+      const res = await ImportService.updateImportRow(job._id, row._id, {
+        excluded: !row.excluded,
+      });
+      setRows((prev) => prev.map((r) => (r._id === row._id ? res.row : r)));
+      if (res.job) setJob(res.job);
+    } catch (err) {
+      toast.error(err?.message || 'Could not update row exclusion.');
+    }
+  };
+
+  const handleBulkRowsAction = async (action) => {
+    if (!job?._id) return;
+    try {
+      const res = await ImportService.bulkUpdateRows(job._id, action);
+      setJob(res.job);
+      await loadRows(job._id, { page: rowPagination.page, filter: rowFilter, search: rowSearch });
+      toast.success('Updated staged rows.');
+    } catch (err) {
+      toast.error(err?.message || 'Bulk action failed.');
+    }
+  };
+
+  const handleDownloadErrorsCsv = async () => {
+    if (!job?._id) return;
+    try {
+      const blob = await ImportService.downloadErrorReportCsv(job._id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(inspection?.originalName || 'import').replace(/\.[^/.]+$/, '')}-issues.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded issue report CSV (formula-safe).');
+    } catch (err) {
+      toast.error(err?.message || 'Could not download error report CSV.');
+    }
+  };
+
+  const handleCommitDraft = async () => {
+    if (!job?._id) return;
+    if ((job.progress?.invalidCount || 0) > 0 && !allowPartialImport) {
+      toast.error('Confirm partial import or fix/exclude all error rows first.');
+      return;
+    }
+
+    setCommitting(true);
+    try {
+      const res = await ImportService.commitImportJob(job._id, {
+        idempotencyKey: commitKeyRef.current,
+        ...(targetDraftParam ? { targetDraftId: targetDraftParam } : {}),
+        title: quizTitle.trim() || 'Imported Quiz',
+        description: quizDescription.trim(),
+        category: quizCategory,
+        difficulty: quizDifficulty,
         settings: {
           timerMode,
-          timeLimit: timerMode === 'none' ? 0 : Math.max(Number(timeLimit) || 0, 1),
-          instantFeedback,
-          allowReview,
+          timeLimit: timerMode === 'none' ? 0 : Number(timeLimit) || 15,
           showExplanation,
           shuffleQuestions,
           shuffleOptions,
         },
+        allowPartialImport,
       });
 
-      const resData = genRes.data?.data || genRes.data;
-      const isDuplicate = genRes.data?.isDuplicate || resData?.isDuplicate;
-      const existingQuizId = genRes.data?.existingQuizId || resData?.existingQuizId;
-      const quiz = resData?.quiz || genRes.data?.quiz;
-      const errors = resData?.errors || genRes.data?.errors;
-
-      if (isDuplicate && existingQuizId) {
-        setDuplicateModal({
-          quizId: existingQuizId,
-          title: quiz?.title || 'Existing Quiz',
-          questionCount: quiz?.questionCount,
-        });
-        setIsSubmitting(false);
-        return;
-      }
-
-      if (errors && errors.length > 0) {
-        setValidationErrors(errors);
-        setGeneratedQuizId(quiz._id);
-        setIsSubmitting(false);
+      const targetDraftId = res.draftId || res.quizId;
+      toast.success(`Imported ${res.insertedCount} questions into a private draft!`);
+      if (targetDraftId) {
+        navigate(`/create/quiz?draftId=${encodeURIComponent(targetDraftId)}`);
       } else {
-        toast.success('Quiz generated successfully with your customized settings!');
-        navigate(`/quiz/${quiz._id}`);
+        navigate('/my-quizzes');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save mapping');
-      setIsSubmitting(false);
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to create private draft from import.');
+    } finally {
+      setCommitting(false);
     }
   };
 
-  const handleProceedWithErrors = () => {
-    navigate(`/quiz/${generatedQuizId}`);
-  };
-
-  if (!parsedData) {
+  if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0', color: 'var(--color-text-secondary)' }}>
-        Loading mapping data...
+      <div className="qf-imp-workspace" role="status">
+        <div className="qf-imp-card">
+          <Loader2 size={24} className="qf-spin" aria-hidden="true" />
+          <span>Inspecting uploaded dataset...</span>
+        </div>
       </div>
     );
   }
 
+  const headers = inspection?.headers || [];
+  const sheets = inspection?.sheets || [];
+  const unexcludedErrors = job?.progress?.invalidCount || 0;
+  const readyForCommitCount = job?.progress?.validCount || 0;
+
   return (
-    <>
-      <div className="qf-mapping-shell">
-        <SmallPopup isOpen={Boolean(duplicateModal)} title="This file was imported before"
-          description={duplicateModal ? `“${duplicateModal.title}” was generated from the same file.` : undefined}
-          onClose={() => setDuplicateModal(null)} busy={isSubmitting}
-          actions={<>
-            <Button variant="secondary" autoFocus onClick={() => setDuplicateModal(null)} disabled={isSubmitting}>Cancel</Button>
-            <Button variant="outline" onClick={() => handleConfirm({ forceGenerate: true })} disabled={isSubmitting}>Generate a copy</Button>
-            <Button onClick={() => navigate(`/quiz/${duplicateModal.quizId}`)} disabled={isSubmitting}>Open existing quiz</Button>
-          </>} />
+    <div className="qf-imp-workspace">
+      <WorkspaceSidebarSection title="Import Pipeline" order={1}>
+        <div className="qf-imp-sidebar">
+          <div className="qf-imp-step-list" role="navigation" aria-label="Import steps">
+            {STEPS.map((s) => {
+              const disabled = (s.id === 'review' || s.id === 'commit') && !job;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={disabled}
+                  className={`qf-imp-step-btn ${step === s.id ? 'is-active' : ''}`}
+                  onClick={() => setStep(s.id)}
+                >
+                  <span>{s.label}</span>
+                  {s.id === 'review' && job && (
+                    <span className="qf-imp-pill">{job.progress.validCount}/{job.progress.totalRows}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-        <SmallPopup isOpen={Boolean(validationErrors)} title="Some rows were skipped"
-          description={validationErrors ? `${validationErrors.length} rows could not be used to generate this quiz.` : undefined}
-          onClose={() => setValidationErrors(null)}
-          actions={<>
-            <Button variant="secondary" autoFocus onClick={() => setValidationErrors(null)}>Go back</Button>
-            <Button onClick={handleProceedWithErrors}>Open quiz</Button>
-          </>}>
-          <ul className="qf-mapping-errors-list">
-            {validationErrors?.map((error, index) => (
-              <li key={index} className="qf-mapping-error-row"><strong>Row {error.row}</strong> {error.error}</li>
-            ))}
-          </ul>
-        </SmallPopup>
+          {inspection?.exactFileDuplicate && (
+            <div className="qf-imp-banner is-warning">
+              <div>
+                <strong>Level 1 File Duplicate</strong>
+                <p>Same binary file already imported as &ldquo;{inspection.exactFileDuplicate.title}&rdquo;.</p>
+              </div>
+            </div>
+          )}
 
-        {/* Left: Preview Table */}
-        <Card className="qf-mapping-preview">
-          <h2 style={{ fontSize: 18, marginBottom: 16, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Table size={18} style={{ color: 'var(--color-primary)' }} />
-            Data Preview
-          </h2>
-          {search && <p role="status">
-            {!rows ? 'Searching imported rows…' : rows.error ? 'Could not search this file. Clear or change the search to try again.'
-              : rows.total === 0 ? 'No matching rows.' : `Showing ${rows.matches.length} of ${rows.total} matching rows.`}
-          </p>}
-          <div className="qf-mapping-table-wrap">
-            <table className="qf-mapping-table">
+          {job?.duplicateSummary?.identicalContentDuplicate && (
+            <div className="qf-imp-banner is-warning">
+              <div>
+                <strong>Level 2 Content Duplicate</strong>
+                <p>Questions match your quiz &ldquo;{job.duplicateSummary.identicalContentDuplicate.title}&rdquo;.</p>
+              </div>
+            </div>
+          )}
+
+          {job && (
+            <div className="qf-imp-card">
+              <strong>Staged Summary</strong>
+              <div className="qf-imp-stats-bar">
+                <span className="qf-imp-pill is-valid">Valid: {job.progress.validCount}</span>
+                {job.progress.warningCount > 0 && (
+                  <span className="qf-imp-pill is-warning">Warnings: {job.progress.warningCount}</span>
+                )}
+                {job.progress.invalidCount > 0 && (
+                  <span className="qf-imp-pill is-error">Errors: {job.progress.invalidCount}</span>
+                )}
+                {(job.progress.duplicateCount || 0) > 0 && (
+                  <span className="qf-imp-pill is-warning">Duplicates: {job.progress.duplicateCount}</span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                onClick={() => {
+                  void handleDownloadErrorsCsv();
+                }}
+              >
+                <Download size={14} aria-hidden="true" />
+                <span>Download Issues CSV</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="qf-imp-btn-secondary"
+            onClick={() => navigate('/create/upload')}
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            <span>Back to Uploads</span>
+          </button>
+        </div>
+      </WorkspaceSidebarSection>
+
+      {/* Main Workspace Step View */}
+      {step === 'parse' && (
+        <section className="qf-imp-card" aria-label="Parsing options and file preview">
+          <div className="qf-imp-top-bar">
+            <div>
+              <h1>1. Inspect &amp; Configure Parsing Options</h1>
+              <p>
+                File: <strong>{inspection?.originalName || 'Dataset'}</strong> · {inspection?.fileType?.toUpperCase()} ·{' '}
+                {inspection?.totalRows || 0} rows detected
+              </p>
+            </div>
+            <button
+              type="button"
+              className="qf-imp-btn-primary"
+              onClick={() => setStep('map')}
+              disabled={headers.length === 0}
+            >
+              <span>Continue to Mapping</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="qf-imp-grid-2">
+            {sheets.length > 1 && (
+              <div className="qf-imp-field">
+                <label htmlFor="imp-sheet-select">Worksheet</label>
+                <select
+                  id="imp-sheet-select"
+                  className="qf-imp-select"
+                  value={parsingOptions.sheetName || sheets[0] || ''}
+                  onChange={(e) => setParsingOptions((p) => ({ ...p, sheetName: e.target.value }))}
+                >
+                  {sheets.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {['csv', 'tsv', 'txt'].includes(String(inspection?.fileType || '').toLowerCase()) && (
+              <div className="qf-imp-field">
+                <label htmlFor="imp-delimiter-select">Delimiter</label>
+                <select
+                  id="imp-delimiter-select"
+                  className="qf-imp-select"
+                  value={parsingOptions.delimiter || 'auto'}
+                  onChange={(e) => setParsingOptions((p) => ({ ...p, delimiter: e.target.value }))}
+                >
+                  <option value="auto">Auto-detect</option>
+                  <option value=",">Comma (,)</option>
+                  <option value={'\t'}>Tab (\t)</option>
+                  <option value=";">Semicolon (;)</option>
+                  <option value="|">Pipe (|)</option>
+                </select>
+              </div>
+            )}
+
+            <div className="qf-imp-field">
+              <label htmlFor="imp-encoding-select">Text Encoding</label>
+              <select
+                id="imp-encoding-select"
+                className="qf-imp-select"
+                value={parsingOptions.encoding || 'utf-8'}
+                onChange={(e) => setParsingOptions((p) => ({ ...p, encoding: e.target.value }))}
+              >
+                <option value="utf-8">UTF-8</option>
+                <option value="utf-16le">UTF-16 LE</option>
+                <option value="latin1">Latin-1 / Windows-1252</option>
+              </select>
+            </div>
+
+            <div className="qf-imp-field">
+              <label htmlFor="imp-header-toggle">Header Row</label>
+              <select
+                id="imp-header-toggle"
+                className="qf-imp-select"
+                value={parsingOptions.hasHeader === false ? 'false' : 'true'}
+                onChange={(e) => setParsingOptions((p) => ({ ...p, hasHeader: e.target.value !== 'false' }))}
+              >
+                <option value="true">First row contains headers</option>
+                <option value="false">No header row (generate Column 1..N)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="qf-imp-actions">
+            <button
+              type="button"
+              className="qf-imp-btn-secondary"
+              disabled={reParsing}
+              onClick={() => {
+                void handleApplyParsingOptions();
+              }}
+            >
+              <RefreshCw size={14} className={reParsing ? 'qf-spin' : ''} aria-hidden="true" />
+              <span>Re-Parse with Options</span>
+            </button>
+          </div>
+
+          {headers.length === 0 && (
+            <div className="qf-imp-banner is-warning" role="status">
+              <div>
+                <strong>No Structured Columns Detected</strong>
+                <p>
+                  Try switching encoding, delimiter, or worksheet above. For scanned PDFs, use the client-side PDF extractor.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                onClick={() => navigate('/create/import-pdf')}
+              >
+                Open PDF Extractor
+              </button>
+            </div>
+          )}
+
+          <div className="qf-imp-table-wrap">
+            <table className="qf-imp-table" aria-label="Raw file preview table">
               <thead>
                 <tr>
-                  {parsedData.headers.map((h) => (
+                  <th>#</th>
+                  {headers.map((h) => (
                     <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
-                {(search ? (rows?.matches || []) : parsedData.preview.map((row, index) => ({ row, index }))).map(({ row, index }) => (
-                  <tr key={index}>
-                    {parsedData.headers.map((h) => (
-                      <td key={h}>{String(row[h] ?? '')}</td>
+                {(inspection?.previewRows || []).map((row, idx) => (
+                  <tr key={idx}>
+                    <td>{idx + 1}</td>
+                    {headers.map((h) => (
+                      <td key={h}>{row[h] || ''}</td>
                     ))}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </Card>
+        </section>
+      )}
 
-        {/* Right: Mapping Controls */}
-        <Card className="qf-mapping-controls">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 10 }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8, margin: 0, color: 'var(--color-text)' }}>
-              <SlidersHorizontal size={18} style={{ color: 'var(--color-primary)' }} />
-              Column Mapping
-            </h2>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <button
-                type="button"
-                className="qf-top-settings-btn"
-                onClick={() => setShowFloatingSettings(true)}
-                title="Open Quiz Settings & Rules"
-              >
-                <Settings size={14} className="qf-spin-icon" />
-                <span>Quiz Settings</span>
-              </button>
-              {confidence !== null && (
-                <Badge variant={confidence > 80 ? 'success' : confidence > 50 ? 'warning' : 'danger'}>
-                  AI Confidence: {confidence}%
-                </Badge>
-              )}
+      {step === 'map' && (
+        <section className="qf-imp-card" aria-label="Column mapping configuration">
+          <div className="qf-imp-top-bar">
+            <div>
+              <h1>2. Map Source Columns &amp; Templates</h1>
+              <p>
+                Match source columns to QuizFocus question fields. Auto-detection confidence:{' '}
+                <strong>{inspection?.autoMapping?.overallConfidence || 0}%</strong>.
+              </p>
             </div>
+            <button
+              type="button"
+              className="qf-imp-btn-primary"
+              disabled={stagingJob || Boolean(mappingValidationError)}
+              onClick={() => {
+                void handleStageRows();
+              }}
+            >
+              {stagingJob ? <Loader2 size={15} className="qf-spin" aria-hidden="true" /> : <FileSpreadsheet size={15} aria-hidden="true" />}
+              <span>{stagingJob ? 'Staging Rows...' : 'Validate & Stage Rows'}</span>
+            </button>
           </div>
 
-          {error && (
-            <div style={{ color: 'var(--color-danger)', marginBottom: 16, fontSize: 14, padding: '10px 14px', background: 'var(--color-danger-light)', borderRadius: 10 }}>
-              {error}
+          {/* Reusable MappingTemplate Bar */}
+          <div className="qf-imp-template-bar">
+            <div className="qf-imp-field" style={{ flex: '1 1 200px' }}>
+              <label htmlFor="imp-template-select">Saved Mapping Templates</label>
+              <select
+                id="imp-template-select"
+                className="qf-imp-select"
+                value={selectedTemplateId}
+                onChange={(e) => handleSelectTemplate(e.target.value)}
+              >
+                <option value="">Auto-detected mapping ({headers.length} columns)</option>
+                {templates.map((tpl) => (
+                  <option key={tpl._id} value={tpl._id}>
+                    {tpl.name} ({tpl.fileType.toUpperCase()})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              className="qf-imp-btn-secondary"
+              disabled={Boolean(mappingValidationError)}
+              onClick={() => setShowSaveTemplate((v) => !v)}
+            >
+              <BookmarkPlus size={14} aria-hidden="true" />
+              <span>Save Template</span>
+            </button>
+            {selectedTemplateId && (
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                aria-label="Delete selected template"
+                onClick={() => {
+                  void handleDeleteTemplate();
+                }}
+              >
+                <Trash2 size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          {showSaveTemplate && (
+            <form className="qf-imp-template-bar" onSubmit={handleSaveTemplate}>
+              <div className="qf-imp-field" style={{ flex: '1 1 220px' }}>
+                <label htmlFor="imp-template-name">Template Name</label>
+                <input
+                  id="imp-template-name"
+                  type="text"
+                  className="qf-imp-input"
+                  placeholder="e.g. Biology Weekly CSV"
+                  value={newTemplateName}
+                  onChange={(e) => setNewTemplateName(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="qf-imp-btn-primary">
+                <Check size={14} aria-hidden="true" />
+                <span>Save</span>
+              </button>
+              <button type="button" className="qf-imp-btn-secondary" onClick={() => setShowSaveTemplate(false)}>
+                Cancel
+              </button>
+            </form>
+          )}
+
+          {mappingValidationError && (
+            <div className="qf-imp-banner is-error" role="alert">
+              <span>{mappingValidationError}</span>
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-            <SelectField
-              label="Question Text *"
-              value={mapping.question}
-              onChange={(v) => setMapping({ ...mapping, question: v })}
-              options={parsedData.headers}
-            />
+          <div className="qf-imp-grid-2">
+            <div className="qf-imp-field">
+              <label htmlFor="map-question-col">Question Text (Required)</label>
+              <select
+                id="map-question-col"
+                className="qf-imp-select"
+                value={mapping.question}
+                onChange={(e) => setMapping((p) => ({ ...p, question: e.target.value }))}
+              >
+                <option value="">-- Select column --</option>
+                {headers.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <div>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 8 }}>
-                Options * (Select at least 2)
-              </label>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {parsedData.headers.map((h) => (
+            <div className="qf-imp-field">
+              <label htmlFor="map-answer-col">Correct Answer (Required)</label>
+              <select
+                id="map-answer-col"
+                className="qf-imp-select"
+                value={mapping.answer}
+                onChange={(e) => setMapping((p) => ({ ...p, answer: e.target.value }))}
+              >
+                <option value="">-- Select column --</option>
+                {headers.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="qf-imp-field">
+            <label>Answer Option Columns (Select at least 2)</label>
+            <div className="qf-imp-options-picker">
+              {headers.map((h) => {
+                const selected = mapping.options.includes(h);
+                return (
                   <button
                     key={h}
                     type="button"
-                    onClick={() => handleOptionToggle(h)}
-                    className={`qf-mapping-chip ${mapping.options.includes(h) ? 'active' : ''}`}
+                    aria-pressed={selected}
+                    className={`qf-imp-option-chip ${selected ? 'is-selected' : ''}`}
+                    onClick={() => toggleOptionColumn(h)}
                   >
-                    {h}
+                    {selected && <Check size={13} aria-hidden="true" />}
+                    <span>{h}</span>
                   </button>
-                ))}
-              </div>
-            </div>
-
-            <SelectField label="Correct Answer" value={mapping.answer} onChange={(v) => setMapping({ ...mapping, answer: v })} options={parsedData.headers} />
-            <SelectField label="Explanation" value={mapping.explanation} onChange={(v) => setMapping({ ...mapping, explanation: v })} options={parsedData.headers} />
-            <SelectField label="Topic / Tags" value={mapping.topic} onChange={(v) => setMapping({ ...mapping, topic: v })} options={parsedData.headers} />
-            <SelectField label="Difficulty" value={mapping.difficulty} onChange={(v) => setMapping({ ...mapping, difficulty: v })} options={parsedData.headers} />
-            <div style={{ marginTop: 'auto', paddingTop: 16 }}>
-              <Button onClick={handleConfirm} disabled={isSubmitting} style={{ width: '100%', height: 46 }}>
-                {isSubmitting ? 'Generating Quiz...' : 'Looks Good, Generate Quiz!'}
-              </Button>
+                );
+              })}
             </div>
           </div>
-        </Card>
-      </div>
 
-      {/* â”€â”€ MAIN SETTINGS FLOATING WINDOW / MODAL â”€â”€ */}
-      {/* â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-      {showFloatingSettings && (
-        <div className="floating-settings-backdrop" onClick={() => setShowFloatingSettings(false)}>
-          <div
-            className="floating-settings-window"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Window Titlebar */}
-            <div className="window-header">
-              <div className="window-title-group">
-                <div className="window-icon-badge">
-                  <Sliders size={18} />
-                </div>
-                <div>
-                  <h3 className="window-title">Quiz Settings & Governance</h3>
-                </div>
+          <div className="qf-imp-grid-2">
+            {OPTIONAL_FIELDS.map((field) => (
+              <div key={field.key} className="qf-imp-field">
+                <label htmlFor={`map-${field.key}`}>{field.label} (Optional)</label>
+                <select
+                  id={`map-${field.key}`}
+                  className="qf-imp-select"
+                  value={mapping[field.key] || ''}
+                  onChange={(e) => setMapping((p) => ({ ...p, [field.key]: e.target.value }))}
+                >
+                  <option value="">-- None --</option>
+                  {headers.map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
               </div>
-              <button
-                type="button"
-                className="window-close-btn"
-                onClick={() => setShowFloatingSettings(false)}
-                title="Close (Esc)"
-              >
-                <X size={18} />
-              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {step === 'review' && job && (
+        <section className="qf-imp-card" aria-label="Staged row validation and duplicate review">
+          <div className="qf-imp-top-bar">
+            <div>
+              <h1>3. Review Validated &amp; Duplicate Rows</h1>
+              <p>
+                Fix invalid rows inline, exclude unwanted rows, check 3-level duplicates, or download a formula-safe issue report.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="qf-imp-btn-primary"
+              disabled={readyForCommitCount === 0}
+              onClick={() => setStep('commit')}
+            >
+              <span>Continue to Commit ({readyForCommitCount})</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="qf-imp-filter-bar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 220px' }}>
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                className="qf-imp-input"
+                placeholder="Search staged questions..."
+                aria-label="Search staged rows"
+                value={rowSearch}
+                onChange={(e) => {
+                  setRowSearch(e.target.value);
+                  setRowPagination((p) => ({ ...p, page: 1 }));
+                }}
+              />
             </div>
 
-            {/* Window Navigation Tabs */}
-            <div className="window-tabs-bar">
+            {(['all', 'valid', 'warning', 'error', 'duplicate', 'excluded']).map((tabKey) => (
               <button
+                key={tabKey}
                 type="button"
-                className={`window-tab ${floatingSettingsTab === 'general' ? 'active' : ''}`}
-                onClick={() => setFloatingSettingsTab('general')}
+                className={`qf-imp-chip ${rowFilter === tabKey ? 'is-active' : ''}`}
+                onClick={() => {
+                  setRowFilter(tabKey);
+                  setRowPagination((p) => ({ ...p, page: 1 }));
+                }}
               >
-                <ImageIcon size={15} /> General & Cover
+                {tabKey === 'all'
+                  ? `All (${job.progress.totalRows})`
+                  : tabKey === 'valid'
+                    ? `Valid (${job.progress.validCount})`
+                    : tabKey === 'warning'
+                      ? `Warnings (${job.progress.warningCount})`
+                      : tabKey === 'error'
+                        ? `Errors (${job.progress.invalidCount})`
+                        : tabKey === 'duplicate'
+                          ? `Duplicates (${job.progress.duplicateCount || 0})`
+                          : `Excluded (${job.progress.excludedCount || 0})`}
               </button>
-              <button
-                type="button"
-                className={`window-tab ${floatingSettingsTab === 'timer' ? 'active' : ''}`}
-                onClick={() => setFloatingSettingsTab('timer')}
-              >
-                <Clock size={15} /> Timer & Delivery
-              </button>
-            </div>
+            ))}
+          </div>
 
-            {/* Hidden File Input for Cover Upload */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files && e.target.files[0]) {
-                  processCoverFile(e.target.files[0]);
-                }
+          <div className="qf-imp-actions">
+            {job.progress.invalidCount > 0 && (
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                onClick={() => {
+                  void handleBulkRowsAction('exclude_invalid');
+                }}
+              >
+                Exclude All Errors
+              </button>
+            )}
+            {(job.progress.duplicateCount || 0) > 0 && (
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                onClick={() => {
+                  void handleBulkRowsAction('exclude_duplicates');
+                }}
+              >
+                Exclude All Duplicates
+              </button>
+            )}
+            <button
+              type="button"
+              className="qf-imp-btn-secondary"
+              onClick={() => {
+                void handleBulkRowsAction('include_all');
               }}
-            />
+            >
+              Include All Rows
+            </button>
+            <button
+              type="button"
+              className="qf-imp-btn-secondary"
+              onClick={() => {
+                void handleDownloadErrorsCsv();
+              }}
+            >
+              <Download size={14} aria-hidden="true" />
+              <span>Export Issues CSV</span>
+            </button>
+          </div>
 
-            {/* Window Tab Content */}
-            <div className="window-body">
-              {floatingSettingsTab === 'general' && (
-                <div className="tab-pane">
-                  {/* Title & Description Settings */}
-                  <div className="pane-section">
-                    <h4 className="section-title">Quiz Title & Description</h4>
-                    <div className="settings-field-group">
-                      <div className="setting-field full-width">
-                        <label className="field-label">Title</label>
-                        <input
-                          type="text"
-                          className="modal-text-input"
-                          placeholder="Give your quiz a compelling title..."
-                          value={quizTitle}
-                          onChange={(e) => setQuizTitle(e.target.value.slice(0, 70))}
-                          maxLength={70}
-                        />
-                      </div>
-                      <div className="setting-field full-width" style={{ marginTop: 10 }}>
-                        <label className="field-label">Description (Optional)</label>
-                        <textarea
-                          className="modal-textarea"
-                          placeholder="Add instructions, context, or topic notes for students..."
-                          value={quizDescription}
-                          onChange={(e) => setQuizDescription(e.target.value.slice(0, 500))}
-                          rows={2}
-                          maxLength={500}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Cover Upload inside Window */}
-                  <div className="pane-section">
-                    <h4 className="section-title">Quiz Cover Artwork</h4>
-                    <div className="cover-dialog-grid">
-                      <div className="cover-drop-mini" onClick={() => fileInputRef.current?.click()}>
-                        {coverImage ? (
-                          <img src={coverImage} alt="Cover Preview" className="mini-cover-thumb" />
-                        ) : (
-                          <div className="mini-cover-empty">
-                            {coverUploading ? <RefreshCw size={20} className="spinner" /> : <Upload size={20} />}
-                            <span>{coverUploading ? 'Uploading...' : 'Click to upload image'}</span>
-                          </div>
-                        )}
-                      </div>
-                      <div className="cover-controls-column">
-                        <label className="field-label">Or paste image URL:</label>
-                        <div className="input-with-action">
-                          <input
-                            type="url"
-                            placeholder="https://images.unsplash.com/photo-..."
-                            value={customCoverUrl}
-                            onChange={(e) => setCustomCoverUrl(e.target.value)}
-                          />
-                          <button
-                            type="button"
-                            className="apply-url-btn"
-                            onClick={applyCustomCoverUrl}
-                          >
-                            Set URL
-                          </button>
-                        </div>
-                        {coverImage && (
-                          <button
-                            type="button"
-                            className="clear-cover-btn"
-                            onClick={() => setCoverImage('')}
-                          >
-                            <Trash2 size={13} /> Remove current cover
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Category & Difficulty */}
-                  <div className="settings-two-col">
-                    <div className="setting-field">
-                      <label className="field-label">Category</label>
-                      <select className="modal-select" value={category} onChange={(e) => setCategory(e.target.value)}>
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>{cat}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="setting-field">
-                      <label className="field-label">Default Difficulty</label>
-                      <select className="modal-select" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                        {DIFFICULTIES.map((diff) => (
-                          <option key={diff} value={diff}>{diff}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* Visibility Section */}
-                  <div className="setting-field full-width">
-                    <label className="field-label">Visibility</label>
-                    <div className="visibility-options-grid">
-                      {[
-                        { id: 'public', label: 'Public', desc: 'Visible on Explore & Search', icon: Globe },
-                        { id: 'unlisted', label: 'Unlisted', desc: 'Accessible only via direct link', icon: LinkIcon },
-                        { id: 'private', label: 'Private', desc: 'Only you can view and attempt', icon: Lock },
-                      ].map((v) => {
-                        const VIcon = v.icon;
-                        const isSel = visibility === v.id;
-                        return (
-                          <button
-                            key={v.id}
-                            type="button"
-                            className={`vis-card-btn ${isSel ? 'selected' : ''}`}
-                            onClick={() => setVisibility(v.id)}
-                          >
-                            <VIcon size={16} />
-                            <div className="vis-card-info">
-                              <span className="vis-card-name">{v.label}</span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Tags input */}
-                  <div className="setting-field full-width">
-                    <label className="field-label">Quiz Search Tags ({tags.length}/8)</label>
-                    <div className="tags-container">
-                      <div className="tags-list">
-                        {tags.map((tag) => (
-                          <span key={tag} className="tag-chip">
-                            <Tag size={11} />
-                            <span>{tag}</span>
-                            <button type="button" onClick={() => removeTag(tag)}>
-                              <X size={12} />
-                            </button>
+          {rowsLoading && rows.length === 0 ? (
+            <div className="qf-imp-banner">
+              <Loader2 size={16} className="qf-spin" aria-hidden="true" />
+              <span>Loading staged rows...</span>
+            </div>
+          ) : (
+            <div className="qf-imp-row-list" role="list">
+              {rows.map((row) => {
+                const nq = row.normalizedQuestion;
+                const isEditing = editingRowId === row._id;
+                return (
+                  <div
+                    key={row._id}
+                    role="listitem"
+                    className={`qf-imp-row-card is-${row.classification} ${row.excluded ? 'is-excluded' : ''}`}
+                  >
+                    <div className="qf-imp-row-head">
+                      <div className="qf-imp-row-badges">
+                        <span className="qf-imp-pill">Row #{row.rowNumber}</span>
+                        <span className={`qf-imp-pill is-${row.classification}`}>
+                          {row.classification.toUpperCase()}
+                        </span>
+                        {nq?.questionType && <span className="qf-imp-pill">{nq.questionType}</span>}
+                        {nq?.sectionName && <span className="qf-imp-pill">{nq.sectionName}</span>}
+                        {row.duplicateInfo?.isDuplicate && (
+                          <span className="qf-imp-pill is-warning">
+                            {row.duplicateInfo.matchLevel === 'within_file'
+                              ? `Duplicate of Row #${row.duplicateInfo.duplicateOfRow}`
+                              : `Duplicate in ${row.duplicateInfo.matchedQuizTitle || row.duplicateInfo.matchLevel}`}
                           </span>
-                        ))}
+                        )}
+                        {row.excluded && <span className="qf-imp-pill">EXCLUDED</span>}
                       </div>
-                      <div className="add-tag-row">
-                        <input
-                          type="text"
-                          placeholder="Add a tag and press Enter..."
-                          value={tagInput}
-                          onChange={(e) => setTagInput(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              addTag();
-                            }
-                          }}
-                        />
-                        <button type="button" className="btn-add-tag" onClick={addTag}>
-                          Add
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
 
-              {floatingSettingsTab === 'timer' && (
-                <div className="tab-pane">
-                  <div className="pane-section">
-                    <h4 className="section-title">Timer Rules</h4>
-                    <div className="timer-mode-selector">
-                      {[
-                        { id: 'none', label: 'Untimed', desc: 'No time pressure. Practice at your own pace.' },
-                        { id: 'soft', label: 'Soft Timer', desc: 'Shows elapsed time & gives warning when time expires.' },
-                        { id: 'strict', label: 'Strict Timer', desc: 'Auto-submits instantly when time reaches 00:00.' },
-                      ].map((tm) => (
+                      <div className="qf-imp-actions">
                         <button
-                          key={tm.id}
                           type="button"
-                          className={`timer-choice-card ${timerMode === tm.id ? 'active' : ''}`}
-                          onClick={() => setTimerMode(tm.id)}
+                          className="qf-imp-btn-secondary"
+                          onClick={() => (isEditing ? setEditingRowId(null) : handleStartEditRow(row))}
                         >
-                          <div className="timer-radio-circle">
-                            {timerMode === tm.id && <div className="inner-dot" />}
-                          </div>
-                          <div>
-                            <div className="timer-mode-title">{tm.label}</div>
-                          </div>
+                          {isEditing ? <X size={13} /> : <Edit3 size={13} />}
+                          <span>{isEditing ? 'Cancel Edit' : 'Edit Row'}</span>
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          className="qf-imp-btn-secondary"
+                          onClick={() => {
+                            void handleToggleExcludeRow(row);
+                          }}
+                        >
+                          <EyeOff size={13} aria-hidden="true" />
+                          <span>{row.excluded ? 'Include' : 'Exclude'}</span>
+                        </button>
+                      </div>
                     </div>
 
-                    {timerMode !== 'none' && (
-                      <div className="time-limit-box">
-                        <label className="field-label">Time Limit (Minutes):</label>
-                        <div className="time-slider-row">
+                    {isEditing && editDraft ? (
+                      <div className="qf-imp-grid-2">
+                        <div className="qf-imp-field">
+                          <label>Question Prompt</label>
                           <input
-                            type="range"
-                            min="1"
-                            max="180"
-                            step="1"
-                            value={timeLimit}
-                            onChange={(e) => setTimeLimit(Number(e.target.value))}
-                            className="time-range-slider"
+                            type="text"
+                            className="qf-imp-input"
+                            aria-label={`Edit row ${row.rowNumber} question`}
+                            value={editDraft.questionText}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, questionText: e.target.value }))}
                           />
-                          <div className="time-number-badge">
-                            <strong>{timeLimit}</strong> mins
-                          </div>
+                        </div>
+                        <div className="qf-imp-field">
+                          <label>Correct Answer (Letter A/B/C... or Option Text)</label>
+                          <input
+                            type="text"
+                            className="qf-imp-input"
+                            aria-label={`Edit row ${row.rowNumber} correct answer`}
+                            value={editDraft.correctAnswer}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, correctAnswer: e.target.value }))}
+                          />
+                        </div>
+                        <div className="qf-imp-field">
+                          <label>OptionTexts (comma-separated quick edit)</label>
+                          <input
+                            type="text"
+                            className="qf-imp-input"
+                            value={(editDraft.options || []).map((o) => o.text).join(' | ')}
+                            onChange={(e) => {
+                              const parts = e.target.value.split('|').map((s) => s.trim());
+                              setEditDraft((d) => ({
+                                ...d,
+                                options: parts.map((txt, idx) => ({
+                                  label: String.fromCharCode(65 + idx),
+                                  text: txt,
+                                  isCorrect: false,
+                                })),
+                              }));
+                            }}
+                          />
+                        </div>
+                        <div className="qf-imp-field">
+                          <label>Explanation</label>
+                          <input
+                            type="text"
+                            className="qf-imp-input"
+                            value={editDraft.explanation}
+                            onChange={(e) => setEditDraft((d) => ({ ...d, explanation: e.target.value }))}
+                          />
+                        </div>
+                        <div className="qf-imp-actions">
+                          <button
+                            type="button"
+                            className="qf-imp-btn-primary"
+                            onClick={() => {
+                              void handleSaveRowEdit(row._id);
+                            }}
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            <span>Save &amp; Re-validate Row</span>
+                          </button>
                         </div>
                       </div>
+                    ) : (
+                      <>
+                        <p className="qf-imp-row-prompt">{nq?.questionText || '(Missing question prompt)'}</p>
+                        {Array.isArray(nq?.options) && nq.options.length > 0 && (
+                          <div className="qf-imp-row-options">
+                            {nq.options.map((opt, idx) => (
+                              <span
+                                key={`${row._id}-opt-${idx}`}
+                                className={`qf-imp-row-opt ${opt.isCorrect ? 'is-correct' : ''}`}
+                              >
+                                {opt.label}. {opt.text} {opt.isCorrect ? '✓' : ''}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        {row.errors?.length > 0 && (
+                          <div className="qf-imp-row-badges">
+                            {row.errors.map((err, idx) => (
+                              <span key={idx} className={`qf-imp-pill is-${err.severity}`}>
+                                {err.message}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
-
-                  <div className="pane-section">
-                    <h4 className="section-title">Delivery & Shuffling Experience</h4>
-                    <div className="toggles-list">
-                      <label className="toggle-switch-card">
-                        <input
-                          type="checkbox"
-                          checked={instantFeedback}
-                          onChange={(e) => setInstantFeedback(e.target.checked)}
-                        />
-                        <div className="toggle-info">
-                          <span className="toggle-title">Instant Answer Feedback</span>
-                        </div>
-                      </label>
-
-                      <label className="toggle-switch-card">
-                        <input
-                          type="checkbox"
-                          checked={allowReview}
-                          onChange={(e) => setAllowReview(e.target.checked)}
-                        />
-                        <div className="toggle-info">
-                          <span className="toggle-title">Allow Revisiting Questions</span>
-                        </div>
-                      </label>
-
-                      <label className="toggle-switch-card">
-                        <input
-                          type="checkbox"
-                          checked={showExplanation}
-                          onChange={(e) => setShowExplanation(e.target.checked)}
-                        />
-                        <div className="toggle-info">
-                          <span className="toggle-title">Show Explanations</span>
-                        </div>
-                      </label>
-
-                      <label className="toggle-switch-card">
-                        <input
-                          type="checkbox"
-                          checked={shuffleQuestions}
-                          onChange={(e) => setShuffleQuestions(e.target.checked)}
-                        />
-                        <div className="toggle-info">
-                          <span className="toggle-title">Randomize Question Order</span>
-                        </div>
-                      </label>
-
-                      <label className="toggle-switch-card">
-                        <input
-                          type="checkbox"
-                          checked={shuffleOptions}
-                          onChange={(e) => setShuffleOptions(e.target.checked)}
-                        />
-                        <div className="toggle-info">
-                          <span className="toggle-title">Randomize Options Order</span>
-                        </div>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-              )}
+                );
+              })}
             </div>
+          )}
 
-            {/* Window Footer Actions */}
-            <div className="window-footer">
-              <span className="footer-summary-text">
-                {parsedData?.rowCount || 0} questions • {difficulty} • {visibility} • {timerMode === 'none' ? 'Untimed' : `${timeLimit}m`}
+          {rowPagination.totalPages > 1 && (
+            <div className="qf-imp-pagination">
+              <button
+                type="button"
+                className="qf-imp-btn-secondary"
+                disabled={rowPagination.page <= 1}
+                onClick={() => setRowPagination((p) => ({ ...p, page: Math.max(1, p.page - 1) }))}
+              >
+                Previous Page
+              </button>
+              <span>
+                Page {rowPagination.page} of {rowPagination.totalPages} ({rowPagination.total} rows)
               </span>
               <button
                 type="button"
-                className="window-done-btn"
-                onClick={() => setShowFloatingSettings(false)}
+                className="qf-imp-btn-secondary"
+                disabled={rowPagination.page >= rowPagination.totalPages}
+                onClick={() =>
+                  setRowPagination((p) => ({ ...p, page: Math.min(p.totalPages, p.page + 1) }))
+                }
               >
-                Apply & Close
+                Next Page
               </button>
             </div>
-          </div>
-        </div>
+          )}
+        </section>
       )}
-    </>
-  );
-}
 
-function SelectField({ label, value, onChange, options }) {
-  return (
-    <div>
-      <label style={{ display: 'block', fontSize: 13, fontWeight: 500, color: 'var(--color-text-secondary)', marginBottom: 6 }}>{label}</label>
-      <select
-        value={value || ''}
-        onChange={(e) => onChange(e.target.value)}
-        className="qf-mapping-select"
-      >
-        <option value="">None (Column not present)</option>
-        {options.map((o) => <option key={o} value={o}>{o}</option>)}
-      </select>
+      {step === 'commit' && job && (
+        <section className="qf-imp-card" aria-label="Draft metadata and import commit">
+          <div className="qf-imp-top-bar">
+            <div>
+              <h1>4. Commit Into Private Quiz Draft</h1>
+              <p>
+                Imported questions default safely to a <strong>Private Draft</strong> and open immediately in the unified Quiz Builder.
+              </p>
+            </div>
+            <button type="button" className="qf-imp-btn-secondary" onClick={() => setStep('review')}>
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back to Review</span>
+            </button>
+          </div>
+
+          <div className="qf-imp-banner is-ready">
+            <div>
+              <strong>{readyForCommitCount} Valid Question{readyForCommitCount === 1 ? '' : 's'} Ready to Import</strong>
+              <p>
+                {job.progress.excludedCount || 0} excluded · {unexcludedErrors} unresolved error rows · Visibility defaults to{' '}
+                <strong>Private Draft</strong>.
+              </p>
+            </div>
+            <CheckCircle2 size={20} aria-hidden="true" />
+          </div>
+
+          {unexcludedErrors > 0 && (
+            <label className="qf-imp-partial-confirm">
+              <input
+                type="checkbox"
+                checked={allowPartialImport}
+                onChange={(e) => setAllowPartialImport(e.target.checked)}
+              />
+              <div>
+                <strong>Partial Import Confirmation ({unexcludedErrors} rows with errors)</strong>
+                <p>
+                  Skip the {unexcludedErrors} unresolved invalid row(s) and commit only the {readyForCommitCount} valid
+                  question(s) into the draft.
+                </p>
+              </div>
+            </label>
+          )}
+
+          <div className="qf-imp-grid-2">
+            <div className="qf-imp-field">
+              <label htmlFor="commit-quiz-title">Draft Quiz Title</label>
+              <input
+                id="commit-quiz-title"
+                type="text"
+                className="qf-imp-input"
+                value={quizTitle}
+                onChange={(e) => setQuizTitle(e.target.value.slice(0, 70))}
+              />
+            </div>
+
+            <div className="qf-imp-field">
+              <label htmlFor="commit-quiz-category">Category</label>
+              <input
+                id="commit-quiz-category"
+                type="text"
+                className="qf-imp-input"
+                value={quizCategory}
+                onChange={(e) => setQuizCategory(e.target.value)}
+              />
+            </div>
+
+            <div className="qf-imp-field">
+              <label htmlFor="commit-quiz-diff">Difficulty</label>
+              <select
+                id="commit-quiz-diff"
+                className="qf-imp-select"
+                value={quizDifficulty}
+                onChange={(e) => setQuizDifficulty(e.target.value)}
+              >
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Advanced">Advanced</option>
+                <option value="All Levels">All Levels</option>
+              </select>
+            </div>
+
+            <div className="qf-imp-field">
+              <label htmlFor="commit-timer-mode">Timer Mode</label>
+              <select
+                id="commit-timer-mode"
+                className="qf-imp-select"
+                value={timerMode}
+                onChange={(e) => setTimerMode(e.target.value)}
+              >
+                <option value="none">Untimed</option>
+                <option value="soft">Soft Timer</option>
+                <option value="strict">Strict Auto-Submit</option>
+              </select>
+            </div>
+          </div>
+
+          {timerMode !== 'none' && (
+            <div className="qf-imp-field">
+              <label htmlFor="commit-time-limit">Time Limit (Minutes)</label>
+              <input
+                id="commit-time-limit"
+                type="number"
+                min={1}
+                max={300}
+                className="qf-imp-input"
+                value={timeLimit}
+                onChange={(e) => setTimeLimit(Math.max(1, Number(e.target.value) || 15))}
+              />
+            </div>
+          )}
+
+          <div className="qf-imp-field">
+            <label htmlFor="commit-quiz-desc">Description (Optional)</label>
+            <textarea
+              id="commit-quiz-desc"
+              rows={2}
+              className="qf-imp-textarea"
+              value={quizDescription}
+              onChange={(e) => setQuizDescription(e.target.value)}
+            />
+          </div>
+
+          <div className="qf-imp-actions">
+            <label className="qf-imp-chip">
+              <input
+                type="checkbox"
+                checked={showExplanation}
+                onChange={(e) => setShowExplanation(e.target.checked)}
+              />
+              <span>Show Explanations</span>
+            </label>
+            <label className="qf-imp-chip">
+              <input
+                type="checkbox"
+                checked={shuffleQuestions}
+                onChange={(e) => setShuffleQuestions(e.target.checked)}
+              />
+              <span>Shuffle Questions</span>
+            </label>
+            <label className="qf-imp-chip">
+              <input
+                type="checkbox"
+                checked={shuffleOptions}
+                onChange={(e) => setShuffleOptions(e.target.checked)}
+              />
+              <span>Shuffle Options</span>
+            </label>
+          </div>
+
+          <div className="qf-imp-actions">
+            <button
+              type="button"
+              className="qf-imp-btn-primary"
+              disabled={committing || readyForCommitCount === 0 || (unexcludedErrors > 0 && !allowPartialImport)}
+              onClick={() => {
+                void handleCommitDraft();
+              }}
+            >
+              {committing ? <Loader2 size={15} className="qf-spin" aria-hidden="true" /> : <CheckCircle2 size={15} aria-hidden="true" />}
+              <span>
+                {committing
+                  ? 'Creating Private Draft...'
+                  : 'Create Private Draft & Open in Quiz Builder'}
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

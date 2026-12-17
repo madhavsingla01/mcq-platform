@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Settings, Camera, Play, Trash2, Upload } from 'lucide-react';
+import { Settings, Camera, Play, Trash2, Upload, Edit3 } from 'lucide-react';
 import api from '../../api/axios';
 import { Badge, Button, ProgressBar, Spinner, showCustomDialog } from '../ui';
+import FileUploadPopup from '../upload/FileUploadPopup';
 import AttemptDetailView from './AttemptDetailView';
 import QuizService from '../../services/quiz.service';
 import './QuizDetailsModal.css';
@@ -48,7 +49,7 @@ const formatDuration = (attempt) => {
   return `${minutes}m ${remainder}s`;
 };
 
-export default function QuizDetailsModal({ quizId, onClose }) {
+export default function QuizDetailsModal({ quizId, onClose, launchState }) {
   const navigate = useNavigate();
   const [quiz, setQuiz] = useState(null);
   const [analytics, setAnalytics] = useState(null);
@@ -257,7 +258,6 @@ export default function QuizDetailsModal({ quizId, onClose }) {
     }
   };
 
-  const coverInputRef = useRef(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [isDragOverHero, setIsDragOverHero] = useState(false);
   const [coverThumbnail, setCoverThumbnail] = useState('');
@@ -322,13 +322,7 @@ export default function QuizDetailsModal({ quizId, onClose }) {
       });
     } finally {
       setIsUploadingCover(false);
-      if (coverInputRef.current) coverInputRef.current.value = '';
     }
-  };
-
-  const handleCoverUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) processCoverFile(file);
   };
 
   const handleRemoveCover = async () => {
@@ -364,14 +358,6 @@ export default function QuizDetailsModal({ quizId, onClose }) {
 
   return (
     <div className="quiz-modal-overlay" onMouseDown={handleOverlayMouseDown} role="presentation">
-      <input
-        ref={coverInputRef}
-        type="file"
-        accept="image/*"
-        style={{ display: 'none' }}
-        onChange={handleCoverUpload}
-      />
-
       <section
         className="quiz-details-modal"
         role="dialog"
@@ -447,16 +433,19 @@ export default function QuizDetailsModal({ quizId, onClose }) {
               {/* Top Hero Actions Row (Owner only) */}
               {isOwner && (
                 <div className="quiz-modal-hero-actions-row">
-                  <button
-                    type="button"
-                    className="quiz-modal-hero-upload-btn"
-                    onClick={() => coverInputRef.current?.click()}
-                    disabled={isUploadingCover}
-                    title="Upload or Change Cover Image"
-                  >
-                    <Camera size={14} />
-                    <span>{isUploadingCover ? 'Uploading...' : coverThumbnail ? 'Change Cover' : 'Upload Cover Image'}</span>
-                  </button>
+                  <FileUploadPopup title="Upload quiz cover" description="Choose an image for this quiz cover." accept="image/*" disabled={isUploadingCover}
+                    onFilesSelected={files => { void processCoverFile(files[0]); }}>
+                    {({ open }) => <button
+                      type="button"
+                      className="quiz-modal-hero-upload-btn"
+                      onClick={open}
+                      disabled={isUploadingCover}
+                      title="Upload or Change Cover Image"
+                    >
+                      <Camera size={14} />
+                      <span>{isUploadingCover ? 'Uploading...' : coverThumbnail ? 'Change Cover' : 'Upload Cover Image'}</span>
+                    </button>}
+                  </FileUploadPopup>
 
                   {coverThumbnail && (
                     <button
@@ -538,6 +527,17 @@ export default function QuizDetailsModal({ quizId, onClose }) {
                   </div>
 
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                    {isOwner && <Link to={`/marketplace/manage/new?quizId=${encodeURIComponent(quizId)}`} className="quiz-modal-start-link">
+                      <Button variant="secondary">Create listing</Button>
+                    </Link>}
+                    {isOwner && (
+                      <Link to={`/quiz/${quizId}/edit`} className="quiz-modal-start-link">
+                        <Button variant="secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <Edit3 size={15} />
+                          Edit Builder
+                        </Button>
+                      </Link>
+                    )}
                     {isOwner && (
                       <Link to={`/quiz/${quizId}/settings`} className="quiz-modal-start-link">
                         <Button variant="secondary" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -546,7 +546,7 @@ export default function QuizDetailsModal({ quizId, onClose }) {
                         </Button>
                       </Link>
                     )}
-                    <Link to={`/quiz/${quizId}`} className="quiz-modal-start-link">
+                    <Link to={`/quiz/${quizId}`} state={launchState} className="quiz-modal-start-link">
                       <Button style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <Play size={14} fill="currentColor" />
                         Start Quiz

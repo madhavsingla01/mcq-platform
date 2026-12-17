@@ -5,9 +5,10 @@
 }
 
 .quiz-entry-card {
-  background: var(--color-surface, #14161a);
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.09));
-  border-radius: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
@@ -16,9 +17,9 @@
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
-  background: rgba(245, 158, 11, 0.1);
-  border-bottom: 1px solid rgba(245, 158, 11, 0.25);
-  color: var(--color-text, #ffffff);
+  background: var(--color-warning-light);
+  border-bottom: 1px solid var(--color-warning-light);
+  color: var(--color-text);
 }
 
 .challenge-banner strong {
@@ -29,7 +30,7 @@
 
 .challenge-banner p {
   font-size: 13px;
-  color: var(--color-text-secondary, #94a3b8);
+  color: var(--color-text-secondary);
   margin: 0;
 }
 
@@ -40,8 +41,8 @@
   position: relative;
   display: flex;
   min-height: 230px;
-  background: var(--color-surface, #14161a);
-  border-bottom: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+  background: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   overflow: hidden;
 }
 
@@ -88,10 +89,10 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
-  background: var(--color-surface-alt, rgba(255, 255, 255, 0.04));
-  color: var(--color-text-secondary, #94a3b8);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
+  color: var(--color-text-secondary);
   font-size: 12.5px;
   font-weight: 650;
   cursor: pointer;
@@ -102,9 +103,9 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-entry-action:hover {
-    background: var(--color-surface-hover, rgba(255, 255, 255, 0.08));
-    border-color: rgba(255, 255, 255, 0.2);
-    color: var(--color-text, #ffffff);
+    background: var(--color-surface-hover);
+    border-color: var(--color-border);
+    color: var(--color-text);
   }
 }
 
@@ -113,19 +114,19 @@
 }
 
 .btn-entry-action.like.active {
-  color: #FF4500;
-  background: rgba(255, 69, 0, 0.1);
-  border-color: rgba(255, 69, 0, 0.3);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-light);
 }
 
 .btn-entry-action.bookmark.active {
-  color: #FF4500;
-  background: rgba(255, 69, 0, 0.1);
-  border-color: rgba(255, 69, 0, 0.3);
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+  border-color: var(--color-primary-light);
 }
 
 .btn-entry-action.share {
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
 }
 
 .quiz-entry-title {
@@ -133,7 +134,7 @@
   font-weight: 850;
   line-height: 1.25;
   letter-spacing: -0.02em;
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
   margin: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -142,7 +143,7 @@
 
 .quiz-entry-description {
   font-size: 14.5px;
-  color: var(--color-text-secondary, #94a3b8);
+  color: var(--color-text-secondary);
   line-height: 1.55;
   margin: 0;
 }
@@ -152,19 +153,19 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: var(--color-text-muted, #71717a);
+  color: var(--color-text-muted);
 }
 
 .entry-creator-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--color-primary, #FF4500);
+  color: var(--color-primary);
   text-decoration: none;
 }
 
 .entry-creator-link small {
-  color: var(--color-text-muted, #71717a);
+  color: var(--color-text-muted);
 }
 
 /* ── Right Side Cover Zone (50% with smooth gradient fade) ── */
@@ -176,10 +177,10 @@
   width: 50%;
   min-width: 200px;
   overflow: hidden;
-  background: var(--color-surface, #14161a);
+  background: var(--color-surface);
   z-index: 1;
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.1) 8%, rgba(0, 0, 0, 0.7) 35%, #000000 65%);
-  mask-image: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, 0.1) 8%, rgba(0, 0, 0, 0.7) 35%, #000000 65%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, var(--color-surface) 8%, var(--color-modal-backdrop) 35%, var(--color-bg) 65%);
+  mask-image: linear-gradient(to right, transparent 0%, var(--color-surface) 8%, var(--color-modal-backdrop) 35%, var(--color-bg) 65%);
   transition: filter 0.25s ease;
 }
 
@@ -206,13 +207,13 @@
 .quiz-entry-clean-backdrop {
   position: absolute;
   inset: 0;
-  background: var(--bg-elevated, #272729);
+  background: var(--bg-elevated);
 }
 
 .quiz-entry-gradient-overlay {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to top, rgba(20, 22, 26, 0.4) 0%, transparent 60%);
+  background: linear-gradient(to top, var(--color-modal-backdrop) 0%, transparent 60%);
   pointer-events: none;
   z-index: 2;
 }
@@ -220,15 +221,16 @@
 .entry-drag-overlay {
   position: absolute;
   inset: 0;
+  /* theme-token-ignore: local stacking */
   z-index: 6;
-  background: rgba(255, 69, 0, 0.88);
+  background: var(--color-primary-light);
   backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 750;
 }
@@ -236,15 +238,16 @@
 .entry-uploading-overlay {
   position: absolute;
   inset: 0;
+  /* theme-token-ignore: local stacking */
   z-index: 6;
-  background: rgba(0, 0, 0, 0.75);
+  background: var(--color-modal-backdrop);
   backdrop-filter: blur(4px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  color: #ffffff;
+  color: var(--color-text);
   font-size: 13px;
   font-weight: 700;
 }
@@ -253,17 +256,18 @@
   position: absolute;
   bottom: 14px;
   right: 14px;
+  /* theme-token-ignore: local stacking */
   z-index: 5;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.65);
+  border-radius: var(--radius-control);
+  background: var(--color-modal-backdrop);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #ffffff;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
   font-size: 11.5px;
   font-weight: 650;
   cursor: pointer;
@@ -274,8 +278,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .entry-cover-upload-trigger:hover {
-    background: rgba(255, 69, 0, 0.9);
-    border-color: #FF4500;
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
     transform: translateY(-1px);
   }
 }
@@ -318,7 +322,7 @@
 .quiz-entry-grid-header h3 {
   font-size: 14.5px;
   font-weight: 750;
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
   margin: 0;
   letter-spacing: -0.01em;
 }
@@ -328,10 +332,10 @@
   align-items: center;
   gap: 6px;
   padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.1));
-  background: var(--color-surface, rgba(255, 255, 255, 0.04));
-  color: var(--color-primary, #FF4500);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-primary);
   font-size: 12px;
   font-weight: 650;
   text-decoration: none;
@@ -342,8 +346,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .btn-entry-settings:hover {
-    background: var(--color-primary-light, rgba(255, 69, 0, 0.12));
-    border-color: var(--color-primary, #FF4500);
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
   }
 }
 
@@ -360,9 +364,9 @@
 /* Calm, Clean Stat Cards - No glowup, No hover border-color, No hover translate */
 .quiz-entry-stat {
   padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--color-surface-alt, rgba(255, 255, 255, 0.04));
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
+  border-radius: var(--radius-container);
+  background: var(--color-surface-alt);
+  border: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -374,13 +378,13 @@
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--color-text-muted, #71717a);
+  color: var(--color-text-muted);
 }
 
 .quiz-entry-stat strong {
   font-size: 16px;
   font-weight: 700;
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
   min-height: 0;
 }
 
@@ -392,21 +396,21 @@
 
 .entry-actions-card {
   padding: 18px 20px;
-  border-radius: 14px;
-  border: 1px solid var(--color-border, rgba(255, 255, 255, 0.08));
-  background: var(--color-surface-alt, rgba(255, 255, 255, 0.03));
+  border-radius: var(--radius-container);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-alt);
 }
 
 .entry-actions-title {
   font-size: 17px;
   font-weight: 800;
   margin-top: 6px;
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
 }
 
 .entry-actions-desc {
   font-size: 13px;
-  color: var(--color-text-secondary, #94a3b8);
+  color: var(--color-text-secondary);
   line-height: 1.45;
   margin-top: 4px;
 }
@@ -419,27 +423,27 @@
 
 .entry-tip {
   font-size: 12px;
-  color: var(--color-text-muted, #71717a);
+  color: var(--color-text-muted);
   text-align: center;
 }
 
 .quiz-status-banner.info {
   padding: 10px 14px;
-  background: rgba(113, 147, 255, 0.08);
-  border: 1px solid rgba(113, 147, 255, 0.25);
-  border-radius: 8px;
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
+  border-radius: var(--radius-control);
   font-size: 13px;
-  color: var(--color-text, #ffffff);
+  color: var(--color-text);
 }
 
 .entry-media-instructions {
   margin-top: 12px;
-  color: var(--color-text, #ededf1);
+  color: var(--color-text);
   line-height: 1.5;
 }
 
 .entry-media-instructions summary {
-  color: #ffb18f;
+  color: var(--color-text);
   cursor: pointer;
   padding: 8px 0;
 }
@@ -449,7 +453,7 @@
 }
 
 .entry-media-instructions summary:focus-visible {
-  outline: 3px solid #ff713d;
+  outline: 3px solid var(--color-surface);
   outline-offset: 3px;
 }
 

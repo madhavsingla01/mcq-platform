@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Settings,
@@ -15,6 +15,7 @@ import CommentsSection from './CommentsSection';
 import ShareModal from '../social/ShareModal';
 import api from '../../api/axios';
 import { useAuthStore } from '../../store/authStore';
+import FileUploadPopup from '../upload/FileUploadPopup';
 import QuizService from '../../services/quiz.service';
 import { compressImage } from '../../utils/imageCompressor';
 import './QuizEntryScreen.css';
@@ -32,8 +33,6 @@ export default function QuizEntryScreen({
 }) {
   const location = useLocation();
   const { user, isAuthenticated } = useAuthStore();
-  const fileInputRef = useRef(null);
-
   const isHost = Boolean(user && quiz && String(quiz.uploader?._id || quiz.uploader) === String(user._id));
   const isOwner = Boolean(quiz && (isHost || user?.role === 'admin'));
   const isHostPractice = quiz?.isChallenge === true && isHost;
@@ -109,7 +108,6 @@ export default function QuizEntryScreen({
       });
     } finally {
       setIsUploadingCover(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
   };
 
@@ -183,18 +181,6 @@ export default function QuizEntryScreen({
 
   return (
     <>
-      {/* Hidden file input for cover upload */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) processUpload(file);
-        }}
-      />
-
       <div className="quiz-entry-shell">
         <Card className="quiz-entry-card" style={{ padding: 0, overflow: 'hidden' }}>
           {/* Challenge Mode Alert */}
@@ -311,16 +297,19 @@ export default function QuizEntryScreen({
 
               {/* Upload Button (Owner only) */}
               {isOwner && (
-                <button
-                  type="button"
-                  className="entry-cover-upload-trigger"
-                  onClick={() => fileInputRef.current?.click()}
-                  title={thumbnail ? 'Change Cover Image' : 'Upload Cover Image'}
-                  aria-label="Upload Cover Image"
-                >
-                  <Camera size={13} />
-                  <span>{thumbnail ? 'Change Cover' : 'Upload Cover'}</span>
-                </button>
+                <FileUploadPopup title="Upload quiz cover" description="Choose an image for this quiz cover." accept="image/*" disabled={isUploadingCover}
+                  onFilesSelected={files => { void processUpload(files[0]); }}>
+                  {({ open }) => <button
+                    type="button"
+                    className="entry-cover-upload-trigger"
+                    onClick={open}
+                    title={thumbnail ? 'Change Cover Image' : 'Upload Cover Image'}
+                    aria-label="Upload Cover Image"
+                  >
+                    <Camera size={13} />
+                    <span>{thumbnail ? 'Change Cover' : 'Upload Cover'}</span>
+                  </button>}
+                </FileUploadPopup>
               )}
             </div>
           </div>

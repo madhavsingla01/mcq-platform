@@ -1,12 +1,12 @@
 .quiz-modal-overlay {
     position: fixed;
     inset: 0;
-    z-index: 1000;
+    z-index: var(--z-dropdown);
     display: flex;
     align-items: center;
     justify-content: center;
     padding: 24px;
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--color-modal-backdrop);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     animation: quizModalFadeIn 0.18s var(--ease-out);
@@ -16,9 +16,10 @@
     width: min(1080px, 100%);
     max-height: min(860px, calc(100vh - 48px));
     overflow: hidden;
-    border: 1px solid var(--border-default, #343536);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-lg, 12px);
-    background: var(--bg-surface, #1A1A1B);
+    background: var(--bg-surface);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6);
     display: flex;
     flex-direction: column;
@@ -42,7 +43,7 @@
     width: 100%;
     height: 220px;
     overflow: hidden;
-    background: var(--bg-elevated, #272729);
+    background: var(--bg-elevated);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -61,7 +62,7 @@
   .quiz-modal-hero-clean-backdrop {
     position: absolute;
     inset: 0;
-    background: var(--bg-elevated, #272729);
+    background: var(--bg-elevated);
   }
 
   .quiz-modal-hero-gradient-overlay {
@@ -69,9 +70,9 @@
     inset: 0;
     background: linear-gradient(
       180deg,
-      rgba(0, 0, 0, 0.1) 0%,
-      rgba(26, 26, 27, 0.7) 60%,
-      var(--bg-surface, #1A1A1B) 100%
+      var(--color-surface) 0%,
+      var(--color-modal-backdrop) 60%,
+      var(--bg-surface) 100%
     );
     z-index: 1;
   }
@@ -80,14 +81,15 @@
     position: absolute;
     top: 18px;
     right: 18px;
+    /* theme-token-ignore: local stacking */
     z-index: 10;
     width: 36px;
     height: 36px;
     border-radius: 50%;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--color-modal-backdrop);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    color: #ffffff;
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
     font-size: 22px;
     display: flex;
     align-items: center;
@@ -103,8 +105,8 @@
 
   @media (hover: hover) and (pointer: fine) {
     .quiz-modal-close-hero:hover {
-      background: #FF4500;
-      border-color: #FF4500;
+      background: var(--color-primary);
+      border-color: var(--color-primary);
     }
   }
 
@@ -112,6 +114,7 @@
     position: absolute;
     top: 18px;
     right: 64px;
+    /* theme-token-ignore: local stacking */
     z-index: 10;
     display: flex;
     align-items: center;
@@ -123,11 +126,11 @@
     align-items: center;
     gap: 6px;
     padding: 7px 14px;
-    border-radius: 20px;
-    background: rgba(0, 0, 0, 0.6);
+    border-radius: var(--radius-xl);
+    background: var(--color-modal-backdrop);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    color: #ffffff;
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
@@ -141,8 +144,8 @@
 
   @media (hover: hover) and (pointer: fine) {
     .quiz-modal-hero-upload-btn:hover:not(:disabled) {
-      background: rgba(255, 69, 0, 0.9);
-      border-color: #ff4500;
+      background: var(--color-primary-light);
+      border-color: var(--color-primary);
     }
   }
 
@@ -151,11 +154,11 @@
     align-items: center;
     gap: 5px;
     padding: 7px 12px;
-    border-radius: 20px;
-    background: rgba(239, 68, 68, 0.2);
+    border-radius: var(--radius-xl);
+    background: var(--color-danger-light);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(239, 68, 68, 0.4);
-    color: #fca5a5;
+    border: 1px solid var(--color-danger-light);
+    color: var(--color-text);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
@@ -169,9 +172,9 @@
 
   @media (hover: hover) and (pointer: fine) {
     .quiz-modal-hero-remove-btn:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.85);
-      color: #ffffff;
-      border-color: #ef4444;
+      background: var(--color-danger-light);
+      color: var(--color-text);
+      border-color: var(--color-danger);
     }
   }
 
@@ -182,15 +185,16 @@
   .quiz-modal-hero-drag-overlay {
     position: absolute;
     inset: 0;
+    /* theme-token-ignore: local stacking */
     z-index: 20;
-    background: rgba(255, 69, 0, 0.85);
+    background: var(--color-primary-light);
     backdrop-filter: blur(6px);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    color: #ffffff;
+    color: var(--color-text);
     font-size: 16px;
     font-weight: 800;
     pointer-events: none;
@@ -209,7 +213,7 @@
   .quiz-modal-hero-eyebrow {
     display: block;
     margin-bottom: 6px;
-    color: #FF4500;
+    color: var(--color-primary);
     font-size: 12px;
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -221,9 +225,9 @@
     font-size: 26px;
     font-weight: 800;
     line-height: 1.25;
-    color: #ffffff;
+    color: var(--color-text);
     letter-spacing: -0.02em;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+    text-shadow: 0 2px 10px var(--color-modal-backdrop);
     overflow-wrap: anywhere;
     word-break: break-word;
     min-width: 0;
@@ -252,15 +256,15 @@
     height: 32px;
     border-radius: 50%;
     object-fit: cover;
-    border: 1.5px solid #FF4500;
+    border: 1.5px solid var(--color-primary);
   }
 
   .modal-creator-avatar-initial {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: linear-gradient(135deg, #FF4500, #ff8c00);
-    color: #ffffff;
+    background: linear-gradient(135deg, var(--color-primary), var(--color-surface));
+    color: var(--color-text);
     font-size: 13px;
     font-weight: 800;
     display: flex;
@@ -283,7 +287,7 @@
 
   @media (hover: hover) and (pointer: fine) {
     .modal-creator-name-link:hover {
-      color: #FF4500;
+      color: var(--color-primary);
     }
   }
 
@@ -360,8 +364,8 @@
 
   .quiz-modal-alert {
     padding: 12px 14px;
-    border: 1px solid rgba(220, 38, 38, 0.15);
-    border-radius: 12px;
+    border: 1px solid var(--color-danger-light);
+    border-radius: var(--radius-container);
     background: var(--color-danger-light);
     font-size: 14px;
   }
@@ -402,7 +406,7 @@
     min-width: 0;
     padding: 16px;
     border: 1px solid var(--color-border);
-    border-radius: 14px;
+    border-radius: var(--radius-container);
     background: var(--color-surface);
   }
 
@@ -463,7 +467,7 @@
     min-width: 150px;
     padding: 10px 12px;
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius-md);
     background: var(--color-surface);
     color: var(--color-text);
     font: inherit;
@@ -473,7 +477,7 @@
   .quiz-empty-attempts {
     padding: 32px;
     border: 1px dashed var(--color-border);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     color: var(--color-text-secondary);
     text-align: center;
   }
@@ -492,7 +496,7 @@
     gap: 18px;
     padding: 14px 16px;
     border: 1px solid var(--color-border);
-    border-radius: 14px;
+    border-radius: var(--radius-container);
     background: var(--color-surface);
     color: var(--color-text);
     cursor: pointer;
@@ -511,6 +515,7 @@
       transform: translateY(-1px);
       border-color: var(--color-primary);
       background: var(--color-surface-alt);
+      /* theme-token-ignore: shadow elevation */
       box-shadow: 0 2px 8px rgba(255, 69, 0, 0.08);
     }
   }
@@ -552,7 +557,7 @@
 
     .quiz-details-modal {
       max-height: calc(100vh - 24px);
-      border-radius: 18px;
+      border-radius: var(--radius-lg);
     }
 
     .quiz-modal-header,

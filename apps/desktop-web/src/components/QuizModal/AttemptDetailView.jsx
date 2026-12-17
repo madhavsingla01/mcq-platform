@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { Maximize2 } from 'lucide-react';
 import AccessibleMedia from '../media/AccessibleMedia';
 import api from '../../api/axios';
 import { Card, Spinner, Button } from '../ui';
@@ -152,6 +154,12 @@ export default function AttemptDetailView({ quizId, attemptId, onBack }) {
 
         {/* Main Content */}
         <div className="attempt-detail-main">
+          <div className="attempt-detail-actions">
+            <Link to={`/result/${attemptId}`} className="interactive-tap attempt-detail-full-view-btn">
+              <Maximize2 size={16} aria-hidden="true" />
+              Open full view
+            </Link>
+          </div>
 
           {/* Overview Stats */}
           <div className="attempt-stats-grid">

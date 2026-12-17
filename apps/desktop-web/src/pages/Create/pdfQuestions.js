@@ -44,9 +44,26 @@ export function toDraftPdfQuestion(question, index) {
   }));
   return {
     questionText: question.questionText,
-    questionNumber: index + 1,
+    ...(index === undefined ? {} : { questionNumber: index + 1 }),
     questionType: 'multiple_choice',
     options,
     correctAnswer: options.find(option => option.isCorrect).label,
   };
+}
+
+export function exportPdfImport(title, questions) {
+  const trimmed = title.trim();
+  if (trimmed.length < 3 || trimmed.length > 70) throw new Error('Use a title with 3 to 70 characters.');
+  if (questions.length < 1 || questions.length > 100 ||
+      questions.some(question => !isCompletePdfQuestion(question))) {
+    throw new Error('Review the numbered questions and their answer lines before exporting.');
+  }
+  const json = JSON.stringify({
+    format: 'quizfocus.quiz.v1',
+    draft: { kind: 'quiz', title: trimmed, questions: questions.map(question => toDraftPdfQuestion(question)) },
+  });
+  if (new TextEncoder().encode(json).byteLength > 32 * 1024) {
+    throw new Error('The import JSON exceeds 32 KB. Export the questions in smaller batches.');
+  }
+  return json;
 }

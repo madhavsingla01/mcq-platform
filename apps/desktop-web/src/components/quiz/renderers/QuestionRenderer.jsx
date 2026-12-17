@@ -1,14 +1,5 @@
 import { memo } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
-
-const renderMarkdown = (content) => (
-  <ReactMarkdown remarkPlugins={[remarkMath]} rehypePlugins={[rehypeKatex]}>
-    {content}
-  </ReactMarkdown>
-);
+import MarkdownMath from '../../markdown/MarkdownMath';
 
 /**
  * Modular question renderer — routes to the correct sub-renderer by type.
@@ -61,7 +52,7 @@ const SingleChoiceRenderer = memo(function SingleChoiceRenderer({
       <div className="qr-header">
         <div className="qr-number">Q{questionNumber ?? question.questionNumber}.</div>
         <div className="qr-body-text">
-          {renderMarkdown(question.questionText)}
+          <MarkdownMath content={question.questionText} />
         </div>
       </div>
 
@@ -121,7 +112,7 @@ const SingleChoiceRenderer = memo(function SingleChoiceRenderer({
               disabled={isLocked}
             >
               <span className="qr-option-pill">{option.label}</span>
-              <span className="qr-option-text">{renderMarkdown(option.text)}</span>
+              <span className="qr-option-text"><MarkdownMath content={option.text} /></span>
               {shouldRevealFeedback && isCorrectOption && (
                 <span className="qr-option-tag">Correct</span>
               )}
@@ -141,7 +132,7 @@ const SingleChoiceRenderer = memo(function SingleChoiceRenderer({
         <div className="qr-explanation animate-fade-in">
           <span className="qr-explanation-label">Explanation</span>
           <div className="qr-explanation-content">
-            {renderMarkdown(question.explanation)}
+            <MarkdownMath content={question.explanation} />
           </div>
         </div>
       )}

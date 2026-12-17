@@ -1,32 +1,11 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { UploadCloud } from 'lucide-react';
+import FileUploadPopup from './FileUploadPopup';
 import './FileDropzone.css';
 
 export default function FileDropzone({ onFileDrop, accept = ".pdf,.xlsx,.xls,.csv,.json", maxSize = 10485760 }) {
-  const [isDragActive, setIsDragActive] = useState(false);
   const [error, setError] = useState('');
-  const inputRef = useRef(null);
-  const dragDepth = useRef(0);
   const descriptionId = useId();
-
-  const handleDragEnter = (e) => {
-    if (!e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (++dragDepth.current === 1) setIsDragActive(true);
-  };
-
-  const handleDragLeave = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (dragDepth.current > 0 && --dragDepth.current === 0) setIsDragActive(false);
-  };
-
-  const handleDragOver = (e) => {
-    if (!e.dataTransfer.types.includes('Files')) return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
 
   const validateAndProcess = (file) => {
     setError('');
@@ -61,23 +40,6 @@ export default function FileDropzone({ onFileDrop, accept = ".pdf,.xlsx,.xls,.cs
     onFileDrop(file);
   };
 
-  const handleDrop = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    dragDepth.current = 0;
-    setIsDragActive(false);
-    
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      validateAndProcess(e.dataTransfer.files[0]);
-    }
-  };
-
-  const handleChange = (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (file) validateAndProcess(file);
-  };
-
   const formatLabels = {
     '.pdf': 'PDF',
     '.xlsx': 'XLSX',
@@ -92,25 +54,24 @@ export default function FileDropzone({ onFileDrop, accept = ".pdf,.xlsx,.xls,.cs
     .join(' • ');
 
   return (
-    <div className="qf-dropzone-wrapper">
-      <button
-        type="button"
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
-        className={`qf-dropzone ${isDragActive ? 'active' : ''}`}
-        onClick={() => inputRef.current?.click()}
-        aria-describedby={descriptionId}
-      >
-        <span className="qf-dropzone-icon apple-squircle">
-          <UploadCloud size={32} aria-hidden="true" />
-        </span>
-        <span className="qf-dropzone-title">{isDragActive ? 'Drop file here' : 'Choose a file or drop it here'}</span>
-      </button>
-      <span id={descriptionId} className="qf-dropzone-subtitle">{supportedText}</span>
-      <input ref={inputRef} type="file" hidden accept={accept} onChange={handleChange} />
-      {error && <div role="alert" className="qf-dropzone-error">{error}</div>}
-    </div>
+    <FileUploadPopup
+      title="Upload educational resource"
+      description={`Choose a supported file. Maximum size: ${Math.round(maxSize / 1024 / 1024)} MB.`}
+      accept={accept}
+      onFilesSelected={files => validateAndProcess(files[0])}
+    >
+      {({ open }) => (
+        <div className="qf-dropzone-wrapper">
+          <button type="button" className="qf-dropzone" onClick={open} aria-describedby={descriptionId}>
+            <span className="qf-dropzone-icon apple-squircle">
+              <UploadCloud size={32} aria-hidden="true" />
+            </span>
+            <span className="qf-dropzone-title">Upload a file</span>
+          </button>
+          <span id={descriptionId} className="qf-dropzone-subtitle">{supportedText}</span>
+          {error && <div role="alert" className="qf-dropzone-error">{error}</div>}
+        </div>
+      )}
+    </FileUploadPopup>
   );
 }

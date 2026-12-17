@@ -5,6 +5,7 @@ import {
   Heart,
   Bookmark,
   Share2,
+  Store,
   Camera,
   Trash2,
   Eye,
@@ -15,6 +16,7 @@ import {
   FileText,
   Sparkles,
   Edit3,
+  EyeOff,
   RefreshCw,
   Users,
   ArrowRight,
@@ -28,7 +30,9 @@ import { useAuthStore } from '../../store/authStore';
 import QuizService from '../../services/quiz.service';
 import ShareModal from '../social/ShareModal';
 import ConfirmDeleteModal from '../ui/ConfirmDeleteModal';
+import FileUploadPopup from '../upload/FileUploadPopup';
 import QuizDetailsModal from '../QuizModal/QuizDetailsModal';
+import { prepareQuizAttribution } from '../../utils/quizAttribution';
 import QuizCardOverflowMenu from './QuizCardOverflowMenu';
 import { showCustomDialog } from '../ui';
 import { compressImage } from '../../utils/imageCompressor';
@@ -77,23 +81,42 @@ function getChallengeIcon(category = '', contentKind = '') {
   return <Layers size={20} color="#FF4500" />;
 }
 
+function QuizCardHeader({ title, displayTitle = title, label, details, actions }) {
+  return (
+    <div className="clean-quiz-top">
+      <div className="clean-quiz-title-wrap">
+        <div className="clean-quiz-title-row">
+          <FileText size={16} className="clean-quiz-doc-icon" />
+          <h3 className="clean-quiz-title" title={title}>
+            {displayTitle}
+          </h3>
+        </div>
+      </div>
+      <QuizCardOverflowMenu label={label} title={title} details={details} actions={actions} />
+    </div>
+  );
+}
+
 function StandardQuizCard({
   quiz,
   onUpdate,
   onDelete,
   onSelectQuiz,
+  trackExplore = false,
 }) {
   if (!quiz) return null;
 
   const navigate = useNavigate();
   const { user: currentUser, isAuthenticated } = useAuthStore();
-  const fileInputRef = useRef(null);
+  const exploreCardRef = useRef(null);
+  const impression = useRef(null);
 
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [coverUploadOpen, setCoverUploadOpen] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
   const [uploadError, setUploadError] = useState('');
@@ -128,6 +151,35 @@ function StandardQuizCard({
   }, [quiz.thumbnail, quiz.visibility, quiz.isPublic]);
 
   const quizId = quiz._id;
+  const exploreEnabled = trackExplore && isAuthenticated && isPublic;
+
+  const sendExploreImpression = () => {
+    if (!impression.current) {
+      impression.current = QuizService.recordExploreActivity(quizId, 'impression').catch(() => {
+        impression.current = null;
+      });
+    }
+    return impression.current;
+  };
+
+  useEffect(() => {
+    impression.current = null;
+    if (!exploreEnabled || typeof IntersectionObserver !== 'function' || !exploreCardRef.current) return;
+    let dwell;
+    const observer = new IntersectionObserver(([entry]) => {
+      clearTimeout(dwell);
+      if (entry?.isIntersecting && entry.intersectionRatio >= 0.5) {
+        dwell = setTimeout(() => {
+          if (document.visibilityState === 'visible') void sendExploreImpression();
+        }, 750);
+      }
+    }, { threshold: 0.5 });
+    observer.observe(exploreCardRef.current);
+    return () => {
+      clearTimeout(dwell);
+      observer.disconnect();
+    };
+  }, [quizId, exploreEnabled]);
 
   // Real-time synchronization across opened modals and cards
   useEffect(() => {
@@ -173,10 +225,16 @@ function StandardQuizCard({
   const currentUserId = toId(currentUser?._id);
   const isOwner = Boolean(currentUserId && uploaderId && currentUserId === uploaderId);
 
+  const [detailsAttribution, setDetailsAttribution] = useState();
+  const trackExploreOpen = () => exploreEnabled
+    ? prepareQuizAttribution(sendExploreImpression().then(() => QuizService.recordExploreActivity(quizId, 'opened', true)))
+    : undefined;
+
   // Open info modal handler
   const handleOpenInfo = (e) => {
     e?.preventDefault();
     e?.stopPropagation();
+    setDetailsAttribution(trackExploreOpen());
     if (onSelectQuiz) {
       onSelectQuiz(quizId);
     } else {
@@ -242,13 +300,7 @@ function StandardQuizCard({
       });
     } finally {
       setIsUploadingCover(false);
-      if (fileInputRef.current) fileInputRef.current.value = '';
     }
-  };
-
-  const handleCoverUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (file) processUpload(file);
   };
 
   const handleRemoveCover = async (e) => {
@@ -450,7 +502,7 @@ function StandardQuizCard({
       label: 'Practice quiz',
       icon: <Play size={14} />,
       primary: true,
-      onClick: () => navigate(`/quiz/${quizId}`),
+      onClick: () => navigate(`/quiz/${quizId}`, { state: trackExploreOpen() }),
     },
     {
       label: liked ? 'Unlike quiz' : 'Like quiz',
@@ -464,6 +516,11 @@ function StandardQuizCard({
     },
     { label: 'Share quiz', icon: <Share2 size={14} />, onClick: () => setShareModalOpen(true) },
     ...(isOwner ? [
+      ...(!quiz.isChallenge && questionCount > 0 && !quiz.metadata?.savedAsDraft ? [{
+        label: 'List in Marketplace',
+        icon: <Store size={14} />,
+        onClick: () => navigate(`/marketplace/manage/new?quizId=${encodeURIComponent(quizId)}`),
+      }] : []),
       {
         label: isPublic ? 'Make private' : 'Make public',
         icon: isPublic ? <Lock size={14} /> : <Globe size={14} />,
@@ -473,7 +530,7 @@ function StandardQuizCard({
       {
         label: 'Change cover image',
         icon: <Camera size={14} />,
-        onClick: () => fileInputRef.current?.click(),
+        onClick: () => setCoverUploadOpen(true),
       },
       ...(thumbnail ? [{
         label: 'Remove cover image',
@@ -491,17 +548,19 @@ function StandardQuizCard({
 
   return (
     <div className="mcq-card-wrapper">
-      {/* Hidden file input for cover upload */}
-      <input
-        ref={fileInputRef}
-        type="file"
+      <FileUploadPopup
+        isOpen={coverUploadOpen}
+        onOpenChange={setCoverUploadOpen}
+        title="Upload quiz cover"
+        description="Choose an image for this quiz cover."
         accept="image/*"
-        style={{ display: 'none' }}
-        onChange={handleCoverUpload}
+        disabled={isUploadingCover}
+        onFilesSelected={files => { void processUpload(files[0]); }}
       />
 
       {/* Clean Modern Rounded Quiz Card (matching sketch 1: quiz name + no of people given) */}
       <article
+        ref={exploreCardRef}
         className="clean-quiz-card"
         onClick={(e) => {
           if (
@@ -531,17 +590,13 @@ function StandardQuizCard({
         )}
 
         {/* Keep the title visible; secondary information and controls live in the overflow menu. */}
-        <div className="clean-quiz-top">
-          <div className="clean-quiz-title-wrap">
-            <div className="clean-quiz-title-row">
-              <FileText size={16} className="clean-quiz-doc-icon" />
-              <h3 className="clean-quiz-title" title={title}>
-                {displayTitle}
-              </h3>
-            </div>
-          </div>
-          <QuizCardOverflowMenu label="Quiz details and actions" title={title} details={details} actions={actions} />
-        </div>
+        <QuizCardHeader
+          title={title}
+          displayTitle={displayTitle}
+          label="Quiz details and actions"
+          details={details}
+          actions={actions}
+        />
       </article>
 
       {/* Share Modal */}
@@ -557,6 +612,7 @@ function StandardQuizCard({
       {detailsModalOpen && (
         <QuizDetailsModal
           quizId={quizId}
+          launchState={detailsAttribution}
           onClose={() => setDetailsModalOpen(false)}
         />
       )}
@@ -703,23 +759,25 @@ export function AttemptCard({
   quiz,
   onResume,
   onSelect,
+  onDismissFromContinue,
   className = '',
   style = {},
 }) {
   const navigate = useNavigate();
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const item = attempt || data || quiz;
+  const quizObj = item?.quizId && typeof item.quizId === 'object' ? item.quizId : {};
+  const thumbnail = typeof quizObj.thumbnail === 'string' ? quizObj.thumbnail.trim() : '';
+  const [imgError, setImgError] = useState(false);
+  useEffect(() => setImgError(false), [thumbnail]);
   if (!item) return null;
 
-  const quizObj = typeof item.quizId === 'object' && item.quizId !== null ? item.quizId : {};
   const targetId = quizObj._id || item.quizId || item._id;
   const title = item.title || quizObj.title || 'Untitled Quiz';
   const totalQ = item.questionsCount || quizObj.questionCount || quizObj.questions?.length || 1;
   const answered = typeof item.answeredCount === 'number'
     ? item.answeredCount
     : (Array.isArray(item.answers) ? item.answers.length : 0);
-  const pct = typeof item.progressPercent === 'number'
-    ? item.progressPercent
-    : Math.min(100, Math.round((answered / totalQ) * 100));
   const timeText = item.timeAgoText || (item.createdAt ? `Started ${timeAgo(item.createdAt)}` : '');
 
   const handleResume = () => {
@@ -734,42 +792,54 @@ export function AttemptCard({
 
   return (
     <div className={`mcq-card-wrapper ${className}`} style={style}>
-      <article className="clean-quiz-card variant-attempt">
-        <div className="progress-card-top">
-          <span className="progress-badge">
-            <span className="pulse-dot" />
-            <span>In Progress</span>
-          </span>
-          {timeText && <span className="progress-time">{timeText}</span>}
-        </div>
-
-        <h3 className="progress-title" onClick={handleResume} title={title}>
-          {title}
-        </h3>
-
-        <div className="progress-bar-container">
-          <div
-            className="progress-bar-fill"
-            style={{ width: `${Math.max(5, pct)}%` }}
-          />
-        </div>
-
-        <div className="progress-card-bottom">
-          <span className="progress-stat">
-            {answered > 0
-              ? `${answered} of ${totalQ} questions answered (${pct}%)`
-              : `${totalQ} Questions`}
-          </span>
-          <button
-            type="button"
-            className="progress-resume-btn"
-            onClick={handleResume}
-          >
-            <Play size={12} fill="currentColor" />
-            <span>Resume</span>
-          </button>
-        </div>
+      <article
+        className="clean-quiz-card"
+        onClick={(event) => {
+          if (
+            event.target.closest('button') ||
+            event.target.closest('a') ||
+            event.target.closest('.quiz-card-overflow-panel')
+          ) {
+            return;
+          }
+          handleResume();
+        }}
+        title="Click to resume quiz"
+      >
+        {thumbnail && thumbnail !== '[object Object]' && !imgError && (
+          <div className="clean-quiz-cover-wrap">
+            <img
+              src={thumbnail}
+              alt={title}
+              className="clean-quiz-cover-img"
+              loading="lazy"
+              decoding="async"
+              onError={() => setImgError(true)}
+            />
+            <div className="clean-quiz-cover-fade" />
+          </div>
+        )}
+        <QuizCardHeader
+          title={title}
+          label={`Options for ${title}`}
+          details={[
+            { label: 'Status', value: 'In progress' },
+            { label: 'Answered', value: `${answered} of ${totalQ}` },
+            { label: 'Started', value: timeText || 'Recently' },
+          ]}
+          actions={[
+            { label: 'Resume attempt', icon: <Play size={14} />, primary: true, onClick: handleResume },
+            { label: 'View quiz details', icon: <Eye size={14} />, onClick: () => setDetailsOpen(true) },
+            { label: 'Quiz settings', icon: <Edit3 size={14} />, onClick: () => navigate(`/quiz/${targetId}/settings`) },
+            ...(onDismissFromContinue ? [{
+              label: 'Remove from Continue Solving',
+              icon: <EyeOff size={14} />,
+              onClick: () => onDismissFromContinue(item._id),
+            }] : []),
+          ]}
+        />
       </article>
+      {detailsOpen && <QuizDetailsModal quizId={targetId} onClose={() => setDetailsOpen(false)} />}
     </div>
   );
 }
