@@ -42,8 +42,12 @@ test('production Auth enforces origin, cookie, CSRF and refresh limits through t
   const oldAccess = browser.token;
   const logout = await browser.post('/api/v1/auth/logout', {}, { headers: { Origin: origin } });
   assert.equal(logout.status, 200);
-  assert.equal(logout.headers.getSetCookie().length, 3);
-  for (const cookie of logout.headers.getSetCookie()) {
+  const clearedCookies = logout.headers.getSetCookie();
+  assert.deepEqual(
+    clearedCookies.map(cookie => cookie.split('=', 1)[0]).sort(),
+    ['accessToken', 'csrfToken', 'refreshToken', 'registrationToken'],
+  );
+  for (const cookie of clearedCookies) {
     assert.match(cookie, /Expires=Thu, 01 Jan 1970/i);
     assert.doesNotMatch(cookie, /Max-Age=[1-9]/i);
   }

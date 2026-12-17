@@ -103,11 +103,13 @@ export function registerTier2Tests({ describe = runnerDescribe, it = runnerIt, e
           username: `dup_${Date.now()}`.toLowerCase(),
           email: userReg.email,
           password: 'Password123!',
+          termsAccepted: true,
+          privacyAccepted: true,
         });
 
         expect(res.status).toBe(400);
         expect(res.data.success).toBe(false);
-        expect(res.data.message).toContain('already registered');
+        expect(res.data.message).toContain('sign in or reset your password');
       });
 
       it('F1-B4: Invalid or expired bearer token rejected with HTTP 401 UNAUTHENTICATED', async () => {

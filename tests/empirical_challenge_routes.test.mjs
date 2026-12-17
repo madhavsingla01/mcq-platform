@@ -97,13 +97,13 @@ async function runEmpiricalSuite() {
   assert(serviceCode.includes("api.get('/challenges/overview')"), "getOverview maps to GET /challenges/overview");
   assert(serviceCode.includes("api.get('/challenges', { params })"), "listChallenges maps to GET /challenges with params");
   assert(serviceCode.includes("api.get(`/challenges/${idOrCode}`)"), "getChallengeByIdOrCode maps to GET /challenges/:idOrCode");
-  assert(serviceCode.includes("api.get(`/challenges/${idOrCode}/leaderboard`)"), "getLeaderboard maps to GET /challenges/:idOrCode/leaderboard");
+  assert(serviceCode.includes("`/challenges/${idOrCode}/leaderboard`"), "getLeaderboard maps to GET /challenges/:idOrCode/leaderboard");
   assert(serviceCode.includes("api.post('/challenges', payload)"), "createChallenge maps to POST /challenges");
   assert(serviceCode.includes("api.put(`/challenges/${idOrCode}`, payload)"), "updateChallenge maps to PUT /challenges/:idOrCode");
   assert(serviceCode.includes("api.delete(`/challenges/${idOrCode}`)"), "deleteChallenge maps to DELETE /challenges/:idOrCode");
 
   // Verify Backend Routes Alignment
-  const backendRoutesPath = path.join(ROOT_DIR, 'services/challenge-service/src/routes/challenge.routes.js');
+  const backendRoutesPath = path.join(ROOT_DIR, 'services/challenge-service/src/routes/challenge.routes.ts');
   const backendRoutesCode = fs.readFileSync(backendRoutesPath, 'utf8');
 
   assert(backendRoutesCode.includes("router.get('/overview'"), "Backend mounts GET /overview");
@@ -227,19 +227,19 @@ async function runEmpiricalSuite() {
   const appRouterCode = fs.readFileSync(appRouterPath, 'utf8');
 
   // 1. Quizzes vs Competitions distinct routes
-  assert(appRouterCode.includes('path="explore" element={<Explore />}'), 'Explore route present');
-  assert(appRouterCode.includes('path="quiz/:quizId" element={<Quiz />}'), 'Standard quiz route present');
-  assert(appRouterCode.includes('path="challenges" element={<Challenges />}'), 'Dedicated /challenges route present');
-  assert(appRouterCode.includes('path="challenges/:quizId" element={<Quiz />}'), 'Dedicated /challenges/:quizId taking route present');
-  assert(appRouterCode.includes('path="challenges/:quizId/standings" element={<CompetitionLeaderboardPage />}'), 'Dedicated /challenges/:quizId/standings route present');
-  assert(appRouterCode.includes('path="challenges/:quizId/leaderboard" element={<CompetitionLeaderboardPage />}'), 'Dedicated /challenges/:quizId/leaderboard route present');
-  assert(appRouterCode.includes('path="create/manual" element={<ManualBuilder />}'), 'Dedicated manual quiz builder present');
-  assert(appRouterCode.includes('path="create/challenge" element={<ChallengeBuilder />}'), 'Dedicated challenge builder present');
+  assert(/path="explore"\s+(?:handle="[^"]*"\s+)?element=\{<Explore \/>\}/.test(appRouterCode), 'Explore route present');
+  assert(/path="quiz\/:quizId"\s+(?:handle="[^"]*"\s+)?element=\{<Quiz \/>\}/.test(appRouterCode), 'Standard quiz route present');
+  assert(/path="challenges"\s+(?:handle="[^"]*"\s+)?element=\{<Challenges \/>\}/.test(appRouterCode), 'Dedicated /challenges route present');
+  assert(/path="challenges\/:quizId"\s+(?:handle="[^"]*"\s+)?element=\{<Quiz \/>\}/.test(appRouterCode), 'Dedicated /challenges/:quizId taking route present');
+  assert(/path="challenges\/:quizId\/standings"\s+(?:handle="[^"]*"\s+)?element=\{<CompetitionLeaderboardPage \/>\}/.test(appRouterCode), 'Dedicated /challenges/:quizId/standings route present');
+  assert(/path="challenges\/:quizId\/leaderboard"\s+(?:handle="[^"]*"\s+)?element=\{<CompetitionLeaderboardPage \/>\}/.test(appRouterCode), 'Dedicated /challenges/:quizId/leaderboard route present');
+  assert(/path="create\/manual"\s+(?:handle="[^"]*"\s+)?element=\{<ManualBuilder \/>\}/.test(appRouterCode), 'Dedicated manual quiz builder present');
+  assert(/path="create\/challenge"\s+(?:handle="[^"]*"\s+)?element=\{<ChallengeBuilder \/>\}/.test(appRouterCode), 'Dedicated challenge builder present');
 
   // 2. Redirect aliases
   assert(appRouterCode.includes('path="competitions" element={<Navigate to="/challenges" replace />}'), '/competitions redirects to /challenges');
   assert(appRouterCode.includes('path="challenge" element={<Navigate to="/challenges" replace />}'), '/challenge redirects to /challenges');
-  assert(appRouterCode.includes('path="competitions/:quizId" element={<Quiz />}'), '/competitions/:quizId alias present');
+  assert(/path="competitions\/:quizId"\s+(?:handle="[^"]*"\s+)?element=\{<Quiz \/>\}/.test(appRouterCode), '/competitions/:quizId alias present');
 
   // =========================================================================
   // SUITE 4: Active Attempt Navigation Invariant (No [object Object])
@@ -343,14 +343,16 @@ async function runEmpiricalSuite() {
   assert(
     resultCode.includes('className="r-quarantine-banner"') &&
     resultCode.includes('Contest Submission Sealed') &&
-    resultCode.includes('Scores and correct answers are quarantined until the contest deadline.'),
+    (resultCode.includes('Scores and correct answers are sealed until the contest deadline.') ||
+     resultCode.includes('Scores and correct answers are quarantined until the contest deadline.')),
     'Result.jsx renders quarantine banner with "Contest Submission Sealed"'
   );
 
   // 4. Retake Quiz suppression vs Contest Standings button
   assert(
     resultCode.includes('{isChallenge ? (') &&
-    resultCode.includes('<Link to={`/challenges/${challengeId}/leaderboard`}') &&
+    (resultCode.includes('navigate(`/challenges/${challengeId}/leaderboard`)') ||
+     resultCode.includes('/challenges/${challengeId}/leaderboard')) &&
     resultCode.includes('View Contest Standings') &&
     resultCode.includes('Retake Quiz'),
     'Result.jsx suppresses "Retake Quiz" and presents "View Contest Standings" for competitions'

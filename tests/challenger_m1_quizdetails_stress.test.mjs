@@ -2,7 +2,7 @@
  * Challenger Stress Test: QuizDetailsModal & Analytics 403 Fix
  *
  * Verifies:
- * 1. quizzes.routes.js and quiz.routes.js parity for GET /:id/analytics.
+ * 1. Quiz router parity for GET /:id/analytics.
  * 2. Static AST / invariant analysis of QuizDetailsModal.jsx.
  * 3. Adversarial simulation of QuizDetailsModal state machine & API flow.
  * 4. React DOM / SSR mount tests under JSDOM across all edge conditions:
@@ -57,30 +57,30 @@ async function runAllSuites() {
   // =========================================================================
   // SUITE 1: Backend Route Parity & Route Registration Invariants
   // =========================================================================
-  console.log('--- Suite 1: Backend Route Parity (quizzes.routes.js & quiz.routes.js) ---');
+  console.log('--- Suite 1: Backend Route Parity (quizzes.routes.ts & quiz.routes.ts) ---');
 
-  const quizzesRoutesPath = path.join(ROOT_DIR, 'services/quiz-service/src/routes/quizzes.routes.js');
-  const quizRoutesPath = path.join(ROOT_DIR, 'services/quiz-service/src/routes/quiz.routes.js');
+  const quizzesRoutesPath = path.join(ROOT_DIR, 'services/quiz-service/src/routes/quizzes.routes.ts');
+  const quizRoutesPath = path.join(ROOT_DIR, 'services/quiz-service/src/routes/quiz.routes.ts');
 
   const quizzesSource = fs.readFileSync(quizzesRoutesPath, 'utf8');
   const quizSource = fs.readFileSync(quizRoutesPath, 'utf8');
 
-  // Invariant 1.1: GET /:id/analytics is registered in quizzes.routes.js
+  // Invariant 1.1: GET /:id/analytics is registered in quizzes.routes.ts
   const hasQuizzesAnalytics = quizzesSource.includes("router.get('/:id/analytics', validateQuizIdentifier('id'), optionalAuth, getQuizAnalytics);");
-  assert(hasQuizzesAnalytics, 'quizzes.routes.js registers `router.get("/:id/analytics", validateQuizIdentifier("id"), optionalAuth, getQuizAnalytics);`');
+  assert(hasQuizzesAnalytics, 'quizzes.routes.ts registers `router.get("/:id/analytics", validateQuizIdentifier("id"), optionalAuth, getQuizAnalytics);`');
 
-  // Invariant 1.2: GET /:id/analytics is registered in quiz.routes.js
+  // Invariant 1.2: GET /:id/analytics is registered in quiz.routes.ts
   const hasQuizAnalytics = quizSource.includes("router.get('/:id/analytics', validateQuizIdentifier('id'), optionalAuth, getQuizAnalytics);");
-  assert(hasQuizAnalytics, 'quiz.routes.js registers `router.get("/:id/analytics", validateQuizIdentifier("id"), optionalAuth, getQuizAnalytics);`');
+  assert(hasQuizAnalytics, 'quiz.routes.ts registers `router.get("/:id/analytics", validateQuizIdentifier("id"), optionalAuth, getQuizAnalytics);`');
 
   // Invariant 1.3: Middleware stack parity
-  const getQuizAnalyticsImport = quizzesSource.includes('getQuizAnalytics') && quizSource.includes('getQuizAnalytics');
-  assert(getQuizAnalyticsImport, 'Both router modules import getQuizAnalytics from quiz.controller.js');
+  const reportsImport = /import \{[^}]*\bgetQuizAnalytics\b[^}]*\} from '\.\.\/controllers\/quizReports\.controller\.js';/;
+  assert(reportsImport.test(quizzesSource) && reportsImport.test(quizSource), 'Both Quiz routers import the same analytics handler');
 
   // Invariant 1.4: Order parity — analytics route registered before or with attempts
   const analyticsIdx = quizzesSource.indexOf("router.get('/:id/analytics'");
   const attemptsIdx = quizzesSource.indexOf("router.get('/:id/attempts'");
-  assert(analyticsIdx !== -1 && attemptsIdx !== -1 && analyticsIdx < attemptsIdx, 'quizzes.routes.js registers analytics route prior to attempts route');
+  assert(analyticsIdx !== -1 && attemptsIdx !== -1 && analyticsIdx < attemptsIdx, 'quizzes.routes.ts registers analytics route prior to attempts route');
 
   // =========================================================================
   // SUITE 2: QuizDetailsModal.jsx Static AST & Code Architecture Invariants
@@ -530,7 +530,15 @@ async function runAllSuites() {
   });
   global.window = dom.window;
   global.document = dom.window.document;
-  global.navigator = dom.window.navigator;
+  try {
+    Object.defineProperty(global, 'navigator', {
+      value: dom.window.navigator,
+      configurable: true,
+      writable: true,
+    });
+  } catch {
+    // global.navigator is already defined on modern Node runtimes
+  }
   global.HTMLElement = dom.window.HTMLElement;
   global.Element = dom.window.Element;
   global.CustomEvent = dom.window.CustomEvent;

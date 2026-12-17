@@ -158,7 +158,22 @@ test('Step 02 gateway, domain ownership and real product lifecycle contracts', a
     const filtered = await player.get('/api/v1/challenges', { query: { difficulty: 'Beginner' } });
     check(filtered,200);
     assert.ok(!filtered.data.data.challenges.some(item => item._id === challengeId));
-    await db.collection('quizzes').updateOne({_id:new ObjectId(challengeId)},{$set:{avgScore:100}});
+    await db.collection('quizzes').updateOne({_id:new ObjectId(challengeId)},{$set:{
+      avgScore:100,
+      'questions.0.correctAnswer':'A', 'questions.0.correctOptionIndex':0,
+      'questions.0.options':[{ text:'4', isCorrect:true }, { text:'5', isCorrect:false }],
+    }});
+    const arena = await player.get('/api/v1/challenges/overview');
+    check(arena,200);
+    const previews = [arena.data.data.featuredChallenge, ...arena.data.data.trendingChallenges]
+      .filter(challenge => challenge?._id === challengeId);
+    assert.ok(previews.length > 0);
+    for (const preview of previews) {
+      assert.equal(preview.avgScore,0);
+      assert.equal(preview.questions[0].correctAnswer,undefined);
+      assert.equal(preview.questions[0].correctOptionIndex,undefined);
+      assert.deepEqual(preview.questions[0].options,[{ text:'4' }, { text:'5' }]);
+    }
     const quizDetail = await player.get(`/api/v1/quiz/${challengeId}`);
     const challengeDetail = await player.get(`/api/v1/challenges/${challengeId}`);
     check(quizDetail,200); check(challengeDetail,200);
@@ -299,7 +314,9 @@ test('Step 02 gateway, domain ownership and real product lifecycle contracts', a
 
   await t.test('configured email and forged identity headers cannot grant administrative privileges', async () => {
     const candidate = new ApiClient();
-    check(await candidate.post('/api/v1/auth/register',{name:'Unprivileged email candidate',email:'verification@example.test',password:'Verification-Only-Password-2026!'}),201);
+    const registration = await candidate.registerTestUser('verification_candidate', { email: 'verification@example.test' });
+    check(registration.response, 201);
+    assert.equal(registration.email, 'verification@example.test');
     check(await candidate.get('/api/v1/admin/overview',{headers:{'x-user-role':'admin','x-internal-token':'forged'}}),403);
     assert.equal(await db.collection('adminmemberships').countDocuments({userEmail:'verification@example.test'}),0);
     check(await new ApiClient().get('/api/v1/admin/overview',{headers:{'x-user-id':a.userId,'x-role':'admin'}}),401);

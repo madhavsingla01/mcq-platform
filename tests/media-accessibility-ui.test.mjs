@@ -36,6 +36,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 // contain only CSS identifier characters.
 dom.window.CSS ??= { escape: value => value };
 dom.window.HTMLCanvasElement.prototype.getContext = () => null;
+dom.window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+dom.window.HTMLDialogElement.prototype.close = function () { this.open = false; };
 const paused = new Set();
 dom.window.HTMLMediaElement.prototype.pause = function () { paused.add(this); };
 dom.window.HTMLMediaElement.prototype.play = async function () {
@@ -159,9 +161,11 @@ test('creator can retry a replacement and close its editor while the upload fini
   }
   const user = userEvent.setup();
   const { container, rerender } = render(create(Editor, { active:true }));
-  const input = screen.getByLabelText('Replace clip for Question 1, option B');
-  await waitFor(()=>assert.equal(input.disabled,false));
-  await user.upload(input, new dom.window.File(['fixture'],'replacement.wav',{type:'audio/wav'}));
+  const replace = screen.getByRole('button', { name: 'Replace clip' });
+  await waitFor(()=>assert.equal(replace.disabled,false));
+  await user.click(replace);
+  const popup = await screen.findByRole('dialog', { name: 'Replace clip for Question 1, option B' });
+  fireEvent.change(popup.querySelector('input[type="file"]'), { target: { files: [new dom.window.File(['fixture'],'replacement.wav',{type:'audio/wav'})] } });
   const retry = await screen.findByRole('button',{name:'Retry'});
   assert.equal(latest[0].assetId,'ready-asset');
   retry.focus();

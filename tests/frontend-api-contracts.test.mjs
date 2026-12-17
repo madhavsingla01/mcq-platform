@@ -78,7 +78,7 @@ test('desktop auth keeps the user signed in when logout cannot be confirmed', as
             if (globalThis.__quizfocusAuthFixture.failLogout) throw new Error('offline');
           }
         };`],
-      ['preferences', 'export const hydrateServerPreferences = () => {}, setServerSessionAuthenticated = () => {}, queueProfileUpdate = () => {};'],
+      ['preferences', 'export const hydrateServerPreferences = () => {}, setServerSessionAuthenticated = () => {}, queueProfileUpdate = () => {}, resetAccountPreferences = () => {};'],
       ['socket', 'export const disconnectSocket = () => {};'],
       ['feedback', 'export const toast = { error: message => globalThis.__quizfocusAuthFixture.errors.push(message) };'],
     ]);
@@ -146,7 +146,7 @@ test('desktop Attempt client keeps progress sync separate from final submission 
   } finally { delete globalThis.__quizfocusContractCalls; }
 });
 
-test('marketplace client adapter serializes query parameters, handles transitional 404, and normalizes errors', async () => {
+test('marketplace client adapter serializes query parameters and normalizes errors', async () => {
   const calls = [];
   globalThis.__quizfocusMarketplaceCalls = calls;
   let mockMode = 'success';
@@ -192,8 +192,8 @@ test('marketplace client adapter serializes query parameters, handles transition
                     data: {
                       success: true,
                       data: {
-                        items: [{ listingId: 'list-1', title: 'Calculus Quiz', price: 0 }],
-                        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 }
+                        items: [{ listingId: '0123456789abcdef01234567', title: 'Calculus Quiz', price: 0, currency: 'USD' }],
+                        pagination: { page: 1, limit: 20, total: 1, totalPages: 1, hasNext: false }
                       }
                     }
                   };
@@ -218,23 +218,19 @@ test('marketplace client adapter serializes query parameters, handles transition
     const catalogRes = await service.fetchCatalog({ q: 'calculus', category: 'Quizzes', sortBy: 'latest' });
     assert.equal(catalogRes.success, true);
     assert.equal(catalogRes.data.items.length, 1);
-    assert.equal(catalogRes.data.items[0].listingId, 'list-1');
+    assert.equal(catalogRes.data.items[0].listingId, '0123456789abcdef01234567');
     assert.ok(catalogRes.queryString.includes('q=calculus'));
     assert.ok(catalogRes.queryString.includes('category=Quizzes'));
     assert.ok(catalogRes.queryString.includes('sortBy=latest'));
 
-    // 2. Transitional 404 handling without throwing
+    // 2. A missing catalog route is a real error after marketplace activation
     globalThis.__quizfocusMarketplaceMode = '404';
-    const transitionalRes = await service.fetchCatalog({ q: 'biology' });
-    assert.equal(transitionalRes.success, true);
-    assert.equal(transitionalRes.isTransitional, true);
-    assert.deepEqual(transitionalRes.data.items, []);
+    await assert.rejects(() => service.fetchCatalog({ q: 'biology' }),
+      err => err.code === 'NOT_FOUND' && err.status === 404);
 
-    // 3. Transitional 404 handling on entitlements
-    const transitionalEnt = await service.getUserEntitlements();
-    assert.equal(transitionalEnt.success, true);
-    assert.equal(transitionalEnt.isTransitional, true);
-    assert.deepEqual(transitionalEnt.data.entitlements, []);
+    // 3. A library outage must not be presented as a successful empty library.
+    await assert.rejects(() => service.getUserEntitlements(),
+      err => err.code === 'NOT_FOUND' && err.status === 404);
 
     // 4. Rate-limiting error normalization (429)
     globalThis.__quizfocusMarketplaceMode = '429';

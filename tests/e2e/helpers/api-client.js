@@ -4,6 +4,11 @@
  * CSRF tokens, headers, and authentication state isolation.
  */
 
+import { createRequire } from 'node:module';
+import { randomUUID } from 'node:crypto';
+
+const authServiceRequire = createRequire(new URL('../../../services/auth-service/package.json', import.meta.url));
+
 export class ApiClient {
   constructor(baseUrl = process.env.API_GATEWAY_URL || 'http://127.0.0.1:5000') {
     this.baseUrl = baseUrl.replace(/\/$/, '');
@@ -45,7 +50,8 @@ export class ApiClient {
       if (parts.length >= 2) {
         const key = parts[0].trim();
         const val = parts.slice(1).join('=').trim();
-        this.cookies.set(key, val);
+        if (!val || /Max-Age=0/i.test(raw)) this.cookies.delete(key);
+        else this.cookies.set(key, val);
         if (key === 'accessToken') {
           this.token = val;
         }
@@ -180,11 +186,17 @@ export class ApiClient {
   }
 
   /** Register a new test account; never impersonate a pre-existing account. */
-  async registerTestUser(prefix = 'testuser') {
+  async registerTestUser(prefix = 'testuser', { email: configuredEmail } = {}) {
+    if (configuredEmail !== undefined && (process.env.QUIZFOCUS_DISPOSABLE_VERIFICATION !== '1' ||
+        typeof configuredEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.test$/u.test(configuredEmail))) {
+      throw new Error('Explicit fixture email requires isolated verification and a .test address');
+    }
     const timestamp = Date.now().toString(36);
-    const rand = Math.random().toString(36).substring(2, 6);
-    const username = `${prefix}_${timestamp}_${rand}`.toLowerCase().replace(/[^a-z0-9_]/g, '');
-    const email = `${username}@example.com`;
+    const rand = randomUUID().slice(0, 6);
+    const suffix = `_${timestamp}_${rand}`;
+    const stem = String(prefix).toLowerCase().replace(/[^a-z0-9_]/g, '') || 'testuser';
+    const username = stem.slice(0, 30 - suffix.length) + suffix;
+    const email = configuredEmail ?? `${username}@example.com`;
     const password = 'Password123!';
     const name = `Test User ${rand}`;
 
@@ -193,12 +205,52 @@ export class ApiClient {
       username,
       email,
       password,
+      termsAccepted: true,
+      privacyAccepted: true,
     });
 
     let userId = res.data?.data?.user?._id || res.data?.data?.user?.id;
     let user = res.data?.data?.user;
 
     if (!res.ok || !userId) throw new Error('Test registration failed: ' + res.status + ' ' + (res.data?.message || 'missing user'));
+
+    if (process.env.QUIZFOCUS_DISPOSABLE_VERIFICATION === '1') {
+      const mongoUri = process.env.MONGO_URI || '';
+      const databaseName = /^mongodb:\/\/[^/]+\/([^?]+)/.exec(mongoUri)?.[1];
+      if (databaseName !== 'quizfocus_verification' && !/^qf_listing_sources_[a-f0-9]{32}$/.test(databaseName || '')) {
+        throw new Error('Test account activation requires the isolated disposable verification database');
+      }
+      const { MongoClient, ObjectId } = authServiceRequire('mongoose').mongo;
+      const mongo = new MongoClient(mongoUri);
+      try {
+        await mongo.connect();
+        const db = mongo.db();
+        const eventId = randomUUID();
+        const now = new Date();
+        const activated = await db.collection('users').updateOne(
+          { _id: new ObjectId(userId), accountStatus: 'pending_verification' },
+          {
+            $set: { accountStatus: 'active' },
+            $push: { lifecycleEventsPending: {
+              eventId, eventType: 'user.email_verified.v1', timestamp: now,
+            } },
+          },
+        );
+        if (activated.modifiedCount !== 1) throw new Error('Disposable test account could not be activated');
+        await db.collection('authemailverificationproofs').updateOne(
+          { _id: new ObjectId(userId) },
+          { $set: { emailSnapshot: email, emailVersion: 0, verifiedAt: now } },
+          { upsert: true },
+        );
+      } finally {
+        await mongo.close();
+      }
+      const activatedLogin = await this.post('/api/v1/auth/login', { email, password });
+      if (!activatedLogin.ok || !activatedLogin.data?.data?.user) {
+        throw new Error('Disposable test account could not establish its verified session');
+      }
+      user = activatedLogin.data.data.user;
+    }
 
     return {
       name,

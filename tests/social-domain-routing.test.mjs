@@ -8,11 +8,15 @@ test('social feed and profile routes retain their gateway contract', () => {
     '/explore',
     '/challenges-overview',
     '/profile/alex',
+    '/users/alex/access',
     '/users/alex/quizzes',
     '/users/alex/activity',
     '/users/alex/followers',
     '/users/alex/following',
     '/users/alex/follow',
+    '/users/alex/block',
+    '/blocks',
+    '/reports',
     '/notifications',
     '/notifications/unread-count',
     '/notifications/read-all',
@@ -45,6 +49,6 @@ test('quiz comments and comment mutations belong to comments', () => {
   }
 });
 
-test('unknown paths remain eligible for the legacy compatibility service', () => {
+test('unknown paths do not match a Social domain', () => {
   assert.equal(socialServiceForPath('/unknown'), null);
 });

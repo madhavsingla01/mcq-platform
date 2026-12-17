@@ -22,6 +22,163 @@ test('Step 03 identity and privacy controls through the gateway and direct servi
   const userId = new ObjectId(user.userId);
   const users = db.collection('users');
 
+  await t.test('profile images are uploaded, read, replaced, and removed through the gateway', async () => {
+    const sharp = createRequire(new URL('../../services/media-service/package.json', import.meta.url))('sharp');
+    const bytes = await sharp({ create: { width: 12, height: 12, channels: 3, background: '#ff4500' } }).png().toBuffer();
+    const publicProfile = new ApiClient();
+    async function upload(purpose) {
+      const form = new FormData();
+      form.append('image', new Blob([bytes], { type: 'image/png' }), 'profile.png');
+      form.append('purpose', purpose);
+      const response = await fetch(client.baseUrl + '/api/v1/media/images', {
+        method: 'POST', body: form,
+        headers: { Cookie: client._buildCookieHeader(), 'x-csrf-token': client.getCookie('csrfToken') },
+      });
+      const body = await response.json();
+      assert.equal(response.status, 201, JSON.stringify(body));
+      return body.data.asset.url;
+    }
+    for (const [field, purpose] of [['avatar', 'profile-avatar'], ['banner', 'profile-banner']]) {
+      const firstImage = await upload(purpose);
+      const replacement = await upload(purpose);
+      assert.notEqual(firstImage, replacement);
+      for (const imageUrl of [firstImage, replacement]) {
+        status(await client.post(`${authPath}/me/${field}`, { imageUrl }), 200);
+        const profile = await publicProfile.get(`/api/v1/social/profile/${user.username}`);
+        status(profile, 200);
+        assert.equal(profile.data.data.profile[field], imageUrl);
+      }
+    }
+    status(await client.patch(`${authPath}/me`, { avatar: '' }), 200);
+    status(await client.delete(`${authPath}/me/banner`), 200);
+    const cleared = await client.get(`${authPath}/me`);
+    status(cleared, 200);
+    assert.equal(cleared.data.data.user.avatar, '');
+    assert.equal(cleared.data.data.user.banner, '');
+  });
+
+  await t.test('follow and block relationships support their lifecycle through the gateway', async () => {
+    const viewer = new ApiClient();
+    const other = await viewer.registerTestUser('relationships');
+    const otherId = new ObjectId(other.userId);
+    const relationship = `/api/v1/social/users/${other.username}`;
+    const follows = db.collection('follows');
+    const edge = { follower: userId, following: otherId };
+    status(await viewer.patch(`${authPath}/me`, { isPrivate: true, bio: 'Private relationship details' }), 200);
+    const before = await client.get(`/api/v1/users/${other.username}`); status(before, 200);
+    assert.equal(before.data.data.profile.bio, '');
+    status(await new ApiClient().get(`${relationship}/access`), 401);
+    const policy = await client.get(`${relationship}/access`); status(policy, 200);
+    assert.equal(policy.data.data.actorId, user.userId); assert.equal(policy.data.data.targetId, other.userId);
+    assert.equal(policy.data.data.canViewDetails, false); assert.match(policy.headers.get('cache-control'), /no-store/);
+    status(await client.post(`${relationship}/follow`, {}), 200);
+    const after = await client.get(`/api/v1/users/${other.username}`); status(after, 200);
+    assert.equal(after.data.data.profile.bio, 'Private relationship details');
+    const unfollowed = await client.delete(`/api/v1/users/${other.username}/follow`); status(unfollowed, 200);
+    assert.equal(unfollowed.data.data.profile.bio, '');
+    assert.equal(await follows.countDocuments(edge), 0);
+    status(await client.post(`/api/v1/users/${other.username}/follow`, {}), 200);
+    status(await client.get(`${relationship}/followers`), 200);
+    assert.equal(await follows.countDocuments(edge), 1);
+    status(await client.post(`${relationship}/block`, {}), 200);
+    assert.equal(await follows.countDocuments(edge), 0);
+    status(await viewer.get(`/api/v1/social/profile/${user.username}`), 403);
+    status(await viewer.get(`/api/v1/users/${user.username}`), 403);
+    for (const path of [`/api/v1/users/${other.username}/follow`, `${relationship}/follow`]) status(await client.post(path, {}), 403);
+    status(await viewer.post(`/api/v1/users/${user.username}/follow`, {}), 403);
+    const blockedUnfollow = await client.delete(`/api/v1/users/${other.username}/follow`); status(blockedUnfollow, 200);
+    assert.equal(blockedUnfollow.data.data.profile.bio, '');
+    const direct = await fetch(process.env.AUTH_SERVICE_URL + `/api/v1/users/${other.username}/follow`, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + client.token },
+    });
+    assert.equal(direct.status, 403, JSON.stringify(await direct.json()));
+    await follows.insertOne({ ...edge }); // Keep the pair filter free of the inserted fixture's generated _id.
+    status(await client.get(`/api/v1/users/${other.username}/quizzes`), 403);
+    status(await client.get(`/api/v1/users/${other.username}/followers`), 403);
+    status(await client.get(`/api/v1/users/${other.username}/following`), 403);
+    const blockedProfile = await client.get(`/api/v1/users/${other.username}`); status(blockedProfile, 200);
+    assert.equal(blockedProfile.data.data.profile.isBlocked, true); assert.equal(blockedProfile.data.data.profile.bio, '');
+    assert.equal(blockedProfile.data.data.profile.isFollowing, false);
+    await follows.deleteOne(edge);
+    const blocks = await client.get('/api/v1/social/blocks');
+    status(blocks, 200);
+    assert.match(blocks.headers.get('cache-control'), /no-store/);
+    const blockedEntry = blocks.data.data.users.find(blocked => blocked._id === other.userId);
+    assert.equal(blockedEntry?.username, other.username);
+    assert.equal(blockedEntry.bio, undefined);
+    const otherBlocks = await viewer.get('/api/v1/social/blocks');
+    status(otherBlocks, 200);
+    assert.equal(otherBlocks.data.data.users.some(blocked => blocked._id === user.userId), false);
+    status(await new ApiClient().get('/api/v1/social/blocks'), 401);
+    status(await client.delete(`/api/v1/social/users/${other.userId}/block`), 200);
+    const unblocked = await client.get('/api/v1/social/blocks');
+    assert.equal(unblocked.data.data.users.some(blocked => blocked._id === other.userId), false);
+    status(await client.post(`${relationship}/follow`, {}), 200);
+    const alias = await client.post(`/api/v1/users/${other.username}/follow`, {}); status(alias, 200);
+    assert.equal(alias.data.data.profile.isFollowing, true); assert.equal(alias.data.data.profile.isPrivate, true);
+    assert.equal(await follows.countDocuments(edge), 1);
+    status(await client.delete(`/api/v1/users/${other.username}/follow`), 200);
+    assert.equal(await follows.countDocuments(edge), 0);
+  });
+
+  await t.test('unavailable profiles reject new access while old relationships remain removable', async () => {
+    const targetClient = new ApiClient();
+    const target = await targetClient.registerTestUser('unavailable_relationships');
+    const targetId = new ObjectId(target.userId);
+    const social = `/api/v1/social/users/${target.userId}`;
+    const alias = `/api/v1/users/${target.userId}`;
+    const follows = db.collection('follows');
+    const blocks = db.collection('blocks');
+    const edge = { follower: userId, following: targetId };
+    await users.updateOne({ _id: targetId }, { $set: { bio: 'Unavailable private information', isPrivate: true } });
+    for (const availability of [{ isActive: false }, { isSuspended: true }, { isDeleted: true }]) {
+      await follows.insertOne({ ...edge });
+      await blocks.insertOne({ blocker: userId, blocked: targetId });
+      await users.updateOne({ _id: targetId }, { $set: availability });
+      for (const path of [alias, `${social}/access`]) status(await client.get(path), 404);
+      for (const path of [`${alias}/follow`, `${social}/follow`]) status(await client.post(path, {}), 404);
+      const removed = await client.delete(`${alias}/follow`); status(removed, 200);
+      assert.equal(removed.data.data.profile.bio, '');
+      assert.equal(removed.data.data.profile.isFollowing, false);
+      assert.equal(await follows.countDocuments(edge), 0);
+      status(await client.delete(`${social}/block`), 200);
+      assert.equal(await blocks.countDocuments({ blocker: userId, blocked: targetId }), 0);
+      await users.updateOne({ _id: targetId }, { $set: { isActive: true, isSuspended: false, isDeleted: false } });
+    }
+  });
+
+  await t.test('relationship lists apply privacy to every entry through both route families', async () => {
+    const account = new ApiClient(), hub = new ApiClient();
+    const [entry, owner] = await Promise.all([
+      account.registerTestUser('list_private_entry'), hub.registerTestUser('list_public_owner'),
+    ]);
+    const secretBio = 'Only an authorized follower should see this bio';
+    status(await account.patch(`${authPath}/me`, { isPrivate: true, bio: secretBio }), 200);
+    status(await account.post(`/api/v1/social/users/${owner.username}/follow`, {}), 200);
+    status(await hub.post(`/api/v1/social/users/${entry.username}/follow`, {}), 200);
+    const routes = ['/api/v1/users', '/api/v1/social/users'].flatMap(root =>
+      ['followers', 'following'].map(direction => `${root}/${owner.username}/${direction}`));
+    const member = async (viewer, path) => {
+      const response = await viewer.get(path);
+      status(response, 200);
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      return response.data.data.users.find(item => item._id === entry.userId);
+    };
+    for (const path of routes) {
+      assert.equal((await member(new ApiClient(), path))?.bio, '');
+      assert.equal((await member(client, path))?.bio, '');
+      assert.equal((await member(hub, path))?.bio, secretBio);
+    }
+
+    status(await client.post(`/api/v1/social/users/${entry.username}/follow`, {}), 200);
+    for (const path of routes) assert.equal((await member(client, path))?.bio, secretBio);
+    status(await account.post(`/api/v1/social/users/${user.username}/block`, {}), 200);
+    const staleEdge = { follower: userId, following: new ObjectId(entry.userId) };
+    await db.collection('follows').insertOne({ ...staleEdge });
+    for (const path of routes) assert.equal(await member(client, path), undefined);
+    await db.collection('follows').deleteOne(staleEdge);
+  });
+
   await t.test('AI integration boundary authenticates through Auth Service and exposes no connectors', async () => {
     const guest = new ApiClient(process.env.GATEWAY_URL);
     status(await guest.get('/api/v1/ai/status'), 401);
@@ -55,7 +212,9 @@ test('Step 03 identity and privacy controls through the gateway and direct servi
     status(absent, 401);
     assert.equal(wrong.data.message, absent.data.message);
     status(await client.post(authPath + '/register', {
-      name: 'Long UTF password', email: 'long-utf-password@example.test', password: '🔑'.repeat(19),
+      name: 'Long UTF password', username: 'long_utf_password',
+      email: 'long-utf-password@example.test', password: '🔑'.repeat(19),
+      termsAccepted: true, privacyAccepted: true,
     }), 400);
   });
 
@@ -172,15 +331,30 @@ test('Step 03 identity and privacy controls through the gateway and direct servi
     }
   });
 
-  await t.test('messaging rejects suspended accounts over HTTP and Socket.IO', async () => {
+  await t.test('Attempt, Challenge and Messaging reject suspended accounts with an otherwise current session', async () => {
     const suspended = new ApiClient();
     const registered = await suspended.registerTestUser('suspendedchat');
     const suspendedId = new ObjectId(registered.userId);
+    const directAttempt = new ApiClient(process.env.ATTEMPT_SERVICE_URL);
+    directAttempt.setToken(suspended.token);
+    const directChallenge = new ApiClient(process.env.CHALLENGE_SERVICE_URL);
+    directChallenge.setToken(suspended.token);
+    const draft = { title: 'Suspension fixture challenge', isDraft: true };
+    const challengesPath = '/api/v1/challenges';
+    const attemptsPath = '/api/v1/attempts/in-progress';
     status(await suspended.get('/api/v1/messages/unread-count'), 200);
+    status(await suspended.get(attemptsPath), 200);
+    status(await directAttempt.get(attemptsPath), 200);
+    status(await suspended.post(challengesPath, draft), 201);
+    status(await directChallenge.post(challengesPath, draft), 201);
 
-    // Hold the token version steady to verify messaging checks the moderation flag itself.
+    // Hold the token version steady to exercise the moderation flag itself.
     await users.updateOne({ _id: suspendedId }, { $set: { isSuspended: true, suspensionReason: 'Test moderation' } });
     status(await suspended.get('/api/v1/messages/unread-count'), 403);
+    status(await suspended.get(attemptsPath), 403);
+    status(await directAttempt.get(attemptsPath), 403);
+    status(await suspended.post(challengesPath, draft), 403);
+    status(await directChallenge.post(challengesPath, draft), 403);
     const socket = io(process.env.GATEWAY_URL, {
       auth: { token: suspended.token }, transports: ['websocket'], reconnection: false, autoConnect: false,
     });

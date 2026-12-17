@@ -533,7 +533,7 @@ runnerDescribe('Tier 5: Adversarial Hardening & Cross-Service Stress (38 Tests)'
       runnerExpect(fileDropzoneJsx).toContain('file.size <= 0');
       runnerExpect(mobileDropzoneJsx).toContain('file.size <= 0');
 
-      const serviceFile = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.js')) || '';
+      const serviceFile = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.ts')) || '';
       runnerExpect(serviceFile).toContain('bytesWritten <= 0');
       runnerExpect(serviceFile).toContain('Upload payload cannot be empty');
     });
@@ -702,13 +702,13 @@ runnerDescribe('Tier 5: Adversarial Hardening & Cross-Service Stress (38 Tests)'
     });
 
     runnerIt('T5-ADV-4.4: Media service access guard rejects quarantined asset downloads with 403', () => {
-      const serviceCode = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.js')) || '';
+      const serviceCode = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.ts')) || '';
       runnerExpect(serviceCode).toContain("if (asset.status === 'quarantined')");
       runnerExpect(serviceCode).toContain('Asset is quarantined and cannot be accessed');
     });
 
     runnerIt('T5-ADV-4.5: Media service physically moves quarantined binaries into isolated .quarantine directory', () => {
-      const serviceCode = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.js')) || '';
+      const serviceCode = readFileSafe(path.join(platformRoot, 'services/media-service/src/services/educationalAsset.service.ts')) || '';
       runnerExpect(serviceCode).toContain('.quarantine');
       runnerExpect(serviceCode).toContain('updateSet.quarantinePath');
     });

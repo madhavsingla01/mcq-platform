@@ -72,7 +72,9 @@ const mockModules = new Map([
   ['router', `
     import { jsx } from "react/jsx-runtime";
     export const Link = ({ to, children, ...props }) => jsx("a", { href: to, ...props, children });
+    export const NavLink = ({ to, children, ...props }) => jsx("a", { href: to, ...props, children });
     export const useNavigate = () => () => {};
+    export const useLocation = () => ({ pathname: '/' });
   `],
   ['toast', 'export const toast = { error: () => {} };'],
 ]);

@@ -69,7 +69,7 @@ test('Empirical Adversarial Challenge: Gateway /api/v1/marketplace Routing & Iso
   const serviceNames = [
     'AUTH', 'QUIZ', 'PARSER', 'ATTEMPT', 'SOCIAL', 'SOCIAL_FEED',
     'SOCIAL_INTERACTIONS', 'SOCIAL_COMMENTS', 'MESSAGE', 'MEDIA',
-    'ADMIN', 'CHALLENGE', 'MARKETPLACE'
+    'ADMIN', 'CHALLENGE', 'MARKETPLACE', 'AI_INTEGRATION'
   ];
   const serviceEnv = Object.fromEntries(
     serviceNames.map((name) => [`${name}_SERVICE_URL`, upstreamUrl])

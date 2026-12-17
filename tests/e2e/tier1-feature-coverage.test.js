@@ -57,6 +57,8 @@ export function registerTier1Tests({ describe = runnerDescribe, it = runnerIt, e
           username,
           email,
           password,
+          termsAccepted: true,
+          privacyAccepted: true,
         });
 
         expect(res.status).toBe(201);

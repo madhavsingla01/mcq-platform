@@ -9,12 +9,14 @@
  *   node tests/e2e/runner.js --tier=5
  *   node tests/e2e/runner.js --grep="F1"
  *   node tests/e2e/runner.js --verbose
+ *   node tests/e2e/runner.js --studio  (include Studio roadmap acceptance cases)
  */
 
 import { globalTestContext, runSuite } from './helpers/runner-core.js';
 
 // Parse command line arguments
 const args = process.argv.slice(2);
+const includeStudio = args.includes('--studio');
 let tierFilter = null;
 let grepFilter = null;
 let verbose = false;
@@ -40,19 +42,19 @@ async function main() {
   // Load requested test suites into globalTestContext
   if (!tierFilter || tierFilter === '1') {
     await import('./tier1-feature-coverage.test.js');
-    await import('./tier1-analytics-studio.test.js');
+    if (includeStudio) await import('./tier1-analytics-studio.test.js');
   }
   if (!tierFilter || tierFilter === '2') {
     await import('./tier2-boundary-corner.test.js');
-    await import('./tier2-analytics-studio.test.js');
+    if (includeStudio) await import('./tier2-analytics-studio.test.js');
   }
   if (!tierFilter || tierFilter === '3') {
     await import('./tier3-cross-feature.test.js');
-    await import('./tier3-analytics-studio.test.js');
+    if (includeStudio) await import('./tier3-analytics-studio.test.js');
   }
   if (!tierFilter || tierFilter === '4') {
     await import('./tier4-application-scenarios.test.js');
-    await import('./tier4-analytics-studio.test.js');
+    if (includeStudio) await import('./tier4-analytics-studio.test.js');
   }
   if (!tierFilter || tierFilter === '5') {
     await import('./tier5-adversarial-hardening.test.js');

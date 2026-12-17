@@ -4,15 +4,13 @@ import { EventEmitter } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { errorBody, proxyFailure, sanitizeProxyRequest } from '../services/api-gateway/dist/contracts.js';
 import { buildClosestSearch as adminSearch } from '../services/admin-service/dist/services/closestSearch.js';
-import { buildClosestSearch as socialSearch } from '../services/social-service/src/services/closestSearch.js';
+import { buildClosestSearch as challengeSearch } from '../services/challenge-service/src/services/closestSearch.ts';
+import { buildClosestSearch as messageSearch } from '../services/message-service/src/services/closestSearch.js';
+import { buildClosestSearch as socialSearch } from '../packages/social-core/src/services/closestSearch.js';
 import { createAttemptRelay } from '../services/quiz-service/dist/infrastructure/attemptClient.js';
 import { GatewayError, readApiFailure as apiFailure } from '../contracts/dist/v1/http.js';
 
 test('independently packaged services use the same closest-match rules', () => {
-  const source = service => readFileSync(new URL(`../services/${service}/src/services/closestSearch.js`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  for (const service of ['challenge-service', 'message-service']) {
-    assert.equal(source(service), source('social-service'), service);
-  }
   const searchOptions = [
     { primary: 'title', arrays: ['tags'], literalFields: ['quizCode'] },
     { primary: 'name', fields: ['username'], literalOnly: true },
@@ -20,7 +18,10 @@ test('independently packaged services use the same closest-match rules', () => {
   ];
   for (const options of searchOptions) {
     for (const query of ['Biochemstry', 'Biochemistry practice', 'qz-123', '数学 [a+b]', 'a '.repeat(51)]) {
-      assert.deepEqual(adminSearch(query, options), socialSearch(query, options));
+      const expected = socialSearch(query, options);
+      for (const [service, search] of [['admin', adminSearch], ['challenge', challengeSearch], ['message', messageSearch]]) {
+        assert.deepEqual(search(query, options), expected, service);
+      }
     }
   }
 });
@@ -288,9 +289,10 @@ test('marketplace API contract v1 establishes versioned schemas for catalog, det
   assert.equal(contract.endpoints.userEntitlements.path, '/api/v1/marketplace/entitlements');
   assert.equal(contract.endpoints.userEntitlements.method, 'GET');
 
-  // Verify Zero Duplication Invariant: CatalogItem has quizId and forbids duplicating questions/options/media
+  // Catalog cards identify the listing while keeping source references and protected content private.
   const catalogItemProps = contract.$defs.CatalogItem.properties;
-  assert.ok(catalogItemProps.quizId, 'CatalogItem must have quizId reference');
+  assert.ok(catalogItemProps.listingId, 'CatalogItem must have listingId reference');
+  assert.equal(catalogItemProps.quizId, undefined, 'CatalogItem must not expose a source quiz ID');
   assert.equal(catalogItemProps.questions, undefined, 'CatalogItem must NOT duplicate questions');
   assert.equal(catalogItemProps.options, undefined, 'CatalogItem must NOT duplicate options');
   assert.equal(catalogItemProps.explanations, undefined, 'CatalogItem must NOT duplicate explanations');
@@ -304,27 +306,23 @@ test('marketplace API contract v1 establishes versioned schemas for catalog, det
       items: [
         {
           listingId: '507f1f77bcf86cd799439011',
-          quizId: '507f191e810c19729de860ea',
           title: 'Cardiology Board Examination Practice',
           description: 'High-yield practice quiz questions for clinical specialists',
-          sellerId: '507f1f77bcf86cd799439012',
           price: 49.99,
           currency: 'USD',
           licenseType: 'single_user',
-          status: 'active',
-          previewQuestionsCount: 5,
           rating: 4.9,
           reviewCount: 30,
           tags: ['cardiology', 'medicine'],
-          createdAt: '2026-11-10T10:00:00.000Z',
-          updatedAt: '2026-11-10T10:00:00.000Z'
+          isFree: false
         }
       ],
       pagination: {
         page: 1,
         limit: 20,
         total: 1,
-        totalPages: 1
+        totalPages: 1,
+        hasNext: false
       }
     }
   };
@@ -333,10 +331,7 @@ test('marketplace API contract v1 establishes versioned schemas for catalog, det
 
   // Test genuine schema validation of OrderCreateRequest & Replay Protection
   const validOrderRequest = {
-    listingId: '507f1f77bcf86cd799439011',
-    paymentMethod: 'card',
-    currency: 'USD',
-    billingEmail: 'buyer@example.com'
+    listingId: '507f1f77bcf86cd799439011'
   };
   const orderReqErr = validateContractSchema(contract.$defs.OrderCreateRequest, validOrderRequest, contract);
   assert.equal(orderReqErr, null, `Valid order request must pass validation: ${orderReqErr}`);
@@ -354,11 +349,11 @@ test('marketplace API contract v1 establishes versioned schemas for catalog, det
     'Missing Idempotency-Key header must be rejected'
   );
 
-  const invalidOrderMissingCurrency = { listingId: '507f1f77bcf86cd799439011', paymentMethod: 'card' };
+  const invalidOrderMissingListingId = {};
   assert.notEqual(
-    validateContractSchema(contract.$defs.OrderCreateRequest, invalidOrderMissingCurrency, contract),
+    validateContractSchema(contract.$defs.OrderCreateRequest, invalidOrderMissingListingId, contract),
     null,
-    'Order missing required currency must be rejected'
+    'Order missing required listingId must be rejected'
   );
 
   const negativePriceItem = {

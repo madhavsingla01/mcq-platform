@@ -17,6 +17,18 @@ test('each Social domain has an independently startable app and image', async ()
   }
 });
 
+test('Social has one shared implementation and no fourth runtime', async () => {
+  await access(path.join(root, 'packages', 'social-core', 'src', 'controllers', 'social.controller.js'));
+  const [gateway, launcher, compose] = await Promise.all([
+    read('services/api-gateway/src/server.ts'),
+    read('scripts/start-all-services.js'),
+    read('docker-compose.yml'),
+  ]);
+  assert.doesNotMatch(gateway, /SOCIAL_SERVICE_URL|legacySocialProxy/);
+  assert.doesNotMatch(launcher, /name: 'social-service'/);
+  assert.doesNotMatch(compose, /^  social-service:/m);
+});
+
 test('gateway and disposable verification stack are wired to all three domains', async () => {
   const [gateway, compose, verifier] = await Promise.all([
     read('services/api-gateway/src/server.ts'),

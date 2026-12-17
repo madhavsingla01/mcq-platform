@@ -1,369 +1,77 @@
 #!/usr/bin/env node
-/**
- * Isolated Concurrent Load Runner for QuizFocus
- * 
- * Pure native Node.js implementation without external dependencies.
- * Evaluates realistic concurrent loads across stages: 10, 50, 100, 250, 500 virtual users.
- * Uses HTTP Keep-Alive agents to prevent Windows TIME_WAIT socket exhaustion.
- * Strictly operates against synthetic / local test fixtures.
- */
-
+// HTTP measurements only. Integration suites check application integrity.
 import http from 'node:http';
 import https from 'node:https';
 import { performance } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
-
-// 1. Parse CLI Options
-const options = {
-  stages: { type: 'string', default: '10,50,100,250,500' },
-  quick: { type: 'boolean', default: false },
-  duration: { type: 'string', default: '3' },
-  target: { type: 'string', default: 'http://127.0.0.1:5000/api/v1/health' },
-  help: { type: 'boolean', short: 'h', default: false },
-};
-
-let args;
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+let server;
+const agents = { 'http:': new http.Agent({ keepAlive: true, maxSockets: 500 }), 'https:': new https.Agent({ keepAlive: true, maxSockets: 500 }) };
 try {
-  args = parseArgs({ options, allowPositionals: true }).values;
-} catch (e) {
-  console.error(`Invalid arguments: ${e.message}`);
-  process.exit(1);
-}
-
-if (args.help) {
-  console.log(`
-QuizFocus Native Concurrent Load Runner
-Usage: node tests/performance/load-runner.mjs [options]
-
-Options:
-  --stages=<list>     Comma-separated list of concurrent VUs (default: 10,50,100,250,500)
-  --quick             Quick run with stages: 10,50,100 and duration 2s
-  --duration=<sec>    Duration in seconds per stage (default: 3)
-  --target=<url>      Target endpoint (default: http://127.0.0.1:5000/api/v1/health)
-  -h, --help          Show help
-`);
-  process.exit(0);
-}
-
-const stages = args.quick
-  ? [10, 50, 100]
-  : args.stages.split(',').map((s) => Number(s.trim())).filter((n) => Number.isInteger(n) && n > 0);
-
-const stageDurationSec = args.quick ? 2 : Math.max(1, Number(args.duration) || 3);
-let targetUrl = args.target;
-
-// 2. HTTP Keep-Alive Agent to prevent Windows socket exhaustion
-const httpAgent = new http.Agent({
-  keepAlive: true,
-  maxSockets: 1000,
-  maxFreeSockets: 500,
-  keepAliveMsecs: 30000,
-  timeout: 10000,
-});
-
-const httpsAgent = new https.Agent({
-  keepAlive: true,
-  maxSockets: 1000,
-  maxFreeSockets: 500,
-  keepAliveMsecs: 30000,
-  timeout: 10000,
-});
-
-// Single probe request to verify target availability or spin up fallback mock
-async function probeTarget(urlStr) {
-  return new Promise((resolve) => {
-    try {
-      const parsed = new URL(urlStr);
-      const transport = parsed.protocol === 'https:' ? https : http;
-      const agent = parsed.protocol === 'https:' ? httpsAgent : httpAgent;
-
-      const req = transport.request(
-        parsed,
-        { method: 'GET', agent, timeout: 2000 },
-        (res) => {
-          res.resume();
-          resolve(res.statusCode >= 200 && res.statusCode < 500);
-        }
-      );
-      req.on('error', () => resolve(false));
-      req.on('timeout', () => {
-        req.destroy();
-        resolve(false);
-      });
-      req.end();
-    } catch {
-      resolve(false);
-    }
-  });
-}
-
-// Single timed request execution
-function executeRequest(urlObj) {
-  return new Promise((resolve) => {
-    const transport = urlObj.protocol === 'https:' ? https : http;
-    const agent = urlObj.protocol === 'https:' ? httpsAgent : httpAgent;
-    const start = performance.now();
-
-    const req = transport.request(
-      urlObj,
-      {
-        method: 'GET',
-        agent,
-        headers: {
-          'Accept': 'application/json',
-          'User-Agent': 'QuizFocus-LoadRunner/1.0',
-          'Connection': 'keep-alive',
-        },
-        timeout: 8000,
-      },
-      (res) => {
-        res.on('data', () => {});
-        res.on('end', () => {
-          const duration = performance.now() - start;
-          resolve({
-            ok: res.statusCode >= 200 && res.statusCode < 300,
-            status: res.statusCode,
-            latency: duration,
-            error: null,
-          });
-        });
-      }
-    );
-
-    req.on('error', (err) => {
-      const duration = performance.now() - start;
-      resolve({
-        ok: false,
-        status: 0,
-        latency: duration,
-        error: err.code || err.message,
-      });
-    });
-
-    req.on('timeout', () => {
-      req.destroy();
-      const duration = performance.now() - start;
-      resolve({
-        ok: false,
-        status: 504,
-        latency: duration,
-        error: 'ETIMEDOUT',
-      });
-    });
-
-    req.end();
-  });
-}
-
-// Compute statistics and percentiles
-function computeStats(results, stageTimeSec) {
-  const total = results.length;
-  if (total === 0) {
-    return {
-      total: 0, passed: 0, rateLimited: 0, failed: 0,
-      p50: 0, p90: 0, p95: 0, p99: 0, min: 0, max: 0,
-      rps: 0, errorRate: 0, errorClasses: {},
-    };
-  }
-
-  let passed = 0;
-  let rateLimited = 0;
-  let failed = 0;
-  const latencies = [];
-  const errorClasses = {};
-
-  for (const r of results) {
-    latencies.push(r.latency);
-    if (r.status >= 200 && r.status < 300) {
-      passed++;
-    } else if (r.status === 429) {
-      rateLimited++;
-    } else {
-      failed++;
-      const errKey = r.error ? String(r.error) : `HTTP_${r.status}`;
-      errorClasses[errKey] = (errorClasses[errKey] || 0) + 1;
-    }
-  }
-
-  latencies.sort((a, b) => a - b);
-
-  const getPercentile = (p) => {
-    const idx = Math.min(latencies.length - 1, Math.floor((p / 100) * latencies.length));
-    return latencies[idx];
-  };
-
-  const p50 = getPercentile(50);
-  const p90 = getPercentile(90);
-  const p95 = getPercentile(95);
-  const p99 = getPercentile(99);
-  const min = latencies[0];
-  const max = latencies[latencies.length - 1];
-
-  const rps = Number((total / stageTimeSec).toFixed(1));
-  const errorRate = Number(((failed / total) * 100).toFixed(2));
-
-  return {
-    total, passed, rateLimited, failed,
-    p50, p90, p95, p99, min, max,
-    rps, errorRate, errorClasses,
-  };
-}
-
-// Synthesize bottleneck observations based on empirical metrics
-function detectBottlenecks(stats, vu) {
-  const bottlenecks = [];
-
-  if (stats.rps > 0 && stats.p50 < 30) {
-    bottlenecks.push(`Gateway event loop latency stable (<30ms median at ${vu} VU).`);
-  } else if (stats.p50 >= 30 && stats.p50 < 100) {
-    bottlenecks.push(`Moderate transit overhead detected (p50: ${stats.p50.toFixed(1)}ms).`);
-  } else if (stats.p50 >= 100) {
-    bottlenecks.push(`Event loop queueing or connection contention observed (p50: ${stats.p50.toFixed(1)}ms).`);
-  }
-
-  if (stats.p99 > 300) {
-    bottlenecks.push(`Tail latency amplification at p99 (${stats.p99.toFixed(1)}ms): downstream aggregation or Windows socket delay.`);
-  }
-
-  if (stats.rateLimited > 0) {
-    bottlenecks.push(`Rate limiting engaged: ${stats.rateLimited} requests throttled (HTTP 429).`);
-  }
-
-  if (stats.errorClasses['ECONNRESET'] || stats.errorClasses['ECONNREFUSED']) {
-    bottlenecks.push(`Windows socket pool exhaustion / ephemeral port recycling detected.`);
-  }
-
-  if (vu >= 250) {
-    bottlenecks.push(`Upstream MongoDB connection pool cap (poolSize=5) under concurrent write pressure.`);
-  }
-
-  return bottlenecks;
-}
-
-// Run single concurrency stage
-async function runStage(vu, durationSec, urlObj) {
-  const endTime = performance.now() + durationSec * 1000;
-  const stageStart = performance.now();
-  const allResults = [];
-
-  // Launch VU concurrent workers
-  const worker = async () => {
-    while (performance.now() < endTime) {
-      const res = await executeRequest(urlObj);
-      allResults.push(res);
-    }
-  };
-
-  const workers = Array.from({ length: vu }, () => worker());
-  await Promise.all(workers);
-
-  const actualDurationSec = (performance.now() - stageStart) / 1000;
-  return {
-    stats: computeStats(allResults, actualDurationSec),
-    actualDurationSec,
-  };
-}
-
-// Main execution
-async function main() {
-  console.log('='.repeat(80));
-  console.log('             QuizFocus Isolated Concurrent Load Runner (R5)             ');
-  console.log('='.repeat(80));
-  console.log(`Configuration:`);
-  console.log(`  Stages Concurrency : [ ${stages.join(', ')} ] virtual users`);
-  console.log(`  Duration Per Stage : ${stageDurationSec}s`);
-  console.log(`  Initial Target     : ${targetUrl}`);
-  console.log('-'.repeat(80));
-
-  let mockServer = null;
-  const isTargetLive = await probeTarget(targetUrl);
-
-  if (!isTargetLive) {
-    console.log(`[!] Target ${targetUrl} is not currently responding.`);
-    console.log(`[*] Initializing high-performance native HTTP test fixture on 127.0.0.1...`);
-
-    mockServer = http.createServer((req, res) => {
-      res.writeHead(200, {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-      });
-      res.end(JSON.stringify({
-        status: 'healthy',
-        timestamp: new Date().toISOString(),
-        loadRunnerFixture: true,
-      }));
-    });
-
-    await new Promise((resolve) => mockServer.listen(0, '127.0.0.1', resolve));
-    const port = mockServer.address().port;
-    targetUrl = `http://127.0.0.1:${port}/api/v1/health`;
-    console.log(`[✔] Ephemeral test fixture listening at ${targetUrl}`);
+  const { values: args } = parseArgs({ options: {
+    stages: { type: 'string', default: '10,50,100' }, duration: { type: 'string', default: '3' },
+    target: { type: 'string' }, fixture: { type: 'boolean', default: false }, quick: { type: 'boolean', default: false },
+    'max-error-rate': { type: 'string', default: '1' }, 'max-p95': { type: 'string', default: '1500' },
+    output: { type: 'string' }, help: { type: 'boolean', short: 'h', default: false },
+  } });
+  if (args.help) {
+    console.log('Usage: npm run test:load -- --target=http://127.0.0.1:PORT/api/v1/health [--stages=10,50,100] [--duration=3] [--max-p95=1500] [--max-error-rate=1] [--output=FILE]\nUse --fixture explicitly for an HTTP harness self-check. It does not measure QuizFocus. Targets must be local disposable test stacks. No automatic fallback. 429 counts against the availability budget.');
   } else {
-    console.log(`[✔] Confirmed active target at ${targetUrl}`);
-  }
-
-  const parsedTarget = new URL(targetUrl);
-  const stageReports = [];
-
-  for (const vu of stages) {
-    process.stdout.write(`\n▶ Running Stage: ${vu} Concurrent Users (${stageDurationSec}s)... `);
-    const { stats, actualDurationSec } = await runStage(vu, stageDurationSec, parsedTarget);
-    process.stdout.write(`Done (${stats.total} reqs, ${stats.rps} RPS)\n`);
-
-    const bottlenecks = detectBottlenecks(stats, vu);
-
-    stageReports.push({
-      vu,
-      duration: actualDurationSec,
-      stats,
-      bottlenecks,
-    });
-
-    // Brief cool-down between stages to let sockets drain
-    await new Promise((r) => setTimeout(r, 200));
-  }
-
-  if (mockServer) {
-    mockServer.close();
-  }
-  httpAgent.destroy();
-  httpsAgent.destroy();
-
-  // Print Comprehensive Summary Report
-  console.log('\n' + '='.repeat(80));
-  console.log('                      CONCURRENT LOAD EXECUTION SUMMARY                         ');
-  console.log('='.repeat(80));
-
-  for (const report of stageReports) {
-    const { vu, duration, stats, bottlenecks } = report;
-    console.log(`\nStage: ${vu} Concurrent Users | Target: ${targetUrl} | Duration: ${duration.toFixed(2)}s`);
-    console.log('-'.repeat(80));
-    console.log(`  Total Requests Executed : ${stats.total.toLocaleString()}`);
-    console.log(`  Passed (HTTP 2xx)       : ${stats.passed.toLocaleString()} (${((stats.passed / (stats.total || 1)) * 100).toFixed(1)}%)`);
-    console.log(`  Rate Limited (HTTP 429) : ${stats.rateLimited.toLocaleString()} (${((stats.rateLimited / (stats.total || 1)) * 100).toFixed(1)}%)`);
-    console.log(`  Failed (HTTP 5xx / Net) : ${stats.failed.toLocaleString()} (${stats.errorRate}%)`);
-    console.log(`  Throughput              : ${stats.rps} RPS`);
-    console.log(`  Latency Percentiles     :`);
-    console.log(`    p50 (Median)          : ${stats.p50.toFixed(2)} ms`);
-    console.log(`    p90                   : ${stats.p90.toFixed(2)} ms`);
-    console.log(`    p95                   : ${stats.p95.toFixed(2)} ms`);
-    console.log(`    p99                   : ${stats.p99.toFixed(2)} ms`);
-    console.log(`    Min / Max Latency     : ${stats.min.toFixed(2)} ms / ${stats.max.toFixed(2)} ms`);
-
-    if (bottlenecks.length > 0) {
-      console.log(`  Observed Bottlenecks    :`);
-      for (const b of bottlenecks) {
-        console.log(`    - ${b}`);
-      }
+    const stages = args.quick ? [10, 50, 100] : args.stages.split(',').map(Number);
+    const duration = args.quick ? 2 : Number(args.duration);
+    const maxError = Number(args['max-error-rate']), maxP95 = Number(args['max-p95']);
+    if (!stages.length || stages.length > 10 || stages.some(n => !Number.isInteger(n) || n < 1 || n > 500)
+      || !Number.isFinite(duration) || duration < .05 || duration > 60
+      || !Number.isFinite(maxError) || maxError < 0 || maxError > 100 || !Number.isFinite(maxP95) || maxP95 <= 0) throw new Error('Invalid budget: 1–10 stages, 1–500 workers, .05–60 seconds per stage, 0–100% error rate, positive p95.');
+    if (args.fixture && args.target) throw new Error('Choose --fixture or --target, not both.');
+    let target = args.target || process.env.QUIZFOCUS_PERFORMANCE_TARGET;
+    if (args.fixture) {
+      server = http.createServer((_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end('{"fixture":true}'); });
+      await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+      target = `http://127.0.0.1:${server.address().port}/health`;
     }
+    if (!target) throw new Error('Supply --target for your disposable test stack, or explicitly use --fixture for a harness self-check.');
+    const url = new URL(target);
+    if (!['http:', 'https:'].includes(url.protocol) || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)
+      || url.username || url.password || url.search || url.hash) throw new Error('Only local targets without credentials, query strings or fragments are supported.');
+    const request = () => new Promise(resolve => {
+      const start = performance.now(); let settled = false;
+      const done = status => { if (!settled) { settled = true; resolve({ status, ms: performance.now() - start }); } };
+      const req = (url.protocol === 'https:' ? https : http).get(url, { agent: agents[url.protocol], headers: { accept: 'application/json' } }, res => {
+        let bytes = 0;
+        res.on('data', chunk => { bytes += chunk.length; if (bytes > 1048576) req.destroy(new Error('Response exceeds 1 MB')); });
+        res.on('end', () => done(res.statusCode || 0)); res.on('error', () => done(0)); res.on('aborted', () => done(0));
+      });
+      const timer = setTimeout(() => req.destroy(new Error('Request deadline exceeded')), 8000);
+      req.on('close', () => clearTimeout(timer)); req.on('error', () => done(0));
+    });
+    const probe = await request();
+    if (probe.status < 200 || probe.status >= 300) throw new Error(`Target probe failed (HTTP ${probe.status || 'network failure'}). No fixture was substituted.`);
+    console.log(args.fixture ? 'FIXTURE ONLY — HTTP harness self-check; no QuizFocus capacity claim.' : 'LOCAL TARGET — HTTP measurements; no database-integrity or root-cause claim.');
+    const reports = [];
+    for (const workers of stages) {
+      const started = performance.now(), end = started + duration * 1000;
+      let total = 0, success = 0, rateLimited = 0; const statuses = {}, histogram = new Uint32Array(8002);
+      await Promise.all(Array.from({ length: workers }, async () => {
+        while (performance.now() < end) {
+          const result = await request(); total++; statuses[result.status] = (statuses[result.status] || 0) + 1;
+          if (result.status >= 200 && result.status < 300) success++;
+          if (result.status === 429) rateLimited++;
+          histogram[Math.min(histogram.length - 1, Math.ceil(result.ms))]++;
+        }
+      }));
+      const percentile = p => { let count = 0; for (let n = 0; n < histogram.length; n++) { count += histogram[n]; if (count >= Math.ceil(total * p)) return n; } return 0; };
+      const elapsedSeconds = (performance.now() - started) / 1000, errorRate = total ? (total - success) / total * 100 : 100;
+      const report = { workers, elapsedSeconds, total, success, rateLimited, statuses, rps: total / elapsedSeconds, errorRate, p50: percentile(.5), p95: percentile(.95), p99: percentile(.99) };
+      reports.push({ ...report, passed: total > 0 && errorRate <= maxError && report.p95 <= maxP95 });
+      console.log(JSON.stringify(reports.at(-1)));
+    }
+    const report = { recordedAt: new Date().toISOString(), mode: args.fixture ? 'fixture-only' : 'local-target', target: url.href,
+      scope: 'HTTP GET transport only; not browser smoothness, database integrity, authenticated writes or production capacity', budgets: { maxErrorRate: maxError, maxP95Ms: maxP95 }, stages: reports, passed: reports.every(r => r.passed) };
+    const output = args.output || path.join('.runtime', 'test-results', `http-load-${Date.now()}.json`);
+    await mkdir(path.dirname(output), { recursive: true }); await writeFile(output, JSON.stringify(report, null, 2) + '\n');
+    console.log(`${report.passed ? 'PASS' : 'FAIL'}: ${output}`); if (!report.passed) process.exitCode = 1;
   }
-
-  console.log('\n' + '='.repeat(80));
-  console.log('✔ LOAD TEST STAGES COMPLETED CLEANLY WITH ZERO INTEGRITY VIOLATIONS.');
-  console.log('='.repeat(80));
-}
-
-main().catch((err) => {
-  console.error('Fatal error running load test:', err);
-  process.exit(1);
-});
+} catch (error) { console.error(error.message); process.exitCode = 1; }
+finally { Object.values(agents).forEach(agent => agent.destroy()); if (server) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); } }

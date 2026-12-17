@@ -32,13 +32,22 @@ test('health probes share in-flight work, expire, and redact downstream data', a
 });
 
 test('slow dependencies are cancelled and invalid health bodies fail readiness', async () => {
+  let slowProbeAborted = false;
   const check = createHealthMonitor({ slow: 'http://slow', invalid: 'http://invalid' }, {
     timeoutMs: 20,
     fetchImpl: (url, { signal }) => url.includes('slow')
-      ? new Promise((_, reject) => signal.addEventListener('abort', () => reject(new Error('private detail'))))
+      ? new Promise((_, reject) => {
+        const pendingResponse = setTimeout(() => reject(new Error('health probe did not abort')), 1000);
+        signal.addEventListener('abort', () => {
+          slowProbeAborted = true;
+          clearTimeout(pendingResponse);
+          reject(new Error('private detail'));
+        }, { once: true });
+      })
       : Promise.resolve({ ok: true, status: 200, json: async () => ({}) }),
   });
   const health = await check();
+  assert.equal(slowProbeAborted, true);
   assert.equal(health.healthy, false);
   assert.equal(health.services.slow.status, 'unreachable');
   assert.equal(health.services.invalid.status, 'degraded');
@@ -71,6 +80,11 @@ test('gateway proxies bodies/cookies/correlation and distinguishes readiness fro
     if (req.url === '/api/v1/messages/slow') return;
     let body = '';
     for await (const chunk of req) body += chunk;
+    if (req.url.includes('/media/') && req.url.endsWith('/source-releases')) {
+      res.setHeader('x-resource-capture-id', '0123456789abcdef01234567');
+      res.setHeader('access-control-expose-headers', 'X-Resource-Capture-Id');
+      return res.end(JSON.stringify({ url: req.url, body, key: req.headers['idempotency-key'] }));
+    }
     res.end(JSON.stringify({ url: req.url, body, requestId: req.headers['x-request-id'], cookie: req.headers.cookie, forwardedFor: req.headers['x-forwarded-for'], spoofedUser: req.headers['x-user-id'] }));
   });
   upstream.listen(0, '127.0.0.1');
@@ -127,15 +141,27 @@ test('gateway proxies bodies/cookies/correlation and distinguishes readiness fro
     assert.equal(probeRes.status, 200);
     assert.equal((await probeRes.json()).url, probe);
   }
-  for (const bizPath of ['/api/v1/marketplace', '/api/v1/marketplace/listings', '/api/v1/marketplace/orders']) {
+  for (const bizPath of ['/api/v1/marketplace/catalog', '/api/v1/marketplace/listings', '/api/v1/marketplace/orders']) {
     const bizRes = await fetch(`${base}${bizPath}`);
-    assert.equal(bizRes.status, 404);
+    assert.equal(bizRes.status, 200);
     const bizBody = await bizRes.json();
-    assert.equal(bizBody.success, false);
-    assert.equal(bizBody.message, 'Marketplace business routes are not yet implemented in Phase 1');
-    assert.equal(bizBody.error.code, 'RESOURCE_NOT_FOUND');
-    assert.ok(bizBody.requestId);
+    assert.equal(bizBody.url, bizPath);
   }
+  const releasePath = '/api/v1/quiz/0123456789abcdef01234567/source-releases';
+  const releaseBody = JSON.stringify({ schemaVersion: 1, expectedUpdatedAt: '2026-11-24T00:00:00.000Z' });
+  const releaseResponse = await fetch(base + releasePath, { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'session=test' }, body: releaseBody });
+  assert.equal(releaseResponse.status, 200);
+  const released = await releaseResponse.json(); assert.equal(released.url, releasePath); assert.equal(released.body, releaseBody);
+  assert.equal(released.cookie, 'session=test');
+  const manifestPath = `${releasePath}/fedcba987654321001234567`;
+  assert.equal((await (await fetch(base + manifestPath)).json()).url, manifestPath);
+  const mediaReleasePath = '/api/v1/media/assets/c0e1e3e5-0067-4cad-b098-201299f3486c/source-releases';
+  const mediaKey = 'c0e1e3e5-0067-4cad-b098-201299f3486c';
+  const mediaRelease = await fetch(base + mediaReleasePath, { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'session=test', 'idempotency-key': mediaKey }, body: releaseBody });
+  const mediaEcho = await mediaRelease.json(); assert.equal(mediaEcho.url, mediaReleasePath); assert.equal(mediaEcho.body, releaseBody);
+  assert.equal(mediaEcho.key, mediaKey); assert.equal(mediaRelease.headers.get('x-resource-capture-id'), '0123456789abcdef01234567');
+  assert.equal(mediaRelease.headers.get('access-control-expose-headers'), 'X-Resource-Capture-Id');
+  assert.equal((await (await fetch(base + '/api/v1/media/resource-release-storage')).json()).url, '/api/v1/media/resource-release-storage');
   healthy = false;
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.equal((await fetch(`${base}/api/v1/readyz`)).status, 503);

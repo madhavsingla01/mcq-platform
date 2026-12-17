@@ -146,25 +146,24 @@ describe('Adversarial Stress Testing — Marketplace Service (Port 5013)', () =>
       }
     });
 
-    it('returns structured 404 for arbitrary unimplemented Phase 2 business routes under /api/v1/marketplace', async () => {
-      const businessPaths = [
-        { path: '/api/v1/marketplace/orders', method: 'GET' },
-        { path: '/api/v1/marketplace/orders/507f1f77bcf86cd799439011', method: 'GET' },
+    it('requires authentication for commerce and closes unknown routes', async () => {
+      const protectedPaths = [
+        { path: '/api/v1/marketplace/orders', method: 'POST' },
         { path: '/api/v1/marketplace/checkout', method: 'POST' },
-        { path: '/api/v1/marketplace/listings', method: 'GET' },
-        { path: '/api/v1/marketplace/listings/publish', method: 'POST' },
-        { path: '/api/v1/marketplace/entitlements/verify', method: 'POST' },
       ];
-
-      for (const { path: p, method } of businessPaths) {
+      for (const { path: p, method } of protectedPaths) {
         const res = await fetch(`${baseUrl}${p}`, { method });
-        assert.equal(res.status, 404, `Expected 404 for ${method} ${p}`);
+        assert.equal(res.status, 401, `Expected 401 for ${method} ${p}`);
         const data = await res.json();
         assert.equal(data.success, false);
-        assert.equal(data.message, 'Marketplace business routes are not yet implemented in Phase 1');
         assert.equal(data.data, null);
         assert.deepEqual(data.errors, []);
       }
+      const unknown = await fetch(`${baseUrl}/api/v1/marketplace/entitlements/verify`, { method: 'POST' });
+      assert.equal(unknown.status, 404);
+      assert.equal((await unknown.json()).message, 'Route not found');
+      const create = await fetch(`${baseUrl}/api/v1/marketplace/listings`, { method: 'POST' });
+      assert.equal(create.status, 401);
     });
 
     it('survives rapid concurrent probe requests without latency degradation or failures', async () => {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCommentTree } from '../services/social-service/src/services/social/commentTree.js';
+import { buildCommentTree } from '../packages/social-core/src/services/social/commentTree.js';
 import {
   appendCommentReply,
   countCommentTree,
