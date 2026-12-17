@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PersonalThemeCss } from './personal-theme.js';
 import { ObjectId } from './domain.js';
 
 export const MessageType = z.enum([
@@ -38,7 +39,8 @@ export type CommentCreateInput = z.infer<typeof CommentCreateInput>;
 const difficultyEnum = z.enum(['All Levels', 'Beginner', 'Intermediate', 'Advanced']);
 
 export const UserPreferencesInput = z.object({
-  theme: z.enum(['dark', 'oled', 'light']).optional(),
+  personalThemeCss: PersonalThemeCss.optional(),
+  theme: z.enum(['black', 'light', 'midnight', 'high-contrast', 'system', 'dark', 'oled']).optional(),
   fontSize: z.enum(['sm', 'md', 'lg']).optional(),
   density: z.enum(['comfortable', 'compact']).optional(),
   timerVisibility: z.enum(['visible', 'hidden']).optional(),

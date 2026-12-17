@@ -14,6 +14,7 @@ export const AnalyticsEventTypeSchema = z.enum([
   'quiz.completed.v1',
   'quiz.abandoned.v1',
   'quiz.question_answered.v1',
+  'quiz.social_engagement.v1',
   'challenge.created.v1',
   'challenge.participated.v1',
   'challenge.submitted.v1',
@@ -71,7 +72,16 @@ function createDomainEnvelope<TType extends string, TData extends z.ZodTypeAny>(
 // ==========================================
 
 // 1. quiz.started.v1
+export const StudioDeviceSchema = z.enum(['desktop', 'phone', 'tablet', 'unknown']);
+export const StudioAudienceSchema = z.enum(['signed-in', 'guest', 'unknown']);
+export const StudioFollowerStatusSchema = z.enum(['follower', 'non-follower', 'guest', 'creator', 'unknown']);
+export const StudioTrafficSourceSchema = z.enum(['explore', 'search', 'unattributed']);
+const attemptSource = z.enum(['explore', 'search']).optional();
+
 export const QuizStartedPayloadSchema = z.object({
+  followerStatus: StudioFollowerStatusSchema.optional(),
+  trafficSource: attemptSource,
+  deviceClass: StudioDeviceSchema.optional(),
   attemptId: ObjectId,
   quizId: ObjectId,
   creatorId: ObjectId,
@@ -94,6 +104,9 @@ export type QuizStartedEvent = z.infer<typeof QuizStartedEventSchema>;
 
 // 2. quiz.completed.v1
 export const QuizCompletedPayloadSchema = z.object({
+  followerStatus: StudioFollowerStatusSchema.optional(),
+  trafficSource: attemptSource,
+  deviceClass: StudioDeviceSchema.optional(),
   attemptId: ObjectId,
   quizId: ObjectId,
   creatorId: ObjectId,
@@ -132,6 +145,12 @@ export const QuizAbandonedPayloadSchema = z.object({
   userId: ObjectId.nullable().optional(),
   sessionId: z.string().nullish(),
   abandonedAt: wireDate,
+  reason: z.literal('restart').optional(),
+  isPractice: z.boolean().optional(),
+  isChallenge: z.boolean().optional(),
+  deviceClass: StudioDeviceSchema.optional(),
+  followerStatus: StudioFollowerStatusSchema.optional(),
+  trafficSource: attemptSource,
   lastQuestionNumber: z.int().nonnegative().optional(),
   lastQuestionIndex: z.int().nonnegative().optional(),
   questionsAnswered: z.int().nonnegative().optional(),
@@ -204,6 +223,9 @@ export type ChallengeCreatedEvent = z.infer<typeof ChallengeCreatedEventSchema>;
 
 // 6. challenge.participated.v1
 export const ChallengeParticipatedPayloadSchema = z.object({
+  followerStatus: StudioFollowerStatusSchema.optional(),
+  trafficSource: attemptSource,
+  deviceClass: StudioDeviceSchema.optional(),
   challengeId: ObjectId,
   creatorId: ObjectId,
   userId: ObjectId,
@@ -224,6 +246,9 @@ export type ChallengeParticipatedEvent = z.infer<typeof ChallengeParticipatedEve
 
 // 7. challenge.submitted.v1
 export const ChallengeSubmittedPayloadSchema = z.object({
+  followerStatus: StudioFollowerStatusSchema.optional(),
+  trafficSource: attemptSource,
+  deviceClass: StudioDeviceSchema.optional(),
   challengeId: ObjectId,
   creatorId: ObjectId,
   userId: ObjectId,
@@ -370,12 +395,23 @@ export const AudienceDiscoverySourceLoggedEventSchema = createDomainEnvelope(
 );
 export type AudienceDiscoverySourceLoggedEvent = z.infer<typeof AudienceDiscoverySourceLoggedEventSchema>;
 
-// Discriminated union of all 12 domain event envelopes
+export const QuizSocialEngagementPayloadSchema = z.strictObject({
+  quizId: ObjectId,
+  creatorId: ObjectId,
+  isChallenge: z.boolean(),
+  kind: z.enum(['like', 'comment', 'share']),
+});
+export const QuizSocialEngagementEventSchema = createDomainEnvelope(
+  'quiz.social_engagement.v1', QuizSocialEngagementPayloadSchema, 'social-service',
+);
+
+// Discriminated union of domain event envelopes
 export const DomainEventEnvelopeSchema = z.discriminatedUnion('eventType', [
   QuizStartedEventSchema,
   QuizCompletedEventSchema,
   QuizAbandonedEventSchema,
   QuizQuestionAnsweredEventSchema,
+  QuizSocialEngagementEventSchema,
   ChallengeCreatedEventSchema,
   ChallengeParticipatedEventSchema,
   ChallengeSubmittedEventSchema,
@@ -479,6 +515,249 @@ export const CreatorOverviewResponseSchema = successResponse(CreatorOverviewData
 export type CreatorOverviewResponse = z.infer<typeof CreatorOverviewResponseSchema>;
 export const AnalyticsOverviewResponseSchema = CreatorOverviewResponseSchema;
 export type AnalyticsOverviewResponse = CreatorOverviewResponse;
+
+const studioAttemptFilters = {
+  device: z.enum(['all', ...StudioDeviceSchema.options]).default('all'),
+  audience: z.enum(['all', ...StudioAudienceSchema.options]).default('all'),
+  follower: z.enum(['all', ...StudioFollowerStatusSchema.options]).default('all'),
+  source: z.enum(['all', ...StudioTrafficSourceSchema.options]).default('all'),
+};
+export const StudioReportQuerySchema = z.strictObject({
+  from: z.iso.date().optional(),
+  to: z.iso.date().optional(),
+  compareFrom: z.iso.date().optional(),
+  compareTo: z.iso.date().optional(),
+  format: z.enum(['all', 'quiz', 'challenge']).default('all'),
+  contentId: ObjectId.optional(),
+  ...studioAttemptFilters,
+});
+export type StudioReportQuery = z.input<typeof StudioReportQuerySchema>;
+
+const studioActivity = z.object({
+  starts: z.int().nonnegative(), completions: z.int().nonnegative(),
+  abandonments: z.int().nonnegative().default(0),
+  quizzesPublished: z.int().nonnegative().default(0), challengesPublished: z.int().nonnegative().default(0),
+  gradedAnswers: z.int().nonnegative().default(0), correctAnswers: z.int().nonnegative().default(0),
+  likesReceived: z.int().nonnegative().default(0), commentsReceived: z.int().nonnegative().default(0),
+  linkSharesRecorded: z.int().nonnegative().default(0),
+  participants: z.int().nonnegative(), submissions: z.int().nonnegative(),
+  seconds: z.number().nonnegative(), timedCompletions: z.int().nonnegative(),
+  impressions: z.int().nonnegative(), attributedViews: z.int().nonnegative(),
+});
+const studioWindow = z.object({ from: z.iso.date(), to: z.iso.date() });
+export const StudioRetentionQuerySchema = studioWindow.extend({ contentId: ObjectId, ...studioAttemptFilters }).strict();
+export const StudioRetentionResponse = successResponse(z.object({
+  attempts: z.int().nonnegative(),
+  submitted: z.int().nonnegative(),
+  explicitlyAbandoned: z.int().nonnegative().default(0),
+  withoutProgress: z.int().nonnegative(),
+  observedThrough: z.iso.datetime(),
+  accuracy: z.strictObject({
+    graded: z.int().nonnegative(), correct: z.int().nonnegative(), omitted: z.int().nonnegative(),
+    questions: z.array(z.strictObject({
+      questionNumber: z.int().positive().nullable(),
+      prompt: z.string().max(180),
+      graded: z.int().positive(),
+      correct: z.int().nonnegative(),
+    }).refine(row => row.correct <= row.graded)).max(10_000),
+  }).refine(value => value.correct <= value.graded).optional(),
+  questions: z.array(z.object({
+    question: z.int().positive(),
+    eligible: z.int().positive(),
+    recordedEligible: z.int().nonnegative().optional(),
+    reached: z.int().nonnegative(),
+    answered: z.int().nonnegative(),
+    lastReachedUnsubmitted: z.int().nonnegative(),
+    lastReachedAbandoned: z.int().nonnegative().default(0),
+  })).max(10_000),
+}));
+export type StudioRetention = z.infer<typeof StudioRetentionResponse>['data'];
+export const StudioRetentionBenchmarkQuery = z.strictObject({ contentId: ObjectId });
+export const StudioRetentionBenchmarkResponse = successResponse(z.strictObject({
+  range: studioWindow.strict(),
+  points: z.array(z.strictObject({
+    question: z.int().min(1).max(50),
+    reachPercent: z.int().min(0).max(100).multipleOf(5),
+  })).max(50),
+}));
+export type StudioRetentionBenchmark = z.infer<typeof StudioRetentionBenchmarkResponse>['data'];
+export const StudioChallengeQuerySchema = studioWindow.extend({ contentId: ObjectId }).strict();
+const studioChallengeCount = z.int().nonnegative();
+const studioChallengeBucket = z.strictObject({ range: z.string(), count: studioChallengeCount });
+const studioChallengeBase = z.strictObject({
+  challengeId: ObjectId,
+  title: z.string(),
+  deadlineAt: z.iso.datetime().nullable(),
+  observedThrough: z.iso.datetime(),
+  joins: studioChallengeCount,
+  activeAttempts: studioChallengeCount,
+  submissions: studioChallengeCount,
+  daily: z.array(z.strictObject({ date: z.iso.date(), joins: studioChallengeCount, submissions: studioChallengeCount })).max(366),
+});
+export const StudioChallengeResponse = successResponse(z.discriminatedUnion('isQuarantined', [
+  studioChallengeBase.extend({ isQuarantined: z.literal(true) }),
+  studioChallengeBase.extend({
+    isQuarantined: z.literal(false),
+    deadlineAt: z.iso.datetime(),
+    results: z.strictObject({
+      deadlineCompletionRate: z.number().min(0).max(100).nullable(),
+      onTimeCohortSubmissions: studioChallengeCount,
+      lateSubmissions: studioChallengeCount,
+      scored: studioChallengeCount,
+      timed: studioChallengeCount,
+      averageScorePercent: z.number().min(0).max(100).nullable(),
+      averageDurationMs: z.number().nonnegative().nullable(),
+      scoreDistribution: z.array(studioChallengeBucket).length(5),
+      durationDistribution: z.array(studioChallengeBucket).length(5),
+    }),
+  }),
+]));
+export type StudioChallenge = z.infer<typeof StudioChallengeResponse>['data'];
+const studioBreakdown = z.object({ label: z.string(), count: z.int().nonnegative() });
+const studioDailyPace = z.object({
+  days: z.int().positive(),
+  starts: z.number().nonnegative(),
+  completions: z.number().nonnegative(),
+});
+const studioAttemptCount = z.object({
+  starts: z.int().nonnegative(), completions: z.int().nonnegative(),
+});
+const studioTimedAttempts = studioAttemptCount.extend({
+  seconds: z.number().nonnegative(),
+  timedCompletions: z.int().nonnegative(),
+});
+const sandboxCount = z.int().nonnegative();
+
+export const StudioRevenueQuerySchema = studioWindow.strict();
+export const StudioRevenueResponse = successResponse(z.object({
+  mode: z.literal('test'),
+  range: studioWindow,
+  daily: z.array(z.object({
+    date: z.iso.date(),
+    currency: z.enum(['USD', 'EUR', 'GBP', 'INR']),
+    sales: sandboxCount,
+    fullRefunds: sandboxCount,
+    salesMinor: sandboxCount,
+    fullRefundsMinor: sandboxCount,
+    sellerSalesMinor: sandboxCount,
+    sellerRefundsMinor: sandboxCount,
+    commissionMinor: sandboxCount,
+  })).max(366 * 4),
+}));
+export type StudioRevenue = z.infer<typeof StudioRevenueResponse>['data'];
+
+const studioConversionCounts = z.strictObject({
+  visits: sandboxCount, previews: sandboxCount, freeClaims: sandboxCount, paidPurchases: sandboxCount, converted: sandboxCount,
+});
+export const StudioConversionResponse = successResponse(z.strictObject({
+  range: studioWindow,
+  paidMode: z.literal('test'),
+  attributionDays: z.int().positive(),
+  summary: studioConversionCounts,
+  daily: z.array(studioConversionCounts.extend({ date: z.iso.date() })).max(366),
+  listings: z.array(studioConversionCounts.extend({ listingId: ObjectId, title: z.string() })).max(25),
+}));
+export type StudioConversion = z.infer<typeof StudioConversionResponse>['data'];
+
+const studioDownloadCounts = z.strictObject({
+  downloads: sandboxCount, freeDownloads: sandboxCount, purchaseDownloads: sandboxCount, otherDownloads: sandboxCount,
+});
+export const StudioDownloadsResponse = successResponse(z.strictObject({
+  range: studioWindow,
+  summary: studioDownloadCounts,
+  daily: z.array(studioDownloadCounts.extend({ date: z.iso.date() })).max(366),
+  listings: z.array(studioDownloadCounts.extend({ listingId: ObjectId, title: z.string() })).max(25),
+}));
+export type StudioDownloads = z.infer<typeof StudioDownloadsResponse>['data'];
+
+export const StudioReportSchema = z.object({
+  range: studioWindow,
+  comparison: studioWindow,
+  history: studioWindow.nullable(),
+  summary: studioActivity,
+  previous: studioActivity,
+  daily: z.array(studioActivity.extend({ date: z.iso.date() })),
+  attemptSegments: z.object({
+    applied: z.boolean(),
+    devices: z.array(studioAttemptCount.extend({ segment: StudioDeviceSchema })),
+    audiences: z.array(studioAttemptCount.extend({ segment: StudioAudienceSchema })),
+    followers: z.array(studioTimedAttempts.extend({ segment: StudioFollowerStatusSchema })).optional(),
+  }).optional(),
+  traffic: z.object({
+    selection: z.enum(['all', ...StudioTrafficSourceSchema.options]),
+    attempts: z.array(studioTimedAttempts.extend({ source: StudioTrafficSourceSchema })),
+  }).optional(),
+  recent: z.array(z.object({ time: z.string(), starts: z.int().nonnegative() })),
+  typicalPerformance: z.object({
+    range: studioWindow,
+    historical: studioDailyPace,
+    current: studioDailyPace.nullable(),
+  }).nullable().optional(),
+  items: z.array(studioActivity.extend({
+    id: ObjectId, title: z.string(), format: z.enum(['quiz', 'challenge']),
+    category: z.string(), likes: z.int().nonnegative(), comments: z.int().nonnegative(),
+    shares: z.int().nonnegative(), publishedAt: z.string().nullable(), inCatalog: z.boolean(),
+    retentionEligible: z.boolean().optional(),
+  })),
+  catalogAvailable: z.boolean(),
+  socialActivityAvailable: z.boolean().optional(),
+  publication: z.object({ undated: z.int().nonnegative() }).nullable().optional(),
+  retentionCatalog: z.array(z.object({ id: ObjectId, title: z.string(), category: z.string() })).optional(),
+  hasReachTracking: z.boolean(),
+  audience: z.object({
+    known: z.int().nonnegative(), firstRecorded: z.int().nonnegative(),
+    returning: z.int().nonnegative(), occasional: z.int().nonnegative(),
+    regular: z.int().nonnegative(), activeHours: z.array(studioBreakdown),
+  }).nullable(),
+  audienceActivity: z.object({
+    range: studioWindow,
+    weekdays: z.array(studioBreakdown).max(7),
+    hours: z.array(studioBreakdown).max(24),
+  }).optional(),
+  audienceGrowth: z.array(z.object({
+    quizId: ObjectId, title: z.string(), newLearners: z.int().positive(), returnedLearners: z.int().positive(),
+  })).max(12).optional(),
+  reach: z.object({ sources: z.array(studioBreakdown), searches: z.array(studioBreakdown) }),
+  funnel: z.array(z.object({ reached: z.int().nonnegative(), answered: z.int().nonnegative(), question: z.int().positive() })),
+  questionSamples: z.int().nonnegative(),
+});
+export const StudioReportResponse = successResponse(StudioReportSchema);
+export type StudioReport = z.infer<typeof StudioReportSchema>;
+
+const studioTopicVolume = z.object({
+  topic: z.string(),
+  searches: z.int().nonnegative(),
+  relativeVolume: z.int().min(0).max(100),
+});
+export const StudioSearchInsightsResponse = successResponse(z.object({
+  range: studioWindow,
+  topics: z.array(studioTopicVolume.extend({ searchesWithoutResults: z.int().nonnegative().nullable() })),
+  audienceTopics: z.array(studioTopicVolume).nullable().optional(),
+}));
+export type StudioSearchInsights = z.infer<typeof StudioSearchInsightsResponse>['data'];
+
+const publicDiscoveryQuiz = z.object({
+  quizId: ObjectId,
+  title: z.string(),
+  category: z.string(),
+  createdAt: z.iso.datetime(),
+  publishedAt: z.iso.datetime().nullish(),
+});
+export const PublicDiscoveryCatalogResponse = successResponse(z.array(publicDiscoveryQuiz).max(100));
+
+const studioTrendQuiz = publicDiscoveryQuiz.extend({
+  opens: z.int().nonnegative(),
+});
+export const StudioTrendsResponse = successResponse(z.object({
+  current: studioWindow,
+  comparison: studioWindow,
+  recentCreated: studioWindow,
+  recentPublished: studioWindow.optional(),
+  categories: z.array(z.string()),
+  breakouts: z.array(studioTrendQuiz.extend({ previousOpens: z.int().nonnegative().nullable() })).max(10),
+  recent: z.array(studioTrendQuiz).max(10),
+}));
+export type StudioTrends = z.infer<typeof StudioTrendsResponse>['data'];
 
 // --- Quiz Analytics List ---
 export const QuizAnalyticsSummaryItemSchema = z.object({

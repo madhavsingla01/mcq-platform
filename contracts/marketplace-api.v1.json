@@ -5,48 +5,764 @@
   "title": "QuizFocus Marketplace API Specification v1",
   "description": "Versioned request and response JSON schemas for QuizFocus Marketplace HTTP endpoints",
   "endpoints": {
+    "sellerVerificationQueue": {
+      "path": "/api/v1/marketplace/review/sellers",
+      "method": "GET",
+      "summary": "Oldest 100 pending organization requests. Requires current manage_users permission or global admin authority.",
+      "response": {
+        "$ref": "#/$defs/VerificationQueueResponse"
+      }
+    },
+    "sellerVerificationDecision": {
+      "path": "/api/v1/marketplace/review/sellers/:id",
+      "method": "POST",
+      "summary": "Verify or reject a pending organization with current manage_users authority and CSRF/origin checks. expectedVersion rejects identity changes since review.",
+      "requestBody": {
+        "$ref": "#/$defs/VerificationDecisionRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/VerificationDecisionResponse"
+      }
+    },
+    "creatorListings": {
+      "path": "/api/v1/marketplace/creator/listings",
+      "method": "GET",
+      "summary": "Read only the active seller’s undeleted listings. Draft filter includes rejected drafts.",
+      "query": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "enum": [
+              "all",
+              "published",
+              "draft",
+              "pending_review",
+              "archived",
+              "rejected"
+            ]
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "response": {
+        "$ref": "#/$defs/CreatorListingsResponse"
+      }
+    },
+    "listingDelete": {
+      "path": "/api/v1/marketplace/listings/:id",
+      "method": "DELETE",
+      "summary": "Soft-delete only an unpublished draft with no orders or entitlements. Source quizzes/media are preserved. Foreign or deleted records return 404; stale versions and ineligible states return 409.",
+      "requestBody": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "response": {
+        "type": "object",
+        "required": [
+          "success",
+          "data"
+        ],
+        "properties": {
+          "success": {
+            "const": true
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "listingId",
+              "deleted"
+            ],
+            "properties": {
+              "listingId": {
+                "type": "string"
+              },
+              "deleted": {
+                "const": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "listingTransition": {
+      "path": "/api/v1/marketplace/listings/:id/transition",
+      "method": "POST",
+      "summary": "Owner-only lifecycle transition; archived listings must return to draft and review. Existing buyer licenses remain valid.",
+      "requestBody": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "pending_review",
+              "archived"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ]
+      }
+    },
+    "listingUpdate": {
+      "path": "/api/v1/marketplace/listings/:id",
+      "method": "PATCH",
+      "summary": "Update editable presentation, preview, price or content in draft, rejected or archived states. Orders and entitlements lock content/pricing/license terms. Supply expectedVersion from CreatorListingsResponse to reject stale edits.",
+      "requestBody": {
+        "type": "object",
+        "properties": {
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "category": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "difficulty": {
+            "enum": [
+              "Beginner",
+              "Intermediate",
+              "Advanced",
+              "All Levels"
+            ]
+          },
+          "tags": {
+            "type": "array",
+            "maxItems": 12,
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            }
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "multipleOf": 0.01
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "licenseType": {
+            "enum": [
+              "single_user",
+              "team",
+              "institutional",
+              "subscription"
+            ]
+          },
+          "allowDownload": {
+            "type": "boolean"
+          },
+          "allowReuse": {
+            "type": "boolean"
+          },
+          "coverAssetId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previewPages": {
+            "type": "array",
+            "maxItems": 60,
+            "items": {
+              "type": "object",
+              "required": [
+                "assetId",
+                "pageNumber",
+                "textSnippet"
+              ],
+              "properties": {
+                "assetId": {
+                  "type": "string"
+                },
+                "pageNumber": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "textSnippet": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
+            }
+          },
+          "contents": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "required": [
+                "contentType",
+                "contentId"
+              ],
+              "properties": {
+                "contentType": {
+                  "enum": [
+                    "quiz",
+                    "educational_resource"
+                  ]
+                },
+                "contentId": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "verificationResponse": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "Private creator response to a verification request. Never included in public listing responses."
+          }
+        }
+      }
+    },
+    "sellerIdentity": {
+      "path": "/api/v1/marketplace/seller/profile",
+      "method": "GET",
+      "summary": "Read the authenticated seller account type and verification status",
+      "response": {
+        "$ref": "#/$defs/SellerIdentityResponse"
+      }
+    },
+    "sellerIdentityUpdate": {
+      "path": "/api/v1/marketplace/seller/profile",
+      "method": "PUT",
+      "summary": "Update owned seller identity details while preserving administrator verification",
+      "requestBody": {
+        "$ref": "#/$defs/SellerIdentityUpdate"
+      },
+      "response": {
+        "$ref": "#/$defs/SellerIdentityResponse"
+      }
+    },
     "catalogSearch": {
       "path": "/api/v1/marketplace/catalog",
       "method": "GET",
       "summary": "Search and filter published marketplace quiz listings",
-      "query": { "$ref": "#/$defs/CatalogSearchQuery" },
-      "response": { "$ref": "#/$defs/CatalogSearchResponse" }
+      "query": {
+        "$ref": "#/$defs/CatalogSearchQuery"
+      },
+      "response": {
+        "$ref": "#/$defs/CatalogSearchResponse"
+      }
     },
     "listingDetails": {
       "path": "/api/v1/marketplace/listings/:id",
       "method": "GET",
       "summary": "Retrieve public details for a specific marketplace listing",
-      "params": { "$ref": "#/$defs/ListingDetailsParams" },
-      "response": { "$ref": "#/$defs/ListingDetailsResponse" }
+      "params": {
+        "$ref": "#/$defs/ListingDetailsParams"
+      },
+      "response": {
+        "$ref": "#/$defs/ListingDetailsResponse"
+      }
     },
     "orderCreate": {
       "path": "/api/v1/marketplace/orders",
       "method": "POST",
       "summary": "Create a purchase order for a quiz license with replay protection",
-      "headers": { "$ref": "#/$defs/IdempotentRequestHeaders" },
-      "requestBody": { "$ref": "#/$defs/OrderCreateRequest" },
-      "response": { "$ref": "#/$defs/OrderCreateResponse" }
+      "headers": {
+        "$ref": "#/$defs/IdempotentRequestHeaders"
+      },
+      "requestBody": {
+        "$ref": "#/$defs/OrderCreateRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/OrderCreateResponse"
+      }
     },
     "licenseCheckout": {
       "path": "/api/v1/marketplace/checkout",
       "method": "POST",
-      "summary": "Process payment transaction and grant entitlement for an order",
-      "headers": { "$ref": "#/$defs/IdempotentRequestHeaders" },
-      "requestBody": { "$ref": "#/$defs/CheckoutRequest" },
-      "response": { "$ref": "#/$defs/CheckoutResponse" }
+      "summary": "Create or reuse hosted Stripe test checkout. No access is granted until server verification confirms payment.",
+      "requestBody": {
+        "$ref": "#/$defs/CheckoutRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/CheckoutResponse"
+      }
     },
     "userEntitlements": {
       "path": "/api/v1/marketplace/entitlements",
       "method": "GET",
       "summary": "Query active and historical quiz entitlements for the authenticated user",
-      "query": { "$ref": "#/$defs/UserEntitlementsQuery" },
-      "response": { "$ref": "#/$defs/UserEntitlementsResponse" }
+      "query": {
+        "$ref": "#/$defs/UserEntitlementsQuery"
+      },
+      "response": {
+        "$ref": "#/$defs/UserEntitlementsResponse"
+      }
+    },
+    "buyerPaymentVerification": {
+      "path": "/api/v1/marketplace/orders/:id/reconcile",
+      "method": "POST",
+      "summary": "Verify an owned order against the provider. Owner-only, CSRF-protected and throttled. Client payment flags never grant access.",
+      "requestBody": {
+        "type": "object",
+        "required": [
+          "listingId"
+        ],
+        "properties": {
+          "listingId": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          }
+        },
+        "additionalProperties": false
+      },
+      "response": {
+        "$ref": "#/$defs/OrderCreateResponse"
+      }
+    },
+    "licensedSpreadsheet": {
+      "path": "/api/v1/media/assets/:id/spreadsheet",
+      "method": "GET",
+      "summary": "Licensed spreadsheet cells with live ownership/entitlement checks before and after parsing. Read-only pages; original download permissions are separate.",
+      "query": {
+        "$ref": "#/$defs/SpreadsheetViewQuery"
+      },
+      "response": {
+        "$ref": "#/$defs/SpreadsheetPageResponse"
+      }
+    },
+    "adminSession": {
+      "path": "/api/v1/admin/session",
+      "method": "GET",
+      "summary": "Current account/session and membership-scoped administrative permissions. Private, no-store; delegated roles cannot inherit wildcard authority.",
+      "response": {
+        "$ref": "#/$defs/AdminSessionResponse"
+      }
+    },
+    "reviewQueue": {
+      "path": "/api/v1/marketplace/review/queue",
+      "method": "GET",
+      "summary": "Oldest 50 pending submissions. Requires current manage_content permission or global admin authority.",
+      "response": {
+        "$ref": "#/$defs/ReviewQueueResponse"
+      }
+    },
+    "reviewDetails": {
+      "path": "/api/v1/marketplace/review/:id",
+      "method": "GET",
+      "summary": "Current pending revision and bounded public previews. Requires current manage_content permission.",
+      "response": {
+        "$ref": "#/$defs/ReviewDetailsResponse"
+      }
+    },
+    "reviewDecision": {
+      "path": "/api/v1/marketplace/review/:id",
+      "method": "POST",
+      "summary": "Approve, reject or request verification on a pending listing using existing domain checks. Current manage_content permission and CSRF/origin checks required; expectedVersion rejects stale reviews. Verification requests require notes and return a private draft.",
+      "requestBody": {
+        "$ref": "#/$defs/ReviewDecisionRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/ReviewDecisionResponse"
+      }
+    },
+    "ownedListing": {
+      "path": "/api/v1/marketplace/creator/listings/:id",
+      "method": "GET",
+      "summary": "Read an owned undeleted listing with its review feedback, private response and current terms lock. Non-owners receive 404.",
+      "response": {
+        "$ref": "#/$defs/ReviewDecisionResponse"
+      }
+    },
+    "marketplaceNotificationEvent": {
+      "path": "/internal/marketplace-events",
+      "method": "POST",
+      "summary": "Private Social Feed endpoint. Requires a short-lived Marketplace service JWT binding the request hash, issuer, audience and scope. Event IDs deduplicate delivery; conflicting replays return 409. Not a user API.",
+      "requestBody": {
+        "$ref": "#/$defs/MarketplaceNotificationEvent"
+      },
+      "response": {
+        "type": "object",
+        "required": [
+          "success"
+        ],
+        "properties": {
+          "success": {
+            "const": true
+          }
+        }
+      }
+    },
+    "restrictionsQueue": {
+      "path": "/api/v1/marketplace/moderation/listings",
+      "method": "GET",
+      "summary": "Current restrict_content authority required. Search by title or listing ID, filter restricted/all/suspended/taken_down, with bounded pages of 50. Reasons remain private to administrators and the creator.",
+      "response": {
+        "$ref": "#/$defs/RestrictionsResponse"
+      }
+    },
+    "restrictionDecision": {
+      "path": "/api/v1/marketplace/moderation/listings/:id",
+      "method": "POST",
+      "summary": "Versioned suspend/takedown/reinstate. Requires current restrict_content, CSRF/origin checks, explicit category and reason. Suspension stops sales, takedown also blocks buyer access. Preserves lifecycle, orders, licenses and sources; reinstatement never revives refunded/revoked/expired licenses.",
+      "requestBody": {
+        "$ref": "#/$defs/RestrictionRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/RestrictionResponse"
+      }
+    },
+    "complaintSubmission": {
+      "path": "/api/v1/admin/marketplace/reports",
+      "method": "POST",
+      "summary": "Authenticated report for an accessible listing. Uses existing Admin ModerationReport records; current account/session, origin and cookie CSRF checks apply. Duplicate open reports reuse the same case. Ten new report/appeal reservations per account per UTC hour.",
+      "requestBody": {
+        "$ref": "#/$defs/ComplaintInput"
+      },
+      "response": {
+        "$ref": "#/$defs/CaseResponse"
+      }
+    },
+    "creatorCases": {
+      "path": "/api/v1/admin/marketplace/reports/owned",
+      "method": "GET",
+      "summary": "Owner-only actioned, appealed and closed cases for listingId; bounded pages of 20. Reporter identity, reviewer identity and internal history are excluded.",
+      "response": {
+        "$ref": "#/$defs/CasesResponse"
+      }
+    },
+    "creatorAppeal": {
+      "path": "/api/v1/admin/marketplace/reports/:id/appeal",
+      "method": "POST",
+      "summary": "Owner-only, versioned private appeal. One pending appeal per case, at most ten retained appeals; never changes listing restrictions.",
+      "requestBody": {
+        "$ref": "#/$defs/AppealInput"
+      },
+      "response": {
+        "$ref": "#/$defs/CaseResponse"
+      }
+    },
+    "directRestrictionAppeal": {
+      "path": "/api/v1/admin/marketplace/reports/restriction-appeal",
+      "method": "POST",
+      "summary": "Appeal a direct administrative restriction without a community complaint. Current owned-listing version required. Duplicate requests for the same restriction reuse a case.",
+      "requestBody": {
+        "$ref": "#/$defs/RestrictionAppealInput"
+      },
+      "response": {
+        "$ref": "#/$defs/CaseResponse"
+      }
+    },
+    "marketplaceCaseQueue": {
+      "path": "/api/v1/admin/marketplace/reports",
+      "method": "GET",
+      "summary": "Current manage_reports permission; status filter and bounded pages of 20.",
+      "response": {
+        "$ref": "#/$defs/CasesResponse"
+      }
+    },
+    "marketplaceCaseDecision": {
+      "path": "/api/v1/admin/marketplace/reports/:id/decision",
+      "method": "POST",
+      "summary": "Current manage_reports permission and case version required. Resolve verifies a real Marketplace restriction; accept_appeal requires prior reinstatement. State and case audit history commit atomically. Failed notification handoff remains visibly pending and retryable.",
+      "requestBody": {
+        "$ref": "#/$defs/CaseDecisionInput"
+      },
+      "response": {
+        "$ref": "#/$defs/CaseResponse"
+      }
+    },
+    "retryCaseNotification": {
+      "path": "/api/v1/admin/marketplace/reports/:id/notify",
+      "method": "POST",
+      "summary": "Current manage_reports permission; retry the existing durable notice ID without creating another decision or persisting session credentials.",
+      "response": {
+        "$ref": "#/$defs/CaseResponse"
+      }
+    },
+    "caseContext": {
+      "path": "/api/v1/marketplace/moderation/cases/:id/context",
+      "method": "GET",
+      "summary": "Current manage_reports permission; :id is the listing ID. Returns restriction metadata, never source content.",
+      "response": {
+        "$ref": "#/$defs/CaseContextResponse"
+      }
+    },
+    "caseNotice": {
+      "path": "/api/v1/marketplace/moderation/cases/:id/notice",
+      "method": "POST",
+      "summary": "Current manage_reports permission; :id is the listing ID. Durable handoff to the existing Marketplace notification outbox. Event IDs deduplicate delivery; conflicting payloads return 409. New IDs must match the pending event persisted by Admin; permission alone cannot invent a case notice.",
+      "requestBody": {
+        "$ref": "#/$defs/CaseNoticeInput"
+      },
+      "response": {
+        "$ref": "#/$defs/CaseNoticeResponse"
+      }
+    },
+    "marketplaceAudit": {
+      "path": "/api/v1/marketplace/moderation/audit",
+      "method": "GET",
+      "summary": "Current view_audit_logs permission; private pages of 25, with an action filter. Read-only normalized Marketplace audit records.",
+      "response": {
+        "$ref": "#/$defs/MarketplaceAuditResponse"
+      }
+    },
+    "adminMarketplaceAudit": {
+      "path": "/api/v1/admin/audit-logs",
+      "method": "GET",
+      "summary": "Current view_audit_logs permission. source=marketplace proxies normalized listing/organization logs; source=marketplace_cases reads atomic case history; default platform retains the existing Admin audit collection. No duplicate audit database.",
+      "response": {
+        "$ref": "#/$defs/MarketplaceAuditResponse"
+      }
+    },
+    "caseNoticeProof": {
+      "path": "/api/v1/admin/marketplace/reports/:id/notice-proof",
+      "method": "GET",
+      "summary": "Current manage_reports permission. Private persisted pending case notice for delegated handoff validation; no session credentials are returned.",
+      "response": {
+        "$ref": "#/$defs/CaseNoticeProofResponse"
+      }
+    },
+    "duplicateListing": {
+      "path": "/api/v1/marketplace/listings/:id/duplicate",
+      "method": "POST",
+      "summary": "Approved active owner only. Requires current expectedVersion and UUID Idempotency-Key. Creates one private draft with revalidated owned resource references; copies no approval, review feedback, grants, sales or ratings. Replays return its pointer without recreating deleted drafts. New creation attempts are limited to 20 per owner per minute across service replicas.",
+      "requestHeaders": {
+        "Idempotency-Key": {
+          "type": "string",
+          "format": "uuid",
+          "required": true
+        }
+      },
+      "requestBody": {
+        "$ref": "#/$defs/DuplicateListingRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/DuplicateListingResponse"
+      }
+    },
+    "purchaseVersion": {
+      "path": "/api/v1/marketplace/listings/:id/purchase-versions/:versionId",
+      "method": "GET",
+      "summary": "Private owner or matching buyer order/license history only, including revoked/expired history. Returns immutable recorded terms and source IDs, never questions or payment credentials. Integrity is checked before reading. live_source_references explicitly means that Quiz/Media source release freezing has not yet been attached; historical unversioned grants are not backfilled.",
+      "response": {
+        "$ref": "#/$defs/PurchaseVersionResponse"
+      }
     }
   },
   "$defs": {
+    "CreatorListingsResponse": {
+      "type": "object",
+      "required": [
+        "success",
+        "data"
+      ],
+      "properties": {
+        "success": {
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "items",
+            "pagination"
+          ],
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "listingId",
+                  "title",
+                  "status",
+                  "version",
+                  "termsLocked"
+                ],
+                "properties": {
+                  "listingId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "enum": [
+                      "draft",
+                      "rejected",
+                      "pending_review",
+                      "published",
+                      "archived"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "termsLocked": {
+                    "type": "boolean"
+                  },
+                  "publishedBefore": {
+                    "type": "boolean"
+                  },
+                  "moderationFeedback": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "decision": {
+                            "type": "string",
+                            "enum": [
+                              "approved",
+                              "rejected",
+                              "verification_required"
+                            ]
+                          },
+                          "notes": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "decidedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "decision",
+                          "notes",
+                          "decidedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "verificationResponse": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "restriction": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "suspended",
+                              "taken_down"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "policy",
+                              "copyright",
+                              "security"
+                            ]
+                          },
+                          "changedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "reason",
+                          "category",
+                          "changedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            },
+            "pagination": {
+              "type": "object",
+              "required": [
+                "page",
+                "limit",
+                "total",
+                "totalPages",
+                "hasNext"
+              ],
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "limit": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "totalPages": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "hasNext": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "IdempotentRequestHeaders": {
       "type": "object",
-      "required": ["Idempotency-Key"],
+      "required": [
+        "Idempotency-Key"
+      ],
       "properties": {
         "Idempotency-Key": {
           "type": "string",
@@ -54,256 +770,4357 @@
         }
       }
     },
+    "SellerIdentityUpdate": {
+      "type": "object",
+      "required": [
+        "accountType"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "accountType": {
+          "enum": [
+            "creator",
+            "organization"
+          ]
+        },
+        "organizationName": {
+          "type": "string",
+          "maxLength": 100
+        }
+      },
+      "if": {
+        "properties": {
+          "accountType": {
+            "const": "organization"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "organizationName"
+        ],
+        "properties": {
+          "organizationName": {
+            "minLength": 2
+          }
+        }
+      }
+    },
+    "SellerIdentityResponse": {
+      "type": "object",
+      "required": [
+        "success",
+        "data"
+      ],
+      "properties": {
+        "success": {
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "profile"
+          ],
+          "properties": {
+            "profile": {
+              "type": "object",
+              "required": [
+                "accountType",
+                "organizationName",
+                "status"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "accountType": {
+                  "enum": [
+                    "creator",
+                    "organization"
+                  ]
+                },
+                "organizationName": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "status": {
+                  "enum": [
+                    "pending",
+                    "active",
+                    "suspended",
+                    "verified",
+                    "rejected"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "CatalogSearchQuery": {
       "type": "object",
       "properties": {
-        "q": { "type": "string" },
-        "category": { "type": "string" },
-        "tags": { "type": "string" },
-        "priceMin": { "type": "number", "minimum": 0 },
-        "priceMax": { "type": "number", "minimum": 0 },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-        "page": { "type": "integer", "minimum": 1, "default": 1 },
-        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 },
-        "sortBy": { "type": "string", "enum": ["createdAt", "price", "rating", "popularity"], "default": "createdAt" },
-        "sortOrder": { "type": "string", "enum": ["asc", "desc"], "default": "desc" }
+        "q": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "sellerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "contentType": {
+          "enum": [
+            "mcq",
+            "pdf",
+            "spreadsheet",
+            "bundle"
+          ]
+        },
+        "priceType": {
+          "enum": [
+            "free",
+            "paid"
+          ]
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "difficulty": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "tags": {
+          "type": "string"
+        },
+        "priceMin": {
+          "type": "number",
+          "minimum": 0
+        },
+        "priceMax": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 1
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48,
+          "default": 12
+        },
+        "sortBy": {
+          "enum": [
+            "latest",
+            "relevance",
+            "popularity",
+            "price_asc",
+            "price_desc"
+          ],
+          "default": "latest"
+        },
+        "sortOrder": {
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ],
+          "default": "desc"
+        }
       }
     },
     "CatalogItem": {
       "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subject": {
+          "type": "string"
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "assetKind": {
+          "type": "string"
+        },
+        "isFree": {
+          "type": "boolean"
+        },
+        "thumbnailUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "reviewCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "licenseType": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "team",
+            "institutional",
+            "subscription"
+          ]
+        },
+        "allowDownload": {
+          "type": "boolean"
+        },
+        "allowReuse": {
+          "type": "boolean"
+        },
+        "salesCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authorName": {
+          "type": "string"
+        }
+      },
       "required": [
         "listingId",
-        "quizId",
         "title",
-        "description",
-        "sellerId",
         "price",
-        "currency",
-        "licenseType",
-        "status",
-        "previewQuestionsCount",
-        "createdAt",
-        "updatedAt"
+        "currency"
       ],
-      "properties": {
-        "listingId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "quizId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "description": { "type": "string", "maxLength": 2000 },
-        "summary": { "type": "string", "maxLength": 500 },
-        "sellerId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "price": { "type": "number", "minimum": 0 },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-        "licenseType": { "type": "string", "enum": ["single_user", "team", "institutional", "subscription"] },
-        "status": { "type": "string", "enum": ["draft", "active", "archived", "suspended"] },
-        "previewQuestionsCount": { "type": "integer", "minimum": 0 },
-        "rating": { "type": "number", "minimum": 0, "maximum": 5 },
-        "reviewCount": { "type": "integer", "minimum": 0 },
-        "tags": { "type": "array", "items": { "type": "string" } },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
       "additionalProperties": false
     },
     "CatalogSearchResponse": {
       "type": "object",
-      "required": ["success", "message", "data"],
       "properties": {
-        "success": { "type": "boolean", "const": true },
-        "message": { "type": "string" },
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
         "data": {
           "type": "object",
-          "required": ["items", "pagination"],
           "properties": {
             "items": {
               "type": "array",
-              "items": { "$ref": "#/$defs/CatalogItem" }
+              "items": {
+                "$ref": "#/$defs/CatalogItem"
+              }
             },
             "pagination": {
-              "type": "object",
-              "required": ["page", "limit", "total", "totalPages"],
-              "properties": {
-                "page": { "type": "integer", "minimum": 1 },
-                "limit": { "type": "integer", "minimum": 1 },
-                "total": { "type": "integer", "minimum": 0 },
-                "totalPages": { "type": "integer", "minimum": 0 }
-              }
+              "$ref": "#/$defs/MarketplacePagination"
             }
-          }
+          },
+          "required": [
+            "items",
+            "pagination"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
     },
     "ListingDetailsParams": {
       "type": "object",
-      "required": ["id"],
+      "required": [
+        "id"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^[a-f0-9]{24}$" }
+        "id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
       }
     },
     "ListingDetailsResponse": {
       "type": "object",
-      "required": ["success", "message", "data"],
       "properties": {
-        "success": { "type": "boolean", "const": true },
-        "message": { "type": "string" },
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
         "data": {
           "type": "object",
-          "required": ["listing"],
           "properties": {
             "listing": {
-              "$ref": "#/$defs/CatalogItem"
+              "type": "object",
+              "properties": {
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "difficulty": {
+                  "type": "string"
+                },
+                "contentType": {
+                  "type": "string"
+                },
+                "assetKind": {
+                  "type": "string"
+                },
+                "isFree": {
+                  "type": "boolean"
+                },
+                "thumbnailUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rating": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5
+                },
+                "reviewCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "licenseType": {
+                  "type": "string",
+                  "enum": [
+                    "single_user",
+                    "team",
+                    "institutional",
+                    "subscription"
+                  ]
+                },
+                "allowDownload": {
+                  "type": "boolean"
+                },
+                "allowReuse": {
+                  "type": "boolean"
+                },
+                "salesCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "publishedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "type": "string"
+                },
+                "shareable": {
+                  "type": "boolean"
+                },
+                "contents": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "fileSize": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "pageCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "sheetCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "rowCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "columnCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "questionCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "availableMedia": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "contentType",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "previews": {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "preview": {
+                        "anyOf": [
+                          {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "prompt": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "answerRedacted": {
+                                  "type": "boolean",
+                                  "const": true
+                                }
+                              },
+                              "required": [
+                                "prompt",
+                                "options",
+                                "answerRedacted"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "pdf": {
+                                "type": "object",
+                                "properties": {
+                                  "samplePageCount": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pages": {
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "pageNumber": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "textSnippet": {
+                                          "type": "string"
+                                        },
+                                        "watermark": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "pageNumber",
+                                        "textSnippet",
+                                        "watermark"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "pages"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "spreadsheet": {
+                                "type": "object",
+                                "properties": {
+                                  "sheetName": {
+                                    "type": "string"
+                                  },
+                                  "totalRows": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "totalCols": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "headers": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "sampleRows": {
+                                    "maxItems": 10,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "sheetName",
+                                  "totalRows",
+                                  "totalCols",
+                                  "headers",
+                                  "sampleRows"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "mcq": {
+                                "type": "object",
+                                "properties": {
+                                  "totalQuestions": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "sampleQuestions": {
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "prompt": {
+                                          "type": "string"
+                                        },
+                                        "options": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "answerRedacted": {
+                                          "type": "boolean",
+                                          "const": true
+                                        }
+                                      },
+                                      "required": [
+                                        "prompt",
+                                        "options",
+                                        "answerRedacted"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "sampleQuestions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "contentType",
+                      "metadata",
+                      "preview"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "listingId",
+                "title",
+                "price",
+                "currency",
+                "contents",
+                "previews"
+              ],
+              "additionalProperties": {}
             }
-          }
+          },
+          "required": [
+            "listing"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
     },
     "OrderCreateRequest": {
       "type": "object",
-      "required": ["listingId", "paymentMethod", "currency"],
       "properties": {
-        "listingId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "paymentMethod": { "type": "string", "enum": ["card", "stripe", "wallet", "invoice"] },
-        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-        "billingEmail": { "type": "string", "format": "email" },
-        "discountCode": { "type": "string" }
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
       },
+      "required": [
+        "listingId"
+      ],
       "additionalProperties": false
     },
     "OrderCreateResponse": {
       "type": "object",
-      "required": ["success", "message", "data"],
       "properties": {
-        "success": { "type": "boolean", "const": true },
-        "message": { "type": "string" },
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
         "data": {
           "type": "object",
-          "required": ["order"],
           "properties": {
             "order": {
-              "type": "object",
-              "required": [
-                "orderId",
-                "listingId",
-                "quizId",
-                "buyerId",
-                "sellerId",
-                "amount",
-                "currency",
-                "status",
-                "idempotencyKey",
-                "createdAt"
-              ],
-              "properties": {
-                "orderId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "listingId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "quizId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "buyerId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "sellerId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "amount": { "type": "number", "minimum": 0 },
-                "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
-                "status": { "type": "string", "enum": ["pending", "processing", "completed", "failed", "cancelled"] },
-                "idempotencyKey": { "type": "string" },
-                "clientSecret": { "type": "string" },
-                "expiresAt": { "type": "string", "format": "date-time" },
-                "createdAt": { "type": "string", "format": "date-time" }
-              }
+              "$ref": "#/$defs/PublicOrder"
             }
-          }
+          },
+          "required": [
+            "order"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
     },
     "CheckoutRequest": {
       "type": "object",
-      "required": ["orderId", "paymentToken"],
       "properties": {
-        "orderId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "paymentToken": { "type": "string", "minLength": 1 },
-        "returnUrl": { "type": "string", "format": "uri" }
+        "orderId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
       },
+      "required": [
+        "orderId"
+      ],
       "additionalProperties": false
     },
     "CheckoutResponse": {
       "type": "object",
-      "required": ["success", "message", "data"],
       "properties": {
-        "success": { "type": "boolean", "const": true },
-        "message": { "type": "string" },
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
         "data": {
           "type": "object",
-          "required": ["checkout"],
           "properties": {
-            "checkout": {
-              "type": "object",
-              "required": [
-                "orderId",
-                "transactionId",
-                "status",
-                "entitlementId",
-                "completedAt"
-              ],
-              "properties": {
-                "orderId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "transactionId": { "type": "string" },
-                "status": { "type": "string", "enum": ["succeeded", "failed", "requires_action"] },
-                "entitlementId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-                "receiptUrl": { "type": "string" },
-                "completedAt": { "type": "string", "format": "date-time" }
-              }
+            "order": {
+              "$ref": "#/$defs/PublicOrder"
+            },
+            "checkoutUrl": {
+              "type": "string",
+              "pattern": "^https:\\/\\/checkout\\.stripe\\.com\\/"
             }
-          }
+          },
+          "required": [
+            "order",
+            "checkoutUrl"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
         }
-      }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
     },
     "UserEntitlementsQuery": {
       "type": "object",
       "properties": {
-        "quizId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "status": { "type": "string", "enum": ["active", "expired", "revoked"] }
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 48
+        },
+        "status": {
+          "enum": [
+            "active",
+            "expired",
+            "revoked"
+          ],
+          "description": "Uses effective validity dates, not only the stored status."
+        }
       }
     },
     "EntitlementItem": {
       "type": "object",
+      "properties": {
+        "entitlementId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "purchaseVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "expired",
+            "revoked"
+          ]
+        },
+        "licenseType": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "team",
+            "institutional",
+            "subscription"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "purchase",
+            "free",
+            "promo"
+          ]
+        },
+        "validUntil": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "available",
+            "taken_down"
+          ]
+        },
+        "listing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogItem"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
       "required": [
         "entitlementId",
-        "userId",
-        "quizId",
         "listingId",
-        "licenseType",
         "status",
-        "validFrom",
-        "createdAt"
+        "listing"
       ],
-      "properties": {
-        "entitlementId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "userId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "quizId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "listingId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "orderId": { "type": "string", "pattern": "^[a-f0-9]{24}$" },
-        "licenseType": { "type": "string", "enum": ["single_user", "team", "institutional", "subscription"] },
-        "status": { "type": "string", "enum": ["active", "expired", "revoked"] },
-        "validFrom": { "type": "string", "format": "date-time" },
-        "validUntil": { "type": ["string", "null"], "format": "date-time" },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
       "additionalProperties": false
     },
     "UserEntitlementsResponse": {
       "type": "object",
-      "required": ["success", "message", "data"],
       "properties": {
-        "success": { "type": "boolean", "const": true },
-        "message": { "type": "string" },
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
         "data": {
           "type": "object",
-          "required": ["entitlements"],
           "properties": {
             "entitlements": {
               "type": "array",
-              "items": { "$ref": "#/$defs/EntitlementItem" }
+              "items": {
+                "$ref": "#/$defs/EntitlementItem"
+              }
+            },
+            "pagination": {
+              "$ref": "#/$defs/MarketplacePagination"
             }
+          },
+          "required": [
+            "entitlements",
+            "pagination"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "PublicOrder": {
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "purchaseVersionId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "commissionMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sellerMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "taxMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "licenseType": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "team",
+            "institutional",
+            "subscription"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "processing",
+            "checkout_open",
+            "completed",
+            "failed",
+            "cancelled",
+            "refund_pending",
+            "refunded",
+            "disputed",
+            "chargeback"
+          ]
+        },
+        "receiptUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "paidAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "refundedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "orderId",
+        "listingId",
+        "title",
+        "amountMinor",
+        "commissionMinor",
+        "sellerMinor",
+        "currency",
+        "licenseType",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplacePagination": {
+      "type": "object",
+      "properties": {
+        "page": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "limit": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "totalPages": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "hasNext": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "limit",
+        "total",
+        "totalPages",
+        "hasNext"
+      ],
+      "additionalProperties": false
+    },
+    "SpreadsheetPageResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "assetId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "sheet": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "page": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "columnPage": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "sheets": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "rows": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 10000
+                  },
+                  "columns": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 16384
+                  }
+                },
+                "required": [
+                  "index",
+                  "name",
+                  "rows",
+                  "columns"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "totalRows": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000
+            },
+            "totalColumns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 16384
+            },
+            "headers": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "rows": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 512
+                }
+              }
+            },
+            "rowLimit": {
+              "type": "number",
+              "const": 50
+            },
+            "columnLimit": {
+              "type": "number",
+              "const": 20
+            },
+            "rowCap": {
+              "type": "number",
+              "const": 10000
+            },
+            "cellLimit": {
+              "type": "number",
+              "const": 512
+            },
+            "limited": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "assetId",
+            "name",
+            "sheet",
+            "page",
+            "columnPage",
+            "sheets",
+            "totalRows",
+            "totalColumns",
+            "headers",
+            "rows",
+            "rowLimit",
+            "columnLimit",
+            "rowCap",
+            "cellLimit",
+            "limited"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "SpreadsheetViewQuery": {
+      "type": "object",
+      "properties": {
+        "sheet": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "page": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "columnPage": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f\\d]{24}$"
+        }
+      },
+      "required": [
+        "sheet",
+        "page",
+        "columnPage"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewItem": {
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number",
+          "minimum": 0
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "subject": {
+          "type": "string"
+        },
+        "difficulty": {
+          "type": "string"
+        },
+        "contentType": {
+          "type": "string"
+        },
+        "assetKind": {
+          "type": "string"
+        },
+        "isFree": {
+          "type": "boolean"
+        },
+        "thumbnailUrl": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rating": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "reviewCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "licenseType": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "team",
+            "institutional",
+            "subscription"
+          ]
+        },
+        "allowDownload": {
+          "type": "boolean"
+        },
+        "allowReuse": {
+          "type": "boolean"
+        },
+        "salesCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "publishedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "authorName": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "pending_review",
+            "published",
+            "rejected",
+            "archived"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "currentRevision": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "publishedBefore": {
+          "type": "boolean"
+        },
+        "contents": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contentType": {
+                "type": "string"
+              },
+              "contentId": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "contentType",
+              "contentId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "verificationResponse": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "restriction": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "suspended",
+                    "taken_down"
+                  ]
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "policy",
+                    "copyright",
+                    "security"
+                  ]
+                },
+                "changedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "state",
+                "reason",
+                "category",
+                "changedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moderationFeedback": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "verification_required"
+                  ]
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "decidedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "decision",
+                "notes",
+                "decidedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "listingId",
+        "title",
+        "price",
+        "currency",
+        "status",
+        "version",
+        "contents"
+      ],
+      "additionalProperties": {}
+    },
+    "ReviewQueueResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReviewItem"
+              }
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDetailsResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listing": {
+              "type": "object",
+              "properties": {
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "category": {
+                  "type": "string"
+                },
+                "tags": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "subject": {
+                  "type": "string"
+                },
+                "difficulty": {
+                  "type": "string"
+                },
+                "contentType": {
+                  "type": "string"
+                },
+                "assetKind": {
+                  "type": "string"
+                },
+                "isFree": {
+                  "type": "boolean"
+                },
+                "thumbnailUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rating": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5
+                },
+                "reviewCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "licenseType": {
+                  "type": "string",
+                  "enum": [
+                    "single_user",
+                    "team",
+                    "institutional",
+                    "subscription"
+                  ]
+                },
+                "allowDownload": {
+                  "type": "boolean"
+                },
+                "allowReuse": {
+                  "type": "boolean"
+                },
+                "salesCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "publishedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "authorName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "pending_review",
+                    "published",
+                    "rejected",
+                    "archived"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "currentRevision": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "publishedBefore": {
+                  "type": "boolean"
+                },
+                "contents": {
+                  "maxItems": 20,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "contentId": {
+                        "type": "string"
+                      },
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "contentType",
+                      "contentId"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "verificationResponse": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "restriction": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "suspended",
+                            "taken_down"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "policy",
+                            "copyright",
+                            "security"
+                          ]
+                        },
+                        "changedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason",
+                        "category",
+                        "changedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "moderationFeedback": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "approved",
+                            "rejected",
+                            "verification_required"
+                          ]
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "decidedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "decision",
+                        "notes",
+                        "decidedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "previews": {
+                  "maxItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contentType": {
+                        "type": "string"
+                      },
+                      "metadata": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "preview": {
+                        "anyOf": [
+                          {
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "prompt": {
+                                  "type": "string"
+                                },
+                                "options": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "answerRedacted": {
+                                  "type": "boolean",
+                                  "const": true
+                                }
+                              },
+                              "required": [
+                                "prompt",
+                                "options",
+                                "answerRedacted"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "pdf": {
+                                "type": "object",
+                                "properties": {
+                                  "samplePageCount": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "pages": {
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "pageNumber": {
+                                          "type": "integer",
+                                          "exclusiveMinimum": 0,
+                                          "maximum": 9007199254740991
+                                        },
+                                        "textSnippet": {
+                                          "type": "string"
+                                        },
+                                        "watermark": {
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "pageNumber",
+                                        "textSnippet",
+                                        "watermark"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "pages"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "spreadsheet": {
+                                "type": "object",
+                                "properties": {
+                                  "sheetName": {
+                                    "type": "string"
+                                  },
+                                  "totalRows": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "totalCols": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "headers": {
+                                    "maxItems": 20,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "sampleRows": {
+                                    "maxItems": 10,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "propertyNames": {
+                                        "type": "string"
+                                      },
+                                      "additionalProperties": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "sheetName",
+                                  "totalRows",
+                                  "totalCols",
+                                  "headers",
+                                  "sampleRows"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "mcq": {
+                                "type": "object",
+                                "properties": {
+                                  "totalQuestions": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "sampleQuestions": {
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "prompt": {
+                                          "type": "string"
+                                        },
+                                        "options": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "answerRedacted": {
+                                          "type": "boolean",
+                                          "const": true
+                                        }
+                                      },
+                                      "required": [
+                                        "prompt",
+                                        "options",
+                                        "answerRedacted"
+                                      ],
+                                      "additionalProperties": false
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "sampleQuestions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "contentType",
+                      "metadata",
+                      "preview"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "listingId",
+                "title",
+                "price",
+                "currency",
+                "status",
+                "version",
+                "contents",
+                "previews"
+              ],
+              "additionalProperties": {}
+            }
+          },
+          "required": [
+            "listing"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "ReviewDecisionRequest": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "approve",
+            "reject",
+            "request_verification"
+          ]
+        },
+        "notes": {
+          "default": "",
+          "type": "string",
+          "maxLength": 500
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "decision",
+        "notes"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "request_verification"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "properties": {
+              "notes": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "notes"
+            ]
           }
         }
-      }
+      ]
+    },
+    "ReviewDecisionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listing": {
+              "$ref": "#/$defs/ReviewItem"
+            }
+          },
+          "required": [
+            "listing"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "VerificationDecisionRequest": {
+      "type": "object",
+      "properties": {
+        "decision": {
+          "type": "string",
+          "enum": [
+            "verify",
+            "reject"
+          ]
+        },
+        "notes": {
+          "default": "",
+          "type": "string",
+          "maxLength": 500
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "decision",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "VerificationQueueResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "profiles": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "displayName": {
+                    "type": "string"
+                  },
+                  "organizationName": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "const": "pending"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "userId",
+                  "displayName",
+                  "organizationName",
+                  "status",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "profiles"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "VerificationDecisionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "accountType": {
+                  "type": "string",
+                  "const": "organization"
+                },
+                "organizationName": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "verified",
+                    "rejected"
+                  ]
+                }
+              },
+              "required": [
+                "userId",
+                "accountType",
+                "organizationName",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "AdminSessionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "actorId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "permissions": {
+              "maxItems": 128,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              }
+            }
+          },
+          "required": [
+            "actorId",
+            "permissions"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplaceModerationEvent": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "eventType": {
+          "type": "string",
+          "const": "marketplace.moderation.v1"
+        },
+        "producer": {
+          "type": "string",
+          "const": "marketplace-service"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "recipientId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "actorId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "subjectId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "subjectType": {
+              "type": "string",
+              "enum": [
+                "listing",
+                "organization"
+              ]
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "approved",
+                "rejected",
+                "verification_required",
+                "suspended",
+                "taken_down",
+                "reinstated",
+                "report_resolved",
+                "appeal_accepted",
+                "appeal_rejected"
+              ]
+            },
+            "notes": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "revisionNumber": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "previousRestriction": {
+              "type": "string",
+              "enum": [
+                "none",
+                "suspended",
+                "taken_down"
+              ]
+            },
+            "category": {
+              "type": "string",
+              "enum": [
+                "policy",
+                "copyright",
+                "security"
+              ]
+            },
+            "caseId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            }
+          },
+          "required": [
+            "recipientId",
+            "actorId",
+            "subjectId",
+            "subjectType",
+            "title",
+            "decision",
+            "notes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "producer",
+        "version",
+        "timestamp",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplaceRestriction": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": [
+            "none",
+            "suspended",
+            "taken_down"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "policy",
+            "copyright",
+            "security"
+          ]
+        },
+        "changedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "state",
+        "reason",
+        "category",
+        "changedAt"
+      ],
+      "additionalProperties": false
+    },
+    "RestrictionRequest": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "suspend",
+            "takedown",
+            "reinstate"
+          ]
+        },
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "policy",
+            "copyright",
+            "security"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "expectedVersion",
+        "reason",
+        "category"
+      ],
+      "additionalProperties": false
+    },
+    "RestrictionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listing": {
+              "type": "object",
+              "properties": {
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "pending_review",
+                    "published",
+                    "rejected",
+                    "archived"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "restriction": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "suspended",
+                            "taken_down"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "policy",
+                            "copyright",
+                            "security"
+                          ]
+                        },
+                        "changedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason",
+                        "category",
+                        "changedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "listingId",
+                "title",
+                "status",
+                "version",
+                "restriction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "listing"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "RestrictionsResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "listingId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "pending_review",
+                      "published",
+                      "rejected",
+                      "archived"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "restriction": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "none",
+                              "suspended",
+                              "taken_down"
+                            ]
+                          },
+                          "reason": {
+                            "type": "string",
+                            "maxLength": 500
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "policy",
+                              "copyright",
+                              "security"
+                            ]
+                          },
+                          "changedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "reason",
+                          "category",
+                          "changedAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "listingId",
+                  "title",
+                  "status",
+                  "version",
+                  "restriction"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pagination": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "totalPages": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "hasNext": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "page",
+                "limit",
+                "total",
+                "totalPages",
+                "hasNext"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "items",
+            "pagination"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "ComplaintInput": {
+      "type": "object",
+      "properties": {
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "copyright",
+            "inappropriate",
+            "spam",
+            "other"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "description": {
+          "default": "",
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "listingId",
+        "category",
+        "reason",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "AppealInput": {
+      "type": "object",
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "required": [
+        "expectedVersion",
+        "statement"
+      ],
+      "additionalProperties": false
+    },
+    "RestrictionAppealInput": {
+      "type": "object",
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        }
+      },
+      "required": [
+        "expectedVersion",
+        "statement",
+        "listingId"
+      ],
+      "additionalProperties": false
+    },
+    "CaseDecisionInput": {
+      "type": "object",
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "investigate",
+            "dismiss",
+            "resolve",
+            "accept_appeal",
+            "reject_appeal"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "expectedVersion",
+        "decision",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "CaseResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "report": {
+              "type": "object",
+              "properties": {
+                "caseId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "category": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 2000
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "in_review",
+                    "action_taken",
+                    "dismissed",
+                    "appealed",
+                    "closed"
+                  ]
+                },
+                "resolutionNotes": {
+                  "type": "string"
+                },
+                "notificationPending": {
+                  "type": "boolean"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "appeals": {
+                  "maxItems": 10,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "statement": {
+                        "type": "string",
+                        "maxLength": 2000
+                      },
+                      "submittedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "pending",
+                          "accepted",
+                          "rejected"
+                        ]
+                      },
+                      "notes": {
+                        "type": "string",
+                        "maxLength": 500
+                      },
+                      "decidedAt": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "statement",
+                      "submittedAt",
+                      "outcome",
+                      "notes",
+                      "decidedAt"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "caseId",
+                "listingId",
+                "title",
+                "version",
+                "category",
+                "reason",
+                "description",
+                "status",
+                "resolutionNotes",
+                "notificationPending",
+                "createdAt",
+                "updatedAt",
+                "appeals"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "report"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CasesResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "reports": {
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "caseId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "listingId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "category": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "in_review",
+                      "action_taken",
+                      "dismissed",
+                      "appealed",
+                      "closed"
+                    ]
+                  },
+                  "resolutionNotes": {
+                    "type": "string"
+                  },
+                  "notificationPending": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "appeals": {
+                    "maxItems": 10,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "statement": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "submittedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "pending",
+                            "accepted",
+                            "rejected"
+                          ]
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "decidedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "statement",
+                        "submittedAt",
+                        "outcome",
+                        "notes",
+                        "decidedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "caseId",
+                  "listingId",
+                  "title",
+                  "version",
+                  "category",
+                  "reason",
+                  "description",
+                  "status",
+                  "resolutionNotes",
+                  "notificationPending",
+                  "createdAt",
+                  "updatedAt",
+                  "appeals"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pagination": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "totalPages": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "hasNext": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "page",
+                "limit",
+                "total",
+                "totalPages",
+                "hasNext"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "reports",
+            "pagination"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CaseNoticeInput": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "caseId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "report_resolved",
+            "appeal_accepted",
+            "appeal_rejected"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        }
+      },
+      "required": [
+        "eventId",
+        "caseId",
+        "decision",
+        "notes"
+      ],
+      "additionalProperties": false
+    },
+    "CaseNoticeResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "queued": {
+              "type": "boolean",
+              "const": true
+            }
+          },
+          "required": [
+            "queued"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CaseContextResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listing": {
+              "type": "object",
+              "properties": {
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "draft",
+                    "pending_review",
+                    "published",
+                    "rejected",
+                    "archived"
+                  ]
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "restriction": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "suspended",
+                            "taken_down"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
+                        },
+                        "category": {
+                          "type": "string",
+                          "enum": [
+                            "policy",
+                            "copyright",
+                            "security"
+                          ]
+                        },
+                        "changedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        }
+                      },
+                      "required": [
+                        "state",
+                        "reason",
+                        "category",
+                        "changedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "listingId",
+                "title",
+                "status",
+                "version",
+                "restriction"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "listing"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplaceAuditResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "logs": {
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "_id": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "actorId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "actorName": {
+                    "type": "string"
+                  },
+                  "action": {
+                    "type": "string"
+                  },
+                  "targetType": {
+                    "type": "string",
+                    "enum": [
+                      "marketplace_listing",
+                      "organization",
+                      "report"
+                    ]
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{24}$"
+                  },
+                  "targetTitle": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  "ipAddress": {
+                    "type": "null"
+                  },
+                  "metadata": {
+                    "type": "object",
+                    "properties": {
+                      "fromStatus": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "toStatus": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "revisionNumber": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "category": {
+                        "type": "string"
+                      },
+                      "caseId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{24}$"
+                      },
+                      "listingId": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{24}$"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "_id",
+                  "actorId",
+                  "actorName",
+                  "action",
+                  "targetType",
+                  "targetId",
+                  "targetTitle",
+                  "reason",
+                  "createdAt",
+                  "ipAddress",
+                  "metadata"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "pagination": {
+              "type": "object",
+              "properties": {
+                "page": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "limit": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "totalPages": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "hasNext": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "page",
+                "limit",
+                "total",
+                "totalPages",
+                "hasNext"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "logs",
+            "pagination"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CaseNoticeProofResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "notice": {
+              "type": "object",
+              "properties": {
+                "eventId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "caseId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "report_resolved",
+                    "appeal_accepted",
+                    "appeal_rejected"
+                  ]
+                },
+                "notes": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "eventId",
+                "caseId",
+                "decision",
+                "notes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "listingId",
+            "notice"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplaceCommerceEvent": {
+      "type": "object",
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        },
+        "eventType": {
+          "type": "string",
+          "const": "marketplace.commerce.v1"
+        },
+        "producer": {
+          "type": "string",
+          "const": "marketplace-service"
+        },
+        "version": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "recipientId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "buyer",
+                "seller"
+              ]
+            },
+            "orderId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "listingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "payment_verified",
+                "refund_verified",
+                "disputed",
+                "dispute_won",
+                "chargeback"
+              ]
+            },
+            "amountMinor": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "currency": {
+              "type": "string",
+              "enum": [
+                "USD",
+                "EUR",
+                "GBP",
+                "INR"
+              ]
+            },
+            "mode": {
+              "type": "string",
+              "const": "test"
+            }
+          },
+          "required": [
+            "recipientId",
+            "role",
+            "orderId",
+            "listingId",
+            "title",
+            "decision",
+            "amountMinor",
+            "currency",
+            "mode"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "eventId",
+        "eventType",
+        "producer",
+        "version",
+        "timestamp",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "MarketplaceNotificationEvent": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "eventType": {
+              "type": "string",
+              "const": "marketplace.moderation.v1"
+            },
+            "producer": {
+              "type": "string",
+              "const": "marketplace-service"
+            },
+            "version": {
+              "type": "string",
+              "const": "1.0.0"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "recipientId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "actorId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "subjectId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "subjectType": {
+                  "type": "string",
+                  "enum": [
+                    "listing",
+                    "organization"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "approved",
+                    "rejected",
+                    "verification_required",
+                    "suspended",
+                    "taken_down",
+                    "reinstated",
+                    "report_resolved",
+                    "appeal_accepted",
+                    "appeal_rejected"
+                  ]
+                },
+                "notes": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "revisionNumber": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "previousRestriction": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "suspended",
+                    "taken_down"
+                  ]
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "policy",
+                    "copyright",
+                    "security"
+                  ]
+                },
+                "caseId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                }
+              },
+              "required": [
+                "recipientId",
+                "actorId",
+                "subjectId",
+                "subjectType",
+                "title",
+                "decision",
+                "notes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "eventId",
+            "eventType",
+            "producer",
+            "version",
+            "timestamp",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "eventType": {
+              "type": "string",
+              "const": "marketplace.commerce.v1"
+            },
+            "producer": {
+              "type": "string",
+              "const": "marketplace-service"
+            },
+            "version": {
+              "type": "string",
+              "const": "1.0.0"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "data": {
+              "type": "object",
+              "properties": {
+                "recipientId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "buyer",
+                    "seller"
+                  ]
+                },
+                "orderId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "listingId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "decision": {
+                  "type": "string",
+                  "enum": [
+                    "payment_verified",
+                    "refund_verified",
+                    "disputed",
+                    "dispute_won",
+                    "chargeback"
+                  ]
+                },
+                "amountMinor": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "currency": {
+                  "type": "string",
+                  "enum": [
+                    "USD",
+                    "EUR",
+                    "GBP",
+                    "INR"
+                  ]
+                },
+                "mode": {
+                  "type": "string",
+                  "const": "test"
+                }
+              },
+              "required": [
+                "recipientId",
+                "role",
+                "orderId",
+                "listingId",
+                "title",
+                "decision",
+                "amountMinor",
+                "currency",
+                "mode"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "eventId",
+            "eventType",
+            "producer",
+            "version",
+            "timestamp",
+            "data"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "eventType": {
+              "type": "string",
+              "const": "marketplace.seller.v1"
+            },
+            "producer": {
+              "type": "string",
+              "const": "marketplace-service"
+            },
+            "version": {
+              "type": "string",
+              "const": "1.0.0"
+            },
+            "timestamp": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "data": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "subjectType": {
+                      "type": "string",
+                      "const": "application"
+                    },
+                    "recipientId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "applicationId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "SUBMITTED",
+                        "UNDER_REVIEW",
+                        "ACTION_REQUIRED",
+                        "APPROVED",
+                        "REJECTED",
+                        "WITHDRAWN",
+                        "APPEALED"
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "subjectType",
+                    "recipientId",
+                    "applicationId",
+                    "action",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "subjectType": {
+                      "type": "string",
+                      "const": "account"
+                    },
+                    "recipientId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "applicationId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "accountId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "action": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "RESTRICTED",
+                        "SUSPENDED",
+                        "CLOSED"
+                      ]
+                    },
+                    "revision": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "subjectType",
+                    "recipientId",
+                    "applicationId",
+                    "accountId",
+                    "action",
+                    "revision"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "eventId",
+            "eventType",
+            "producer",
+            "version",
+            "timestamp",
+            "data"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "DuplicateListingRequest": {
+      "type": "object",
+      "properties": {
+        "expectedVersion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "expectedVersion"
+      ],
+      "additionalProperties": false
+    },
+    "DuplicateListingResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "listingId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "created": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "listingId",
+            "created"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "PurchaseSnapshot": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "listingId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "sellerId": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{24}$"
+        },
+        "listingRevision": {
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "amountMinor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "licenseType": {
+          "type": "string",
+          "enum": [
+            "single_user",
+            "team",
+            "institutional",
+            "subscription"
+          ]
+        },
+        "allowDownload": {
+          "type": "boolean"
+        },
+        "allowReuse": {
+          "type": "boolean"
+        },
+        "contents": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "contentType": {
+                "type": "string",
+                "enum": [
+                  "quiz",
+                  "educational_resource"
+                ]
+              },
+              "contentId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "contentType",
+              "contentId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "sourceBinding": {
+          "type": "string",
+          "const": "live_source_references"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "listingId",
+        "sellerId",
+        "listingRevision",
+        "title",
+        "description",
+        "amountMinor",
+        "currency",
+        "licenseType",
+        "allowDownload",
+        "allowReuse",
+        "contents",
+        "sourceBinding"
+      ],
+      "additionalProperties": false
+    },
+    "PurchaseVersionResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "object",
+              "properties": {
+                "versionId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "hash": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{64}$"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "snapshot": {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "listingId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "sellerId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "listingRevision": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 3,
+                      "maxLength": 200
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "amountMinor": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "currency": {
+                      "type": "string",
+                      "pattern": "^[A-Z]{3}$"
+                    },
+                    "licenseType": {
+                      "type": "string",
+                      "enum": [
+                        "single_user",
+                        "team",
+                        "institutional",
+                        "subscription"
+                      ]
+                    },
+                    "allowDownload": {
+                      "type": "boolean"
+                    },
+                    "allowReuse": {
+                      "type": "boolean"
+                    },
+                    "contents": {
+                      "minItems": 1,
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "contentType": {
+                            "type": "string",
+                            "enum": [
+                              "quiz",
+                              "educational_resource"
+                            ]
+                          },
+                          "contentId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "contentType",
+                          "contentId"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "sourceBinding": {
+                      "type": "string",
+                      "const": "live_source_references"
+                    }
+                  },
+                  "required": [
+                    "schemaVersion",
+                    "listingId",
+                    "sellerId",
+                    "listingRevision",
+                    "title",
+                    "description",
+                    "amountMinor",
+                    "currency",
+                    "licenseType",
+                    "allowDownload",
+                    "allowReuse",
+                    "contents",
+                    "sourceBinding"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "versionId",
+                "hash",
+                "createdAt",
+                "snapshot"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
     }
   }
 }

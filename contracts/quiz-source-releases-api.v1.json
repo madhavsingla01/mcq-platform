@@ -1,0 +1,144 @@
+{
+  "version": "1.0.0",
+  "service": "quiz-service",
+  "description": "Owner-only fixed quiz payload releases. These do not grant marketplace publication, buyer access, or frozen media bytes.",
+  "$defs": {
+    "ReleaseRequest": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "expectedUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "expectedUpdatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "ReleaseResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "schemaVersion": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "quizId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "ownerId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{64}$"
+            },
+            "sourceUpdatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "questionCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "mediaBinding": {
+              "type": "string",
+              "const": "live_media_references"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "id",
+            "quizId",
+            "ownerId",
+            "hash",
+            "sourceUpdatedAt",
+            "createdAt",
+            "questionCount",
+            "mediaBinding"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "endpoints": {
+    "capture": {
+      "method": "POST",
+      "path": "/api/v1/quiz/:id/source-releases",
+      "authentication": "current first-party account session",
+      "authorization": "exact source owner; delegated draft credentials are insufficient",
+      "csrf": "required for cookie authentication",
+      "requestBody": {
+        "$ref": "#/$defs/ReleaseRequest"
+      },
+      "response": {
+        "$ref": "#/$defs/ReleaseResponse"
+      },
+      "successStatus": 201,
+      "errors": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        413,
+        429,
+        503
+      ],
+      "semantics": "Exact expectedUpdatedAt; transactional snapshot and parent fence; identical content address reuses one immutable record; twenty new releases per quiz per minute; private no-store response."
+    },
+    "manifest": {
+      "method": "GET",
+      "path": "/api/v1/quiz/:id/source-releases/:releaseId",
+      "authentication": "current first-party account session",
+      "authorization": "recorded source owner only, including after source deletion",
+      "response": {
+        "$ref": "#/$defs/ReleaseResponse"
+      },
+      "successStatus": 200,
+      "errors": [
+        400,
+        401,
+        403,
+        404,
+        503
+      ],
+      "semantics": "Returns an integrity-checked manifest only; no answer payload, file URL or entitlement. Cross-owner/quiz requests return 404."
+    }
+  }
+}

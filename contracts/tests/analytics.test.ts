@@ -28,6 +28,7 @@ import {
   QuizDetailAnalyticsResponseSchema,
   ChallengeAnalyticsListResponseSchema,
   ChallengeDetailAnalyticsResponseSchema,
+  StudioChallengeResponse,
   MarketplaceAnalyticsResponseSchema,
   AudienceAnalyticsResponseSchema,
   ExportResponseSchema,
@@ -84,7 +85,7 @@ test('BaseEventEnvelopeSchema validates standard event envelope structure and re
   assert.equal(BaseEventEnvelopeSchema.safeParse({ ...validEnvelope, producer: '' }).success, false);
 });
 
-test('DomainEventEnvelopeSchema validates all 12 events through discriminated union', () => {
+test('DomainEventEnvelopeSchema validates canonical events through the discriminated union', () => {
   // 1. quiz.started.v1
   const quizStarted = {
     eventId: VALID_UUID,
@@ -440,6 +441,19 @@ test('DomainEventEnvelopeSchema validates all 12 events through discriminated un
   assert.equal(DomainEventEnvelopeSchema.safeParse(discoveryLogged).success, true);
   assert.equal(AudienceDiscoverySourceLoggedEventSchema.safeParse(discoveryLogged).success, true);
 
+  const engagement = {
+    eventId: VALID_UUID,
+    eventType: 'quiz.social_engagement.v1',
+    version: '1.0.0',
+    timestamp: VALID_ISO_DATE,
+    producer: 'social-service',
+    data: { quizId: VALID_OBJECT_ID_1, creatorId: VALID_OBJECT_ID_2, isChallenge: false, kind: 'comment' },
+  };
+  assert.equal(DomainEventEnvelopeSchema.safeParse(engagement).success, true);
+  assert.equal(DomainEventEnvelopeSchema.safeParse({
+    ...engagement, data: { ...engagement.data, commentBody: 'Private content' },
+  }).success, false);
+
   // Unknown eventType fails discriminated union
   assert.equal(
     DomainEventEnvelopeSchema.safeParse({
@@ -674,6 +688,21 @@ test('Challenge response schemas enforce quarantine isolation on active contests
     },
   };
   assert.equal(ChallengeAnalyticsListResponseSchema.safeParse(challengeListResponse).success, true);
+});
+
+test('Studio challenge counts reject result details and identity fields while quarantined', () => {
+  const sealed = {
+    success: true,
+    data: {
+      challengeId: VALID_OBJECT_ID_1, title: 'Challenge', isQuarantined: true,
+      deadlineAt: '2025-03-02T10:00:00.000Z', observedThrough: '2025-03-01T10:00:00.000Z',
+      joins: 1, activeAttempts: 0, submissions: 1, daily: [{ date: '2025-03-01', joins: 1, submissions: 1 }],
+    },
+  };
+  assert.equal(StudioChallengeResponse.safeParse(sealed).success, true);
+  assert.equal(StudioChallengeResponse.safeParse({ ...sealed, data: { ...sealed.data, results: null } }).success, false);
+  assert.equal(StudioChallengeResponse.safeParse({ ...sealed, data: { ...sealed.data, userId: VALID_OBJECT_ID_1 } }).success, false);
+  assert.equal(StudioChallengeResponse.safeParse({ ...sealed, data: { ...sealed.data, isQuarantined: false } }).success, false);
 });
 
 test('Marketplace, Audience, and Export response schemas validate financial and engagement metrics', () => {

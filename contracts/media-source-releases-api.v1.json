@@ -1,0 +1,455 @@
+{
+  "version": "1.0.0",
+  "service": "media-service",
+  "formats": [
+    {
+      "extension": ".pdf",
+      "mimeType": "application/pdf",
+      "kind": "document"
+    },
+    {
+      "extension": ".xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "kind": "spreadsheet"
+    },
+    {
+      "extension": ".csv",
+      "mimeType": "text/csv",
+      "kind": "spreadsheet"
+    },
+    {
+      "extension": ".json",
+      "mimeType": "application/json",
+      "kind": "mcq_bank"
+    }
+  ],
+  "description": "Private owner-scoped original-file capture. No buyer access or marketplace approval is granted. Pending reservations remain allocated for recovery.",
+  "authentication": "current first-party account session; owner only; cookie writes require CSRF and allowed origin",
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "number",
+          "const": 1
+        },
+        "expectedUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "expectedUpdatedAt"
+      ],
+      "additionalProperties": false
+    },
+    "ManifestResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "schemaVersion": {
+              "type": "number",
+              "const": 1
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "hash": {
+              "type": "string",
+              "pattern": "^[a-f\\d]{64}$"
+            },
+            "snapshot": {
+              "type": "object",
+              "properties": {
+                "schemaVersion": {
+                  "type": "number",
+                  "const": 1
+                },
+                "ownerId": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{24}$"
+                },
+                "assetId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "sourceUpdatedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "document",
+                    "spreadsheet",
+                    "mcq_bank"
+                  ]
+                },
+                "filename": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                "mimeType": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "contentHash": {
+                  "type": "string",
+                  "pattern": "^[a-f\\d]{64}$"
+                },
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1073741824
+                },
+                "byteBinding": {
+                  "type": "string",
+                  "const": "sealed_original"
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "ownerId",
+                "assetId",
+                "sourceUpdatedAt",
+                "kind",
+                "filename",
+                "mimeType",
+                "contentHash",
+                "bytes",
+                "byteBinding"
+              ],
+              "additionalProperties": false
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            }
+          },
+          "required": [
+            "schemaVersion",
+            "id",
+            "hash",
+            "snapshot",
+            "createdAt"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "CaptureResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "captureId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "releaseId": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{24}$"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "ready"
+              ]
+            },
+            "attempts": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "lastFailureCode": {
+              "type": "string",
+              "enum": [
+                "",
+                "SOURCE_UNAVAILABLE",
+                "SOURCE_CHANGED",
+                "STORAGE_UNAVAILABLE",
+                "COMMIT_UNAVAILABLE"
+              ]
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+            },
+            "release": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "number",
+                      "const": 1
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{24}$"
+                    },
+                    "hash": {
+                      "type": "string",
+                      "pattern": "^[a-f\\d]{64}$"
+                    },
+                    "snapshot": {
+                      "type": "object",
+                      "properties": {
+                        "schemaVersion": {
+                          "type": "number",
+                          "const": 1
+                        },
+                        "ownerId": {
+                          "type": "string",
+                          "pattern": "^[a-f0-9]{24}$"
+                        },
+                        "assetId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "sourceUpdatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "document",
+                            "spreadsheet",
+                            "mcq_bank"
+                          ]
+                        },
+                        "filename": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 255
+                        },
+                        "mimeType": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "contentHash": {
+                          "type": "string",
+                          "pattern": "^[a-f\\d]{64}$"
+                        },
+                        "bytes": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1073741824
+                        },
+                        "byteBinding": {
+                          "type": "string",
+                          "const": "sealed_original"
+                        }
+                      },
+                      "required": [
+                        "schemaVersion",
+                        "ownerId",
+                        "assetId",
+                        "sourceUpdatedAt",
+                        "kind",
+                        "filename",
+                        "mimeType",
+                        "contentHash",
+                        "bytes",
+                        "byteBinding"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    }
+                  },
+                  "required": [
+                    "schemaVersion",
+                    "id",
+                    "hash",
+                    "snapshot",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "captureId",
+            "releaseId",
+            "state",
+            "attempts",
+            "lastFailureCode",
+            "createdAt",
+            "release"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    },
+    "StorageResponse": {
+      "type": "object",
+      "properties": {
+        "success": {
+          "type": "boolean",
+          "const": true
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "allocatedBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "allocatedReleases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "readyBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "readyReleases": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maximumBytes": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "maximumReleases": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "allocatedBytes",
+            "allocatedReleases",
+            "readyBytes",
+            "readyReleases",
+            "maximumBytes",
+            "maximumReleases"
+          ],
+          "additionalProperties": false
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "success",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "endpoints": {
+    "capture": {
+      "method": "POST",
+      "path": "/api/v1/media/assets/:id/source-releases",
+      "requestBody": {
+        "$ref": "#/$defs/Request"
+      },
+      "requestHeaders": {
+        "Idempotency-Key": {
+          "type": "string",
+          "format": "uuid",
+          "required": true
+        }
+      },
+      "response": {
+        "$ref": "#/$defs/CaptureResponse"
+      },
+      "successStatus": 201,
+      "errors": [
+        400,
+        401,
+        403,
+        404,
+        409,
+        413,
+        429,
+        503
+      ],
+      "responseHeaders": {
+        "X-Resource-Capture-Id": {
+          "description": "Owner-bound capture ID on success and post-reservation failure; use status endpoint or retry the same key."
+        }
+      },
+      "semantics": "Uses exact owner status.updatedAt and canonical supported file policy. Twenty requests per owner per UTC minute across replicas; local byte work is bounded to two operations. Identical editions share one durable preservation allocation. Transactional Media storage and shared private file storage are required."
+    },
+    "status": {
+      "method": "GET",
+      "path": "/api/v1/media/resource-release-captures/:captureId",
+      "response": {
+        "$ref": "#/$defs/CaptureResponse"
+      },
+      "semantics": "Owner-only durable capture state, bounded attempts/failure code and completed manifest; no source path or file access token."
+    },
+    "manifest": {
+      "method": "GET",
+      "path": "/api/v1/media/assets/:id/source-releases/:releaseId",
+      "response": {
+        "$ref": "#/$defs/ManifestResponse"
+      },
+      "semantics": "Original owner metadata history, including after live source deletion. Integrity-checked database snapshot; not a current availability, download or license grant. Byte access verifies storage separately."
+    },
+    "storage": {
+      "method": "GET",
+      "path": "/api/v1/media/resource-release-storage",
+      "response": {
+        "$ref": "#/$defs/StorageResponse"
+      },
+      "semantics": "Owner-only logical preservation allowance. Pending and ready editions remain allocated; each distinct metadata edition is conservatively charged its original size even when matching bytes deduplicate."
+    }
+  }
+}
