@@ -1,3 +1,4 @@
+import IconNavigation from '../ui/IconNavigation';
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
@@ -13,9 +14,12 @@ import {
   Copy,
   Check,
   Zap,
+  Store,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { SearchService } from '../../services/search.service';
+import { prepareQuizAttribution } from '../../utils/quizAttribution';
+import marketplaceService from '../../services/marketplace.service';
 import { useUIStore } from '../../store/uiStore';
 import { Spinner, EmptyState } from '../ui';
 import './GlobalSearchModal.css';
@@ -44,6 +48,7 @@ export default function GlobalSearchModal() {
     quizzes: [],
     creators: [],
     tags: [],
+    marketplace: [],
     directMatch: null,
   });
 
@@ -127,7 +132,7 @@ export default function GlobalSearchModal() {
   useEffect(() => {
     const trimmed = query.trim();
     if (!isSearchOpen || !trimmed) {
-      setResults({ quizzes: [], creators: [], tags: [] });
+      setResults({ quizzes: [], creators: [], tags: [], marketplace: [] });
       setLoading(false);
       return;
     }
@@ -135,7 +140,8 @@ export default function GlobalSearchModal() {
     setLoading(true);
     const controller = new AbortController();
     const handler = setTimeout(() => {
-      api
+      Promise.all([
+      activeTab === 'marketplace' ? Promise.resolve({ data: { data: {} } }) : api
         .get('/search/universal', {
           params: {
             q: trimmed,
@@ -143,19 +149,27 @@ export default function GlobalSearchModal() {
             limit: 15,
           },
           signal: controller.signal,
-        })
-        .then(({ data }) => {
+        }),
+      activeTab === 'top' || activeTab === 'marketplace'
+        ? marketplaceService.fetchCatalog({ q: trimmed, limit: 5, sortBy: 'relevance' }, { signal: controller.signal }).catch(() => ({ data: { items: [] } }))
+        : Promise.resolve({ data: { items: [] } }),
+      ])
+        .then(([{ data }, catalog]) => {
           if (controller.signal.aborted) return;
           setResults({
             quizzes: data.data?.quizzes || [],
             creators: data.data?.creators || [],
             tags: data.data?.tags || [],
+            marketplace: catalog.data?.items || [],
             directMatch: data.data?.directMatch || null,
+            insightToken: data.data?.insightToken,
+            resultProof: data.data?.resultProof,
+            insightQuery: trimmed,
           });
         })
         .catch(() => {
           if (!controller.signal.aborted) {
-            setResults({ quizzes: [], creators: [], tags: [], directMatch: null });
+            setResults({ quizzes: [], creators: [], tags: [], marketplace: [], directMatch: null });
           }
         })
         .finally(() => {
@@ -247,16 +261,31 @@ export default function GlobalSearchModal() {
     navigate(`/@${creator.username}`);
   };
 
+  const recordInsight = (quizId) => {
+    const executed = query.trim();
+    if (activeTab !== 'top' && activeTab !== 'quizzes') return;
+    if (results.insightQuery === executed) {
+      const proof = results.insightToken ?? (quizId ? results.resultProof : undefined);
+      if (proof) return SearchService.recordInsight(proof, quizId, Boolean(quizId)).catch(() => undefined);
+    } else if (!quizId) {
+      void SearchService.universalSearch({ q: executed, type: 'quizzes', limit: 1 })
+        .then(({ data }) => data?.insightToken && SearchService.recordInsight(data.insightToken))
+        .catch(() => {});
+    }
+  };
+
   const handleSelectQuiz = (quiz) => {
+    const state = prepareQuizAttribution(recordInsight(quiz._id));
     saveRecentSearch(quiz.quizCode || quiz.title);
     closeSearch();
-    navigate(`/quiz/${quiz._id}`);
+    navigate(`/quiz/${quiz._id}`, { state });
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     const trimmed = query.trim();
     if (!trimmed) return;
+    recordInsight();
     saveRecentSearch(trimmed);
     closeSearch();
     if (results.directMatch?.type === 'quiz') {
@@ -286,9 +315,10 @@ export default function GlobalSearchModal() {
   const isQuizzesTab = activeTab === 'quizzes';
   const isAccountsTab = activeTab === 'accounts';
   const isTagsTab = activeTab === 'tags';
+  const isMarketplaceTab = activeTab === 'marketplace';
 
   const totalResults =
-    results.quizzes.length + results.creators.length + results.tags.length;
+    results.quizzes.length + results.creators.length + results.tags.length + (results.marketplace?.length || 0);
 
   return (
     <div
@@ -366,24 +396,12 @@ export default function GlobalSearchModal() {
         </div>
 
         {/* ── Instagram-Style Category Tabs ── */}
-        <div className="global-search-tabs">
-          {[
-            { id: 'top', label: 'Top' },
-            { id: 'quizzes', label: 'Quizzes' },
-            { id: 'accounts', label: 'Accounts' },
-            { id: 'tags', label: 'Tags' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className={`global-search-tab ${activeTab === tab.id ? 'active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              <span>{tab.label}</span>
-              {activeTab === tab.id && <div className="tab-active-indicator" />}
-            </button>
-          ))}
-        </div>
+        <IconNavigation label="Search categories" selectedId={activeTab} onSelect={setActiveTab}
+          items={[{ id: 'top', label: 'Top', icon: <Sparkles /> },
+            { id: 'quizzes', label: 'Quizzes', icon: <FileText /> },
+            { id: 'accounts', label: 'Accounts', icon: <Users /> },
+            { id: 'tags', label: 'Tags', icon: <Hash /> },
+            { id: 'marketplace', label: 'Marketplace', icon: <Store /> }]} />
 
         {/* ── Main Content Area ── */}
         <div className="global-search-body">
@@ -511,6 +529,13 @@ export default function GlobalSearchModal() {
               {/* TOP TAB: Blended Best Matches */}
               {isTopTab && (
                 <>
+                  {results.marketplace?.length > 0 && <div className="search-results-group">
+                    <div className="group-header"><span className="group-title">Marketplace</span></div>
+                    {results.marketplace.map(item => <button type="button" className="search-result-row" key={item.listingId}
+                      onClick={() => { closeSearch(); navigate(`/marketplace/${item.listingId}`); }}>
+                      <Store size={16} aria-hidden="true" /><span className="result-primary-text">{item.title}</span>
+                    </button>)}
+                  </div>}
                   {/* Creators match in Top */}
                   {results.creators.length > 0 && (
                     <div className="search-results-group">
@@ -634,6 +659,10 @@ export default function GlobalSearchModal() {
                   )}
                 </>
               )}
+              {isMarketplaceTab && results.marketplace?.map(item => <button type="button" className="search-result-row" key={item.listingId}
+                onClick={() => { closeSearch(); navigate(`/marketplace/${item.listingId}`); }}>
+                <Store size={16} aria-hidden="true" /><span className="result-primary-text">{item.title}</span>
+              </button>)}
 
               {/* QUIZZES TAB */}
               {isQuizzesTab && (

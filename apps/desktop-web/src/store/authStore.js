@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { toast } from 'sonner';
 import api, { AUTH_SESSION_EXPIRED_EVENT } from '../api/axios';
-import { hydrateServerPreferences, setServerSessionAuthenticated, queueProfileUpdate } from './settingsStore';
+import { hydrateServerPreferences, setServerSessionAuthenticated, queueProfileUpdate, resetAccountPreferences } from './settingsStore';
 import { disconnectSocket } from '../services/socket.service';
 
 const SESSION_HINT_KEY = 'mcq.auth.has-session.v2';
@@ -79,6 +79,10 @@ export const useAuthStore = create((set, get) => ({
       'x-client-location-accuracy': String(location.accuracy),
     } : undefined;
     const { data } = await api.post('/auth/login', { email, password }, { skipAuthRefresh: true, headers });
+    if (data.data.user.accountStatus === 'pending_verification') {
+      set({ user: null, isAuthenticated: false, isLoading: false, sessionNotice: '' });
+      return data;
+    }
     sessionRevision += 1;
     setSessionHint();
     disconnectSocket();
@@ -88,19 +92,9 @@ export const useAuthStore = create((set, get) => ({
     return data;
   },
 
-  register: async (name, email, password, location) => {
-    const headers = location ? {
-      'x-client-location-latitude': String(location.latitude),
-      'x-client-location-longitude': String(location.longitude),
-      'x-client-location-accuracy': String(location.accuracy),
-    } : undefined;
-    const { data } = await api.post('/auth/register', { name, email, password }, { skipAuthRefresh: true, headers });
-    sessionRevision += 1;
-    setSessionHint();
-    disconnectSocket();
-    setServerSessionAuthenticated(true, data.data.user._id);
-    set({ user: data.data.user, isAuthenticated: true, isLoading: false, sessionNotice: '' });
-    hydrateServerPreferences(data.data.user?.preferences);
+  register: async (registration) => {
+    const { data } = await api.post('/auth/register', registration, { skipAuthRefresh: true });
+    set({ user: null, isAuthenticated: false, isLoading: false, sessionNotice: '' });
     return data;
   },
 
@@ -125,6 +119,13 @@ export const useAuthStore = create((set, get) => ({
     set({ user: data.data.user });
     hydrateServerPreferences(data.data.user?.preferences);
     return data;
+  },
+  resetPreferences: async () => {
+    const userId = get().user?._id;
+    const preferences = await resetAccountPreferences();
+    if (userId && get().user?._id === userId) {
+      set(({ user }) => ({ user: { ...user, preferences } }));
+    }
   },
   revokeOtherSessions: async (currentPassword) => {
     const userId = get().user?._id;

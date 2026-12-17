@@ -1,10 +1,14 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import FilterSelect from '../../components/ui/FilterSelect';
 import { rankSearchResults } from '../../components/search/rankSearchResults';
 import { usePageSearch } from '../../components/search/PageSearchContext';
+import FileUploadPopup from '../../components/upload/FileUploadPopup';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Calendar,
+  ChartNoAxesColumnIncreasing,
   Edit3,
   ExternalLink,
   FileQuestion,
@@ -25,21 +29,21 @@ import {
   Bookmark,
   Sparkles,
   Clock,
-  CheckCircle2,
   CheckCircle,
   Search,
   Mail,
   Copy,
   Flag,
   Share2,
-  Bell,
-  ChevronDown,
   Info,
   ArrowRight,
   ShieldCheck,
   Check,
   Loader2,
+  Ban,
+  Store,
 } from 'lucide-react';
+import { SocialService } from '../../services/social.service';
 import {
   FaGithub,
   FaTwitter,
@@ -55,7 +59,9 @@ import { runWithUploadPanel } from '../../store/uploadPanelStore';
 import { MediaService } from '../../services/media.service';
 import { useAuthStore } from '../../store/authStore';
 import { Spinner, EmptyState } from '../../components/ui';
+import SmallPopup from '../../components/ui/SmallPopup';
 import QuizCard from '../../components/quiz/QuizCard';
+import CreatorShop from '../../components/marketplace/CreatorShop';
 import ShareModal from '../../components/social/ShareModal';
 import { messageService } from '../../services/message.service';
 import { toast } from 'sonner';
@@ -120,6 +126,7 @@ export default function PublicProfile() {
   const [error, setError] = useState('');
   const [isFollowing, setIsFollowing] = useState(false);
   const [followersCount, setFollowersCount] = useState(0);
+  const [isBlocked, setIsBlocked] = useState(false);
 
   // Content tabs: 'quizzes' | 'challenges' | 'activity'
   const [activeTab, setActiveTab] = useState('quizzes');
@@ -131,7 +138,8 @@ export default function PublicProfile() {
   const [activityFilter, setActivityFilter] = useState('all');
 
   // YouTube features: About Modal, In-channel Search, Copied Toast
-  const [aboutModalOpen, setAboutModalOpen] = useState(false);
+
+  const [linksPopupOpen, setLinksPopupOpen] = useState(false);
   const [shareProfileOpen, setShareProfileOpen] = useState(false);
   const { query: searchQuery, setQuery: setSearchQuery } = usePageSearch();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -199,6 +207,7 @@ export default function PublicProfile() {
       setProfile(prof);
       setIsFollowing(prof.isFollowing === true);
       setFollowersCount(prof.followersCount || 0);
+      setIsBlocked(prof.isBlocked === true);
       setQuizzes(quizzesRes.data.data?.quizzes || []);
 
       const actData = activityRes.data?.data || {};
@@ -270,16 +279,15 @@ export default function PublicProfile() {
 
   // Close modals on Escape key
   useEffect(() => {
-    if (!networkModalType && !aboutModalOpen) return;
+    if (!networkModalType) return;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (aboutModalOpen) setAboutModalOpen(false);
         if (networkModalType) setNetworkModalType(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [networkModalType, aboutModalOpen]);
+  }, [networkModalType]);
 
   const loadFollowers = async () => {
     setLoadingFollowers(true);
@@ -314,6 +322,28 @@ export default function PublicProfile() {
     }
   };
 
+    const handleToggleBlock = async () => {
+    if (!user) {
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      return;
+    }
+    try {
+      if (isBlocked) {
+        await SocialService.unblockUser(profile.username);
+        setIsBlocked(false);
+        toast.success(`Unblocked @${profile.username}`);
+      } else {
+        await SocialService.blockUser(profile.username);
+        setIsBlocked(true);
+        setIsFollowing(false);
+        setFollowersCount(Math.max(followersCount - 1, 0));
+        toast.success(`Blocked @${profile.username}`);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update block status.');
+    }
+  };
+
   const handleToggleFollow = async () => {
     if (!user) {
       window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
@@ -336,6 +366,19 @@ export default function PublicProfile() {
     } catch {
       setIsFollowing(!nextFollowing);
       setFollowersCount(followersCount);
+    }
+  };
+
+  const handleMessageUser = async () => {
+    if (!user) {
+      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+      return;
+    }
+    try {
+      const data = await messageService.startConversation({ recipientId: profile._id });
+      navigate(`/messages/${data.conversation._id}`);
+    } catch {
+      navigate('/messages');
     }
   };
 
@@ -365,12 +408,10 @@ export default function PublicProfile() {
     }
   };
 
-  const bannerInputRef = useRef(null);
   const [isUploadingBanner, setIsUploadingBanner] = useState(false);
   const [bannerError, setBannerError] = useState(false);
 
-  const handleBannerUpload = async (e) => {
-    const file = e.target.files?.[0];
+  const handleBannerUpload = async (file) => {
     if (!file) return;
 
     try {
@@ -400,7 +441,6 @@ export default function PublicProfile() {
       toast.error(err.response?.data?.message || 'Failed to upload profile banner.');
     } finally {
       setIsUploadingBanner(false);
-      if (bannerInputRef.current) bannerInputRef.current.value = '';
     }
   };
 
@@ -415,6 +455,7 @@ export default function PublicProfile() {
       }
     } catch (err) {
       console.error('Failed to remove banner:', err);
+      toast.error(err.response?.data?.message || 'Failed to remove profile banner.');
     } finally {
       setIsUploadingBanner(false);
     }
@@ -459,21 +500,28 @@ export default function PublicProfile() {
     }
   };
 
-  const { primaryDomain, additionalLinksCount } = useMemo(() => {
-    let domain = '';
-    let count = 0;
-    if (profile?.website) {
-      domain = profile.website.replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
-    } else if (Array.isArray(profile?.socialLinks) && profile.socialLinks.length > 0) {
-      const first = profile.socialLinks[0];
-      domain = first.url ? first.url.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') : first.platform;
+  const profileLinks = useMemo(() => {
+    const links = [];
+    const website = typeof profile?.website === 'string' ? profile.website.trim() : '';
+    if (website) {
+      links.push({ key: 'website', platform: 'website', title: 'Website', url: website });
     }
-    const totalLinks = (profile?.website ? 1 : 0) + (Array.isArray(profile?.socialLinks) ? profile.socialLinks.length : 0);
-    if (totalLinks > 1) {
-      count = totalLinks - 1;
+    if (Array.isArray(profile?.socialLinks)) {
+      profile.socialLinks.forEach((link, index) => {
+        const url = typeof link?.url === 'string' ? link.url.trim() : '';
+        if (!url) return;
+        links.push({
+          key: `social-${index}`,
+          platform: link.platform || '',
+          title: link.platform || 'Link',
+          url,
+        });
+      });
     }
-    return { primaryDomain: domain, additionalLinksCount: count };
+    return links;
   }, [profile]);
+  const primaryDomain = profileLinks[0]?.url.replace(/^https?:\/\//i, '').replace(/\/.*$/, '') || '';
+  const additionalLinksCount = Math.max(profileLinks.length - 1, 0);
 
   const bioSnippet = useMemo(() => {
     if (!profile?.bio) return '';
@@ -514,54 +562,78 @@ export default function PublicProfile() {
   const totalQuestions = quizzes.filter(quiz => !quiz.isChallenge).reduce((sum, q) => sum + (q.questionCount || q.questions?.length || 0), 0);
   const totalAttempts = quizzes.reduce((sum, q) => sum + (q.totalAttempts || 0), 0);
   const hasBanner = Boolean(profile.banner) && bannerError !== profile.banner;
+  const creatorToolItems = [
+    { id: 'analytics', to: '/studio', label: 'Analytics', icon: <ChartNoAxesColumnIncreasing /> },
+    { id: 'customize-profile', to: '/settings/public', label: 'Customize Profile', icon: <Edit3 /> },
+    { id: 'my-listings', to: '/marketplace/manage', label: 'My listings', icon: <Store /> },
+  ];
+  const profileActionItems = [
+    { id: 'follow', label: isFollowing ? 'Following' : 'Follow', icon: isFollowing ? <UserCheck /> : <UserPlus />, onSelect: handleToggleFollow },
+    { id: 'block', label: isBlocked ? `Unblock @${profile.username}` : 'Block', icon: <Ban />, onSelect: handleToggleBlock },
+    { id: 'message', label: 'Message', icon: <MessageSquare />, onSelect: handleMessageUser },
+  ];
+  const linkSummaryContent = (
+    <>
+      <LinkIcon size={13} className="yt-pill-icon" />
+      <span className="yt-pill-primary">{primaryDomain}</span>
+      {additionalLinksCount > 0 && (
+        <span className="yt-pill-more">and {additionalLinksCount} more link{additionalLinksCount > 1 ? 's' : ''}</span>
+      )}
+    </>
+  );
 
   return (
     <div className="creator-profile-container yt-profile-container">
       {/* 1. YouTube Panoramic Channel Banner */}
-      {hasBanner && (
-        <div className="yt-banner-container">
-          <div className="yt-banner-media">
-            <img
-              src={profile.banner}
-              alt={`${profile.name || profile.username}'s Banner`}
-              className="yt-banner-img"
-              loading="lazy"
-              decoding="async"
-              onError={() => setBannerError(profile.banner)}
-            />
-            {isOwnProfile && (
-              <div className="yt-banner-owner-actions">
-                <button
+      {(hasBanner || isOwnProfile) && (
+        <div className={`yt-banner-container ${hasBanner ? '' : 'yt-banner-empty'}`}>
+          {hasBanner ? (
+            <div className="yt-banner-media">
+              <img
+                src={profile.banner}
+                alt={`${profile.name || profile.username}'s Banner`}
+                className="yt-banner-img"
+                loading="lazy"
+                decoding="async"
+                onError={() => setBannerError(profile.banner)}
+              />
+            </div>
+          ) : (
+            <div className="yt-banner-placeholder" aria-hidden="true">
+              <div className="yt-banner-gradient-strip" />
+            </div>
+          )}
+          {isOwnProfile && (
+            <div className="yt-banner-actions">
+              <FileUploadPopup title="Upload profile banner" description="Choose a wide image for your public profile banner." accept="image/*" disabled={isUploadingBanner}
+                onFilesSelected={files => { void handleBannerUpload(files[0]); }}>
+                {({ open }) => <button
                   type="button"
-                  className="yt-banner-action-btn"
-                  onClick={() => bannerInputRef.current?.click()}
+                  className="yt-banner-add-btn"
+                  onClick={open}
                   disabled={isUploadingBanner}
-                  title="Change banner"
+                  aria-label={isUploadingBanner ? 'Updating banner' : hasBanner ? 'Change banner' : 'Add banner'}
                 >
-                  <Camera size={14} />
-                  <span>{isUploadingBanner ? 'Updating...' : 'Change Banner'}</span>
-                </button>
+                  {isUploadingBanner
+                    ? <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+                    : <Camera size={16} aria-hidden="true" />}
+                </button>}
+              </FileUploadPopup>
+              {hasBanner && (
                 <button
                   type="button"
-                  className="yt-banner-action-btn yt-banner-delete-btn"
+                  className="yt-banner-remove-btn"
                   onClick={handleRemoveBanner}
                   disabled={isUploadingBanner}
-                  title="Remove banner"
+                  aria-label="Remove banner"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       )}
-      {isOwnProfile && <input
-          ref={bannerInputRef}
-          type="file"
-          accept="image/*"
-          style={{ display: 'none' }}
-          onChange={handleBannerUpload}
-        />}
 
       {/* 2. YouTube Channel Identity Header Row (Matches YouTube Fireship Screenshot 2) */}
       <section className="yt-channel-header">
@@ -584,12 +656,9 @@ export default function PublicProfile() {
         </div>
 
         <div className="yt-channel-info-col">
-          {/* Channel Name & Verified Badge */}
+          {/* Channel Name */}
           <div className="yt-title-row">
             <h2 className="yt-channel-name">{profile.name || profile.username}</h2>
-            <span className="yt-verified-badge" title="Verified Creator">
-              <CheckCircle2 size={20} className="yt-verified-icon" />
-            </span>
             {profile.isPrivate && (
               <span className="yt-private-badge" title="This account is private">
                 <Lock size={12} />
@@ -601,170 +670,68 @@ export default function PublicProfile() {
           {/* YouTube Single-Line Metadata Row */}
           <div className="yt-metadata-line">
             <span className="yt-handle">@{profile.username}</span>
-            <span className="yt-meta-dot">•</span>
-            <button
-              type="button"
-              className="yt-meta-link-btn"
-              onClick={() => openNetworkModal('followers')}
-            >
-              {followersCount.toLocaleString()} {followersCount === 1 ? 'follower' : 'followers'}
-            </button>
-            <span className="yt-meta-dot">•</span>
-            <button
-              type="button"
-              className="yt-meta-link-btn"
-              onClick={() => openNetworkModal('following')}
-            >
-              {(profile.followingCount || 0).toLocaleString()} following
-            </button>
-            <span className="yt-meta-dot">•</span>
-            <span className="yt-meta-stat">{profile.quizCount ?? 0} public {profile.quizCount === 1 ? 'quiz' : 'quizzes'}</span>
-            {showRank && (
-              <>
-                <span className="yt-meta-dot">•</span>
-                <span className="yt-meta-stat">{profile.rank ? `Rank #${profile.rank} • ` : ''}{totalAttempts.toLocaleString()} {totalAttempts === 1 ? 'attempt' : 'attempts'}</span>
-              </>
-            )}
           </div>
 
           {/* YouTube Bio Snippet with ...more (Opens YouTube About Modal) */}
           {profile.bio && (
             <div className="yt-bio-row">
               <span className="yt-bio-text">{bioSnippet}</span>
-              <button
-                type="button"
-                className="yt-more-btn"
-                onClick={() => setAboutModalOpen(true)}
-              >
-                ...more
-              </button>
             </div>
           )}
 
-          {/* YouTube Links Summary Pill (e.g., fireship.dev and 5 more links) */}
-          {primaryDomain && (
+          {/* Profile links summary opens the complete link list. */}
+          {primaryDomain && profileLinks.length > 0 && (
             <div className="yt-links-pill-row">
               <button
                 type="button"
-                className="yt-links-pill"
-                onClick={() => setAboutModalOpen(true)}
+                className="yt-links-pill yt-links-summary"
+                onClick={() => setLinksPopupOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={linksPopupOpen}
               >
-                <LinkIcon size={13} className="yt-pill-icon" />
-                <span className="yt-pill-primary">{primaryDomain}</span>
-                {additionalLinksCount > 0 && (
-                  <span className="yt-pill-more">and {additionalLinksCount} more link{additionalLinksCount > 1 ? 's' : ''}</span>
-                )}
-                <ChevronDown size={12} className="yt-pill-arrow" />
+                {linkSummaryContent}
               </button>
             </div>
           )}
 
-          {/* YouTube Action Buttons */}
-          <div className="yt-actions-row">
-            {isOwnProfile ? (
-              <>
-                <Link to="/settings/public" className="yt-btn yt-btn-secondary">
-                  <Edit3 size={15} />
-                  <span>Customize Profile</span>
-                </Link>
-                <Link to="/create" className="yt-btn yt-btn-primary">
-                  <span>Create Quiz</span>
-                </Link>
-                {!hasBanner && <button type="button" className="yt-btn yt-btn-secondary" onClick={() => bannerInputRef.current?.click()} disabled={isUploadingBanner}>
-                  <Camera size={15} /> <span>{isUploadingBanner ? 'Uploading…' : 'Add banner'}</span>
-                </button>}
-              </>
-            ) : (
-              <>
-                {isFollowing ? (
-                  <button
-                    type="button"
-                    className="yt-btn yt-btn-subscribed"
-                    onClick={handleToggleFollow}
-                  >
-                    <Bell size={15} />
-                    <span>Following</span>
-                    <ChevronDown size={13} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="yt-btn yt-btn-subscribe"
-                    onClick={handleToggleFollow}
-                  >
-                    <span>Follow</span>
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  className="yt-btn yt-btn-secondary"
-                  onClick={async () => {
-                    if (!user) {
-                      window.location.href = `/login?redirect=${encodeURIComponent(window.location.pathname)}`;
-                      return;
-                    }
-                    try {
-                      const data = await messageService.startConversation({ recipientId: profile._id });
-                      navigate(`/messages/${data.conversation._id}`);
-                    } catch {
-                      navigate('/messages');
-                    }
-                  }}
-                  title={`Message @${profile.username}`}
-                >
-                  <MessageSquare size={15} />
-                  <span>Message</span>
-                </button>
-
-              </>
-            )}
-          </div>
         </div>
       </section>
 
+      <div className="yt-network-actions" role="group" aria-label="Profile network">
+        <button type="button" className="yt-network-action" onClick={() => openNetworkModal('followers')}>
+          Followers <span className="yt-network-count">{followersCount.toLocaleString()}</span>
+        </button>
+        <button type="button" className="yt-network-action" onClick={() => openNetworkModal('following')}>
+          Following <span className="yt-network-count">{(profile?.followingCount || 0).toLocaleString()}</span>
+        </button>
+      </div>
+
       {/* 3. YouTube Tabs Bar with Underline & In-Channel Search */}
-      <section className="creator-quizzes-section">
+      <section className="creator-quizzes-section qf-navigation-layout">
         <div className="yt-nav-tabs-wrapper">
-          <div className="yt-nav-tabs">
-            <button
-              type="button"
-              className={`yt-nav-tab ${activeTab === 'quizzes' ? 'active' : ''}`}
-              onClick={() => setActiveTab('quizzes')}
-            >
-              <span>{isOwnProfile ? 'Quizzes' : 'Public Quizzes'}</span>
-            </button>
-
-            <button
-              type="button"
-              className={`yt-nav-tab ${activeTab === 'challenges' ? 'active' : ''}`}
-              onClick={() => setActiveTab('challenges')}
-            >
-              <span>Challenges</span>
-            </button>
-
-            <button
-              type="button"
-              className={`yt-nav-tab ${activeTab === 'activity' ? 'active' : ''}`}
-              onClick={() => setActiveTab('activity')}
-            >
-              <span>Recent Activity</span>
-            </button>
-
-            <button
-              type="button"
-              className="yt-nav-tab yt-nav-tab-about"
-              onClick={() => setAboutModalOpen(true)}
-            >
-              <span>About</span>
-            </button>
-          </div>
-
+          {isOwnProfile ? (
+            <WorkspaceSidebarSection title="Creator tools" order={5}>
+              <IconNavigation label="Creator tools" items={creatorToolItems} />
+            </WorkspaceSidebarSection>
+          ) : (
+            <WorkspaceSidebarSection title="Profile actions" order={5}>
+              <IconNavigation label="Profile actions" items={profileActionItems} />
+            </WorkspaceSidebarSection>
+          )}
+          <WorkspaceSidebarSection title="Profile" order={10}><IconNavigation label="Profile sections" selectedId={activeTab} onSelect={id => {
+            setActiveTab(id);
+          }} items={[
+            { id: 'quizzes', label: isOwnProfile ? 'Quizzes' : 'Public Quizzes', icon: <FileQuestion /> },
+            { id: 'challenges', label: 'Challenges', icon: <Trophy /> },
+            { id: 'activity', label: 'Recent Activity', icon: <Activity /> },
+            { id: 'about', label: 'About', icon: <Info /> },
+            { id: 'shop', label: isOwnProfile ? 'My Shop' : 'Shop', icon: <Bookmark /> },
+          ]} /></WorkspaceSidebarSection>
         </div>
 
         {isOwnProfile && activeTab === 'quizzes' && (
-          <FilterSelect label="Quiz visibility" value={quizVisibility} onChange={setQuizVisibility}
-            options={[{ value: 'public', label: 'Public' }, { value: 'private', label: 'Private' }]} />
+          <WorkspaceSidebarSection title="Visibility" order={30}><FilterSelect label="Quiz visibility" value={quizVisibility} onChange={setQuizVisibility}
+            options={[{ value: 'public', label: 'Public' }, { value: 'private', label: 'Private' }]} /></WorkspaceSidebarSection>
         )}
         {profile?.isPrivate && !isFollowing && !isOwnProfile ? (
           <div className="no-items-card private-lock-card">
@@ -774,6 +741,8 @@ export default function PublicProfile() {
             <h3>This Account is Private</h3>
             <p>Follow @{profile.username} to see their quizzes, questions, and learning activity.</p>
           </div>
+        ) : activeTab === 'about' ? null : activeTab === 'shop' ? (
+          <CreatorShop sellerId={profile._id} isOwner={isOwnProfile} />
         ) : (activeTab === 'quizzes' || activeTab === 'challenges') ? (
           activeTab === 'quizzes' && quizVisibility === 'private' && (privateLoading || privateError) ? (
             <p role="status">{privateLoading ? 'Loading private quizzes…' : privateError}</p>
@@ -852,39 +821,11 @@ export default function PublicProfile() {
           /* Recent Activity Tab */
           <div className="profile-activity-container">
             {/* Filter pills */}
-            <div className="profile-activity-filter-bar">
-              <button
-                type="button"
-                className={`activity-filter-pill ${activityFilter === 'all' ? 'active' : ''}`}
-                onClick={() => setActivityFilter('all')}
-              >
-                All Activity <span className="filter-pill-num">({activities.length})</span>
-              </button>
-              <button
-                type="button"
-                className={`activity-filter-pill ${activityFilter === 'attempts' ? 'active' : ''}`}
-                onClick={() => setActivityFilter('attempts')}
-              >
-                <Trophy size={13} />
-                Quizzes Taken <span className="filter-pill-num">({attemptsCount})</span>
-              </button>
-              <button
-                type="button"
-                className={`activity-filter-pill ${activityFilter === 'created' ? 'active' : ''}`}
-                onClick={() => setActivityFilter('created')}
-              >
-                <Sparkles size={13} />
-                Created Quizzes <span className="filter-pill-num">({createdCount})</span>
-              </button>
-              <button
-                type="button"
-                className={`activity-filter-pill ${activityFilter === 'interactions' ? 'active' : ''}`}
-                onClick={() => setActivityFilter('interactions')}
-              >
-                <Heart size={13} />
-                Interactions <span className="filter-pill-num">({interactionsCount})</span>
-              </button>
-            </div>
+            <WorkspaceSidebarSection title="Activity" order={20}><IconNavigation label="Activity categories" selectedId={activityFilter} onSelect={setActivityFilter}
+              items={[{ id: 'all', label: 'All Activity', icon: <Activity /> },
+                { id: 'attempts', label: 'Quizzes Taken', icon: <Trophy /> },
+                { id: 'created', label: 'Created Quizzes', icon: <Sparkles /> },
+                { id: 'interactions', label: 'Interactions', icon: <Heart /> }]} /></WorkspaceSidebarSection>
 
             {filteredActivities.length === 0 ? (
               <EmptyState
@@ -1005,14 +946,42 @@ export default function PublicProfile() {
         )}
       </section>
 
+      <SmallPopup
+        isOpen={linksPopupOpen}
+        title={`${profile.name || profile.username}'s links`}
+        description="Select a link to open it in a new tab."
+        onClose={() => setLinksPopupOpen(false)}
+        className="yt-profile-links-popup"
+        actions={<button type="button" className="yt-links-popup-close" onClick={() => setLinksPopupOpen(false)}>Close</button>}
+      >
+        <div className="yt-about-links-list">
+          {profileLinks.map((link) => (
+            <a
+              key={link.key}
+              href={normalizeUrl(link.url)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="yt-about-link-item"
+            >
+              <span className="yt-about-link-icon-wrap" aria-hidden="true">
+                {getPlatformIcon(link.platform)}
+              </span>
+              <span className="yt-about-link-info">
+                <span className="yt-about-link-title">{link.title}</span>
+                <span className="yt-about-link-url">{link.url.replace(/^https?:\/\//i, '')}</span>
+              </span>
+              <ExternalLink size={14} className="yt-about-link-ext" aria-hidden="true" />
+            </a>
+          ))}
+        </div>
+      </SmallPopup>
+
       {/* 4. YouTube "About / Channel Info" Modal (Matches YouTube Fireship Screenshots 3 & 4) */}
-      {aboutModalOpen && (
-        <div className="yt-about-overlay" onClick={() => setAboutModalOpen(false)}>
+      {activeTab === 'about' && (
+        <section className="profile-about-panel" aria-labelledby="yt-about-title">
           <div
-            className="yt-about-modal"
+            className="profile-about-content"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
             aria-labelledby="yt-about-title"
           >
             {/* Modal Header */}
@@ -1021,7 +990,7 @@ export default function PublicProfile() {
               <button
                 type="button"
                 className="yt-about-close-btn"
-                onClick={() => setAboutModalOpen(false)}
+                onClick={() => setActiveTab('quizzes')}
                 aria-label="Close"
               >
                 <X size={20} />
@@ -1038,46 +1007,28 @@ export default function PublicProfile() {
               </div>
 
               {/* Links Section */}
-              {((Array.isArray(profile.socialLinks) && profile.socialLinks.length > 0) || profile.website) && (
+              {profileLinks.length > 0 && (
                 <div className="yt-about-section">
                   <h3 className="yt-about-section-heading">Links</h3>
                   <div className="yt-about-links-list">
-                    {profile.website && (
+                    {profileLinks.map((link) => (
                       <a
-                        href={normalizeUrl(profile.website)}
+                        key={link.key}
+                        href={normalizeUrl(link.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="yt-about-link-item"
                       >
-                        <div className="yt-about-link-icon-wrap">
-                          <Globe size={18} />
+                        <div className="yt-about-link-icon-wrap" aria-hidden="true">
+                          {getPlatformIcon(link.platform)}
                         </div>
                         <div className="yt-about-link-info">
-                          <span className="yt-about-link-title">Website</span>
-                          <span className="yt-about-link-url">{profile.website.replace(/^https?:\/\//i, '')}</span>
+                          <span className="yt-about-link-title">{link.title}</span>
+                          <span className="yt-about-link-url">{link.url.replace(/^https?:\/\//i, '')}</span>
                         </div>
-                        <ExternalLink size={14} className="yt-about-link-ext" />
+                        <ExternalLink size={14} className="yt-about-link-ext" aria-hidden="true" />
                       </a>
-                    )}
-                    {Array.isArray(profile.socialLinks) &&
-                      profile.socialLinks.map((link, idx) => (
-                        <a
-                          key={idx}
-                          href={normalizeUrl(link.url)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="yt-about-link-item"
-                        >
-                          <div className="yt-about-link-icon-wrap">
-                            {getPlatformIcon(link.platform)}
-                          </div>
-                          <div className="yt-about-link-info">
-                            <span className="yt-about-link-title">{link.platform || 'Link'}</span>
-                            <span className="yt-about-link-url">{link.url.replace(/^https?:\/\//i, '')}</span>
-                          </div>
-                          <ExternalLink size={14} className="yt-about-link-ext" />
-                        </a>
-                      ))}
+                    ))}
                   </div>
                 </div>
               )}
@@ -1154,7 +1105,7 @@ export default function PublicProfile() {
                 <button
                   type="button"
                   className="yt-about-footer-btn yt-about-share-btn"
-                  onClick={() => { setAboutModalOpen(false); setShareProfileOpen(true); }}
+                  onClick={() => { setShareProfileOpen(true); }}
                 >
                   <Share2 size={16} />
                   <span>Share channel</span>
@@ -1171,7 +1122,7 @@ export default function PublicProfile() {
               </div>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Floating Followers / Following Modal Tab */}
@@ -1183,32 +1134,11 @@ export default function PublicProfile() {
           <div
             className="floating-network-modal"
             onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
           >
             <div className="floating-network-header">
-              <div className="floating-network-tabs">
-                <button
-                  type="button"
-                  className={`floating-network-tab-btn ${networkModalType === 'followers' ? 'active' : ''}`}
-                  onClick={() => {
-                    setNetworkModalType('followers');
-                    loadFollowers();
-                  }}
-                >
-                  Followers <span className="network-pill-badge">{followersCount}</span>
-                </button>
-                <button
-                  type="button"
-                  className={`floating-network-tab-btn ${networkModalType === 'following' ? 'active' : ''}`}
-                  onClick={() => {
-                    setNetworkModalType('following');
-                    loadFollowing();
-                  }}
-                >
-                  Following <span className="network-pill-badge">{profile.followingCount || 0}</span>
-                </button>
-              </div>
+              <IconNavigation label="Connections" selectedId={networkModalType}
+                items={[{ id: 'followers', label: 'Followers', icon: <Users />, onSelect: () => { setNetworkModalType('followers'); loadFollowers(); } },
+                  { id: 'following', label: 'Following', icon: <UserCheck />, onSelect: () => { setNetworkModalType('following'); loadFollowing(); } }]} />
               <button
                 type="button"
                 className="btn-floating-close"

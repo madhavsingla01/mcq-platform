@@ -1,0 +1,12 @@
+.shared-message-card { display: block; inline-size: min(320px, 100%); overflow: hidden; text-decoration: none; color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-container); background: var(--color-surface); }
+.shared-message-banner { aspect-ratio: 16 / 8; position: relative; display: grid; place-items: center; background: var(--color-surface-alt); color: var(--color-primary); }
+.shared-message-banner > img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.shared-message-banner > span { position: absolute; inset-inline-start: 10px; inset-block-end: 10px; display: flex; align-items: center; gap: 4px; background: var(--color-surface); color: var(--color-text); padding: 4px 8px; border-radius: var(--radius-control); font-size: .75rem; }
+.shared-message-caption { display: flex; gap: 10px; padding: 12px; border-block-start: 1px solid var(--color-border); }
+.shared-message-caption > img { inline-size: 36px; block-size: 36px; border-radius: var(--radius-control); object-fit: cover; }
+.shared-message-caption > div { min-inline-size: 0; }
+.shared-message-caption strong, .shared-message-caption small { display: block; overflow-wrap: anywhere; }
+.shared-message-caption small { color: var(--color-text-secondary); margin-block-start: 3px; }
+.shared-message-caption p { margin: 8px 0 0; font-size: .875rem; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.shared-message-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .shared-message-card:hover { border-color: var(--color-primary); } }

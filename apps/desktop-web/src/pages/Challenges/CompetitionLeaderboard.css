@@ -23,7 +23,7 @@
   padding: 8px 12px;
   min-height: 38px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface-alt);
 }
 .contest-action:hover { border-color: var(--color-primary); }
@@ -50,7 +50,7 @@
   place-items: center;
   width: 54px;
   height: 54px;
-  border-radius: 12px;
+  border-radius: var(--radius-container);
   border: 1px solid var(--color-primary);
   background: var(--color-surface);
   color: var(--color-primary);
@@ -68,7 +68,7 @@
   display: inline-block;
   padding: 2px 7px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   color: var(--color-text);
   font-size: .75rem;
@@ -115,7 +115,7 @@
   flex-direction: column-reverse;
   padding: 8px 2px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: var(--color-surface-alt);
 }
 .contest-countdown dt { color: var(--color-text-secondary); font-size: .75rem; }
@@ -126,11 +126,11 @@
   gap: 8px;
   padding: 12px 14px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   color: var(--color-text);
   background: var(--color-surface);
 }
-.contest-error svg { color: var(--color-danger, #ff8585); flex: none; }
+.contest-error svg { color: var(--color-danger); flex: none; }
 
 .contest-stats, .contest-podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .contest-stats > div { padding: 12px 16px; }
@@ -191,11 +191,11 @@
   overflow: auto;
   padding: 0;
   border: 1px solid var(--color-border-strong);
-  border-radius: 14px;
+  border-radius: var(--radius-container);
   background: var(--color-bg);
   color: var(--color-text);
 }
-.contest-modal::backdrop { background: #000a; backdrop-filter: blur(6px); }
+.contest-modal::backdrop { background: var(--color-surface); backdrop-filter: blur(6px); }
 .contest-modal-content { padding: 14px; }
 .contest-modal-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 

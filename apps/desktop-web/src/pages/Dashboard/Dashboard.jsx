@@ -1,7 +1,10 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import { rankSearchResults } from '../../components/search/rankSearchResults';
 import { usePageSearch } from '../../components/search/PageSearchContext';
+import { sortedCopy } from '../../utils/sortedCopy';
 import { useEffect, useState, useCallback, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Clock,
   FileText,
@@ -14,10 +17,7 @@ import {
   Play,
   RotateCcw,
   CheckCircle2,
-  Lock,
-  Globe,
   SlidersHorizontal,
-  Layers3,
   Edit3,
   Copy,
   Trash2,
@@ -112,6 +112,16 @@ export default function Dashboard() {
       setError('Failed to load dashboard data. Please try again.');
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const handleDismissAttempt = useCallback(async (attemptId) => {
+    try {
+      await api.patch(`/attempts/${attemptId}/dismiss-from-continue`);
+      setActiveAttempts((current) => current.filter((attempt) => attempt._id !== attemptId));
+      toast.success('Removed from Continue Solving. Your attempt progress is saved.');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to remove attempt from Continue Solving.');
     }
   }, []);
 
@@ -225,7 +235,7 @@ export default function Dashboard() {
   }, [quizzes, filterType, searchQuery, sortBy]);
 
   const filteredDrafts = useMemo(() => {
-    const sortedDrafts = [...drafts].sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
+    const sortedDrafts = sortedCopy(drafts, (a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt));
     return rankSearchResults(sortedDrafts, searchQuery, quizSearchFields);
   }, [drafts, searchQuery]);
 
@@ -264,101 +274,62 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="mini-dash-shell">
-      {!error && activeAttempts.length > 0 && (
-        <section className="mini-section">
-          <div className="mini-section-header">
-            <div className="section-title-wrap">
-              <Clock size={16} className="section-title-icon text-orange" />
-              <h2 className="section-title">Continue Solving</h2>
-              <span className="section-count-badge">{activeAttempts.length}</span>
-            </div>
-          </div>
-
-
-          <div className="mini-progress-grid">
-            {activeAttempts.map((attempt) => (
-              <QuizCard
-                key={attempt._id}
-                variant="attempt"
-                attempt={attempt}
-                onResume={(quizId) => navigate(`/quiz/${quizId}`)}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
+    <div className="mini-dash-shell qf-navigation-layout">
       {/* â”€â”€ MAIN CONTENT TABS (My Quizzes & Saved Bookmarks) â”€â”€ */}
       <section className="mini-section">
+        <header className="workspace-board-heading">
+          <div className={activeTab === 'attempts' ? 'section-title-wrap' : undefined}>
+            <h2>
+              {activeTab === 'attempts'
+                ? 'Continue Solving'
+                : activeTab === 'drafts'
+                  ? 'Drafts'
+                  : activeTab === 'bookmarks'
+                    ? 'Saved bookmarks'
+                    : 'My quizzes'}
+            </h2>
+            {activeTab === 'attempts' && (
+              <span className="section-count-badge">{activeAttempts.length}</span>
+            )}
+          </div>
+        </header>
         {/* Navigation Tab Bar */}
         <div className="mini-tabs-bar">
-          <div className="tabs-left">
-            <button
-              type="button"
-              className={`main-tab-btn icon-name-segment ${activeTab === 'quizzes' ? 'active' : ''}`}
-              aria-label="My Quizzes"
-              title="My Quizzes"
-              onClick={() => setActiveTab('quizzes')}
-            >
-              <FileText size={18} aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              className={`main-tab-btn icon-name-segment ${activeTab === 'drafts' ? 'active' : ''}`}
-              aria-label="Drafts"
-              title="Drafts"
-              onClick={() => setActiveTab('drafts')}
-            >
-              <Edit3 size={18} className="tab-draft-icon" aria-hidden="true" />
-            </button>
-
-            <button
-              type="button"
-              className={`main-tab-btn icon-name-segment ${activeTab === 'bookmarks' ? 'active' : ''}`}
-              aria-label="Saved Bookmarks"
-              title="Saved Bookmarks"
-              onClick={() => setActiveTab('bookmarks')}
-            >
-              <Bookmark size={18} className="tab-bookmark-icon" aria-hidden="true" />
-            </button>
-          </div>
+          <WorkspaceSidebarSection title="Quiz management" order={5}>
+            <IconNavigation label="Quiz management" items={[
+              { id: 'manage-quizzes', label: 'Manage all', icon: <FileText />, to: '/my-quizzes' },
+              { id: 'question-bank', label: 'Question bank', icon: <HelpCircle />, to: '/question-bank' },
+            ]} />
+          </WorkspaceSidebarSection>
+          <WorkspaceSidebarSection title="Library" order={10}><IconNavigation label="Dashboard sections" selectedId={activeTab} onSelect={setActiveTab}
+            items={[{ id: 'attempts', label: 'Continue Solving', icon: <Clock /> },
+              { id: 'quizzes', label: 'My Quizzes', icon: <FileText /> },
+              { id: 'drafts', label: 'Drafts', icon: <Edit3 /> },
+              { id: 'bookmarks', label: 'Saved Bookmarks', icon: <Bookmark /> }]} /></WorkspaceSidebarSection>
 
           {/* Controls on the Right (Filters & Sorting for My Quizzes) */}
           {activeTab === 'quizzes' && (
             <div className="tabs-right-controls">
-              <div className="filter-pill-group">
-                <button
-                  type="button"
-                  className={`pill-btn icon-name-segment ${filterType === 'all' ? 'active' : ''}`}
-                  aria-label="All quizzes"
-                  title="All quizzes"
-                  onClick={() => setFilterType('all')}
-                >
-                  <Layers3 size={15} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={`pill-btn icon-name-segment ${filterType === 'public' ? 'active' : ''}`}
-                  aria-label="Public quizzes"
-                  title="Public quizzes"
-                  onClick={() => setFilterType('public')}
-                >
-                  <Globe size={15} aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className={`pill-btn icon-name-segment ${filterType === 'private' ? 'active' : ''}`}
-                  aria-label="Private quizzes"
-                  title="Private quizzes"
-                  onClick={() => setFilterType('private')}
-                >
-                  <Lock size={15} aria-hidden="true" />
-                </button>
-              </div>
+              <WorkspaceSidebarSection title="Visibility" order={20}>
+                <div className="mini-sort-wrap">
+                  <CustomSelect
+                    value={filterType}
+                    onChange={setFilterType}
+                    className="mini-sort-custom-select"
+                    dropdownClassName="mini-sort-dropdown"
+                    ariaLabel="Visibility"
+                    size="sm"
+                    portal
+                    options={[
+                      { value: 'all', label: 'All quizzes' },
+                      { value: 'public', label: 'Public quizzes' },
+                      { value: 'private', label: 'Private quizzes' },
+                    ]}
+                  />
+                </div>
+              </WorkspaceSidebarSection>
 
-              <div className="mini-sort-wrap">
+              <WorkspaceSidebarSection title="Sort quizzes" order={30}><div className="mini-sort-wrap">
                 <SlidersHorizontal size={13} className="sort-icon" />
                 <CustomSelect
                   value={sortBy}
@@ -375,11 +346,42 @@ export default function Dashboard() {
                     { value: 'title', label: 'Alphabetical (A-Z)' },
                   ]}
                 />
-              </div>
+              </div></WorkspaceSidebarSection>
             </div>
           )}
 
         </div>
+
+        {activeTab === 'attempts' && (
+          <div className="tab-pane-content">
+            {error ? (
+              <EmptyState
+                icon={<Clock size={24} />}
+                title="Continue Solving is unavailable"
+                description={error}
+                action={{ label: 'Retry', onClick: fetchDashboardData }}
+              />
+            ) : activeAttempts.length === 0 ? (
+              <EmptyState
+                icon={<Clock size={24} />}
+                title="No attempts in progress"
+                description="Quizzes you start but don't finish will appear here so you can pick up where you left off."
+              />
+            ) : (
+              <div className="mini-progress-grid">
+                {activeAttempts.map((attempt) => (
+                  <QuizCard
+                    key={attempt._id}
+                    variant="attempt"
+                    attempt={attempt}
+                    onResume={(quizId) => navigate(`/quiz/${quizId}`)}
+                    onDismissFromContinue={handleDismissAttempt}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* â”€â”€ TAB 1: MY QUIZZES â”€â”€ */}
         {activeTab === 'quizzes' && (

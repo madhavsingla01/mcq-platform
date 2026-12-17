@@ -1,5 +1,6 @@
+import IconNavigation from '../../../components/ui/IconNavigation';
 import { rankSearchResults } from '../../../components/search/rankSearchResults';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   User,
@@ -10,11 +11,8 @@ import {
   Palette,
   History,
   HelpCircle,
-  ChevronRight,
-  ExternalLink,
   MessageSquare,
 } from 'lucide-react';
-import { SettingsInfo } from './SettingsSection';
 
 export const SETTINGS_CATEGORIES = [
   {
@@ -31,7 +29,7 @@ export const SETTINGS_CATEGORIES = [
     shortTitle: 'Privacy',
     icon: Shield,
     description: 'Public/private profile, sessions & security controls',
-    searchTerms: ['visibility', 'private', 'public', 'login', 'sessions'],
+    searchTerms: ['visibility', 'private', 'public', 'login', 'sessions', 'blocked accounts', 'unblock'],
   },
   {
     id: 'notifications',
@@ -96,7 +94,6 @@ export function searchSettingsCategories(query) {
 
 export function SettingsSidebar({
   activeCategory,
-  onSelectCategory,
   user,
   searchQuery = '',
 }) {
@@ -106,88 +103,15 @@ export function SettingsSidebar({
     return searchSettingsCategories(searchQuery);
   }, [searchQuery]);
 
-  return (
-    <aside className="settings-stacked-sidebar-card">
-      {/* Top Title & User Capsule */}
-      <div className="settings-sidebar-header">
-        <div className="settings-panel-title-row">
-          <h2 className="settings-sidebar-heading">Categories</h2>
-          <SettingsInfo text="Manage your account and platform preferences." />
-        </div>
-      </div>
-
-      {/* User Micro Profile Card */}
-      <div className="settings-sidebar-user-card">
-        <div className="settings-sidebar-avatar-wrap">
-          {user?.avatar ? (
-            <img
-              src={user.avatar}
-              alt={user.name || 'User'}
-              className="settings-sidebar-avatar-img"
-              loading="lazy"
-              decoding="async"
-              width="40"
-              height="40"
-            />
-          ) : (
-            <span className="settings-sidebar-avatar-initial">{avatarLetter}</span>
-          )}
-        </div>
-        <div className="settings-sidebar-user-details">
-          <strong className="settings-sidebar-user-name">{user?.name || 'QuizFocus User'}</strong>
-          <span className="settings-sidebar-user-meta">
-            {user?.username ? `@${user.username}` : user?.email}
-          </span>
-        </div>
-        {user?.username && (
-          <Link
-            to={`/@${user.username}`}
-            className="settings-sidebar-profile-link"
-            title="View Public Profile"
-          >
-            <ExternalLink size={13} />
-          </Link>
-        )}
-      </div>
-
-      <nav className="settings-sidebar-nav" aria-label="Settings categories">
-        {filteredCategories.length === 0 ? (
-          <div className="p-4 text-center text-xs text-gray-500">
-            No matching settings
-          </div>
-        ) : (
-          filteredCategories.map((cat) => {
-            const Icon = cat.icon;
-            const isActive = activeCategory === cat.id;
-
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                className={`settings-nav-item ${isActive ? 'active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => onSelectCategory(cat.id)}
-              >
-                <span className="settings-nav-item-number" aria-hidden="true">{String(SETTINGS_CATEGORIES.indexOf(cat) + 1).padStart(2, '0')}</span>
-                <div className="settings-nav-item-icon-box">
-                  <Icon size={17} />
-                </div>
-                <div className="settings-nav-item-text">
-                  <span className="settings-nav-item-title">{cat.title}</span>
-                </div>
-                <ChevronRight size={14} className="settings-nav-chevron" />
-              </button>
-            );
-          })
-        )}
-      </nav>
-
-      {/* Footer Meta */}
-      <div className="settings-sidebar-footer">
-        <span>QuizFocus v1.2.0 • 2026</span>
-      </div>
-    </aside>
-  );
+  return <aside className="settings-stacked-sidebar-card settings-icon-sidebar">
+    {user?.username && <Link to={`/@${user.username}`} className="settings-icon-profile"
+      title={user.name || user.username} aria-label="View public profile">
+      {user.avatar ? <img src={user.avatar} alt="" /> : <span>{avatarLetter}</span>}
+    </Link>}
+    {filteredCategories.length === 0 ? <p role="status">No matching settings</p> :
+      <IconNavigation label="Settings categories" selectedId={activeCategory}
+        items={filteredCategories.map(cat => ({ id: cat.id, label: cat.title, to: `/settings/${cat.id}`, icon: <cat.icon /> }))} />}
+  </aside>;
 }
 
 export default SettingsSidebar;

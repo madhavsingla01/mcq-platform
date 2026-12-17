@@ -1,3 +1,4 @@
+import { applyTheme, resolveTheme } from '../design-system/utils/applyTheme';
 import { create } from 'zustand';
 
 const UI_PREFS_KEY = 'mcq.ui.preferences.v1';
@@ -24,8 +25,14 @@ const savePrefs = (prefs) => {
 };
 
 const savedPrefs = loadPrefs();
+const panelWidth = (value, fallback, min, max) => typeof value === 'number' && Number.isFinite(value)
+  ? Math.round(Math.min(max, Math.max(min, value))) : fallback;
 
 const persistableKeys = [
+  'workspaceSidebarCollapsed',
+  'workspaceSidebarWidth',
+  'appSidebarExpanded',
+  'appSidebarWidth',
   'sidebarCollapsed',
   'sidebarWidth',
   'contentDensity',
@@ -44,30 +51,34 @@ const persistState = (state) => {
 
 const UI_THEME_KEY = 'theme';
 
+const VALID_THEMES = ['black', 'light', 'midnight', 'high-contrast', 'system', 'dark', 'oled'];
+
+const normalizeTheme = (theme) => {
+  if (!theme) return 'black';
+  if (theme === 'dark' || theme === 'oled') return 'black';
+  return theme;
+};
+
 const getInitialTheme = () => {
-  if (!isBrowser) return 'dark';
+  if (!isBrowser) return 'black';
   try {
     const saved = localStorage.getItem(UI_THEME_KEY);
-    if (saved && (saved === 'dark' || saved === 'light' || saved === 'oled')) return saved;
-    return 'dark';
+    if (saved && VALID_THEMES.includes(saved)) return normalizeTheme(saved);
+    return 'black';
   } catch {
-    return 'dark';
+    return 'black';
   }
 };
 
 const applyThemeToDOM = (theme) => {
   if (!isBrowser) return;
-  document.documentElement.setAttribute('data-theme', theme);
-  if (theme === 'dark' || theme === 'oled') {
-    document.documentElement.classList.add('dark');
-    if (theme === 'oled') {
-      document.documentElement.classList.add('oled');
-    } else {
-      document.documentElement.classList.remove('oled');
-    }
-  } else {
-    document.documentElement.classList.remove('dark', 'oled');
-  }
+  const normalized = normalizeTheme(theme);
+  const resolved = normalized === 'system'
+    ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'black' : 'light')
+    : normalized;
+  document.documentElement.dataset.themePreference = normalized;
+  // The provider owns the palette once mounted, including previews/overrides.
+  if (document.documentElement.dataset.themeManaged !== 'true') applyTheme(resolveTheme(resolved));
 };
 
 // Immediately apply theme on initial load
@@ -78,18 +89,19 @@ export const useUIStore = create((set, get) => ({
   theme: getInitialTheme(),
 
   setTheme: (theme) => {
-    if (theme !== 'dark' && theme !== 'light' && theme !== 'oled') return;
+    if (!VALID_THEMES.includes(theme)) return;
+    const normalized = normalizeTheme(theme);
     if (isBrowser) {
       try {
-        localStorage.setItem(UI_THEME_KEY, theme);
+        localStorage.setItem(UI_THEME_KEY, normalized);
       } catch {}
     }
-    applyThemeToDOM(theme);
-    set({ theme });
+    applyThemeToDOM(normalized);
+    set({ theme: normalized });
   },
 
   toggleTheme: () => {
-    const next = get().theme === 'dark' ? 'light' : 'dark';
+    const next = normalizeTheme(get().theme) === 'black' ? 'light' : 'black';
     if (isBrowser) {
       try {
         localStorage.setItem(UI_THEME_KEY, next);
@@ -103,6 +115,26 @@ export const useUIStore = create((set, get) => ({
   sidebarCollapsed: savedPrefs.sidebarCollapsed ?? false,
   sidebarWidth: savedPrefs.sidebarWidth ?? 320,
   sidebarOpen: false, // mobile sidebar toggle
+  workspaceSidebarCollapsed: savedPrefs.workspaceSidebarCollapsed === true,
+  workspaceSidebarWidth: panelWidth(savedPrefs.workspaceSidebarWidth, 232, 200, 400),
+  appSidebarExpanded: savedPrefs.appSidebarExpanded === true,
+  appSidebarWidth: panelWidth(savedPrefs.appSidebarWidth, 216, 200, 320),
+  setAppSidebarExpanded: (expanded) => {
+    set({ appSidebarExpanded: expanded === true });
+    persistState(get());
+  },
+  setAppSidebarWidth: (width, persist = true) => {
+    set({ appSidebarWidth: panelWidth(width, 216, 200, 320) });
+    if (persist) persistState(get());
+  },
+  setWorkspaceSidebarWidth: (width, persist = true) => {
+    set({ workspaceSidebarWidth: panelWidth(width, 232, 200, 400) });
+    if (persist) persistState(get());
+  },
+  setWorkspaceSidebarCollapsed: (collapsed) => {
+    set({ workspaceSidebarCollapsed: collapsed === true });
+    persistState(get());
+  },
 
   // Focus Mode
   focusMode: false,

@@ -1,10 +1,18 @@
   .r-shell {
-    max-width: 860px;
-    margin: 0 auto;
+    max-inline-size: 960px;
+    margin-inline: auto;
     padding: 24px 16px 48px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 32px;
+  }
+
+  .r-page-title {
+    margin: 0;
+    color: var(--color-text);
+    font-size: clamp(20px, 3vw, 26px);
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
 
   /* â”€â”€ Hero â”€â”€ */
@@ -12,10 +20,10 @@
     background:
       radial-gradient(circle at 20% 30%, var(--color-primary-light), transparent 50%),
       radial-gradient(circle at 80% 70%, color-mix(in srgb, var(--color-primary) 5%, transparent), transparent 50%),
-      rgba(18, 18, 20, 0.85);
+      var(--color-modal-backdrop);
     backdrop-filter: var(--material-blur);
     -webkit-backdrop-filter: var(--material-blur);
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--color-border);
     box-shadow: var(--material-card-shadow);
     border-radius: var(--radius-2xl, 24px);
     corner-shape: squircle;
@@ -86,17 +94,17 @@
     corner-shape: squircle;
   }
 
-  .r-tag--success { background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.3); color: var(--color-success, #22C55E); }
-  .r-tag--danger { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); color: var(--color-danger, #EF4444); }
-  .r-tag--muted { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08); color: var(--color-text-muted); }
+  .r-tag--success { background: var(--color-success-light); border: 1px solid var(--color-success-light); color: var(--color-success); }
+  .r-tag--danger { background: var(--color-danger-light); border: 1px solid var(--color-danger-light); color: var(--color-danger); }
+  .r-tag--muted { background: var(--color-border); border: 1px solid var(--color-border); color: var(--color-text-muted); }
 
   .r-hero-badges { display: flex; gap: 8px; }
 
   /* â”€â”€ Stats Strip â”€â”€ */
   .r-stats-strip {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
   }
 
   .r-stat {
@@ -106,8 +114,9 @@
     padding: 16px;
     border-radius: var(--radius-container, 14px);
     corner-shape: squircle;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.09);
+    background: var(--color-surface-hover);
+    border: 1px solid var(--color-border);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
     transition: transform var(--duration-tap) var(--ease-out), border-color 150ms ease;
   }
@@ -131,18 +140,28 @@
   .r-stat span { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-text-muted); }
 
   /* â”€â”€ Section â”€â”€ */
+  .r-section {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl, 24px);
+    background: var(--color-surface);
+  }
+
   .r-section-title {
     font-size: 16px;
     font-weight: 700;
     letter-spacing: -0.02em;
-    margin: 0 0 14px;
+    margin: 0;
     color: var(--color-text);
   }
 
   /* â”€â”€ Timeline â”€â”€ */
   .r-timeline {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     flex-wrap: wrap;
   }
 
@@ -151,8 +170,8 @@
     height: 36px;
     border-radius: var(--radius-control, 8px);
     corner-shape: squircle;
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-hover);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -171,16 +190,17 @@
   @media (hover: hover) and (pointer: fine) {
     .r-pill:hover {
       transform: translateY(-2px);
+      /* theme-token-ignore: shadow elevation */
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
   }
 
-  .r-pill--correct { background: rgba(34, 197, 94, 0.12); border-color: rgba(34, 197, 94, 0.35); color: var(--color-success, #22C55E); }
-  .r-pill--wrong { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.35); color: var(--color-danger, #EF4444); }
+  .r-pill--correct { background: var(--color-success-light); border-color: var(--color-success-light); color: var(--color-success); }
+  .r-pill--wrong { background: var(--color-danger-light); border-color: var(--color-danger-light); color: var(--color-danger); }
   .r-pill--skipped { background: var(--color-surface-alt); color: var(--color-text-muted); }
 
   /* ── Review Accordion ── */
-  .r-review-list { display: flex; flex-direction: column; gap: 6px; }
+  .r-review-list { display: flex; flex-direction: column; gap: 10px; }
 
   .r-review {
     border: 1px solid var(--color-border);
@@ -191,7 +211,8 @@
     transition: box-shadow 0.2s var(--ease-out);
   }
 
-  .r-review--open { box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
+  /* theme-token-ignore: shadow elevation */
+  .r-review--open { /* theme-token-ignore: shadow elevation */ box-shadow: 0 4px 20px rgba(0,0,0,0.06); }
 
   .r-review-header {
     display: flex;
@@ -225,8 +246,8 @@
     flex-shrink: 0;
   }
 
-  .r-review-indicator--correct { background: rgba(34, 197, 94, 0.12); color: var(--color-success, #22C55E); }
-  .r-review-indicator--wrong { background: rgba(239, 68, 68, 0.12); color: var(--color-danger, #EF4444); }
+  .r-review-indicator--correct { background: var(--color-success-light); color: var(--color-success); }
+  .r-review-indicator--wrong { background: var(--color-danger-light); color: var(--color-danger); }
   .r-review-indicator--skipped { background: var(--color-surface-alt); color: var(--color-text-muted); }
 
   .r-review-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
@@ -267,8 +288,8 @@
     background: var(--color-surface-alt);
   }
 
-  .r-opt--correct { border-color: rgba(34, 197, 94, 0.3); background: rgba(34, 197, 94, 0.06); }
-  .r-opt--wrong { border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.06); }
+  .r-opt--correct { border-color: var(--color-success-light); background: var(--color-success-light); }
+  .r-opt--wrong { border-color: var(--color-danger-light); background: var(--color-danger-light); }
 
   .r-opt-label {
     width: 36px;
@@ -291,14 +312,14 @@
     text-transform: uppercase;
     letter-spacing: 0.06em;
     padding: 2px 8px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     corner-shape: squircle;
-    background: rgba(34, 197, 94, 0.1);
-    color: var(--color-success, #22C55E);
+    background: var(--color-success-light);
+    color: var(--color-success);
     white-space: nowrap;
   }
 
-  .r-opt-badge--wrong { background: rgba(239, 68, 68, 0.1); color: var(--color-danger, #EF4444); }
+  .r-opt-badge--wrong { background: var(--color-danger-light); color: var(--color-danger); }
 
   .r-explanation {
     margin-top: 14px;
@@ -322,6 +343,8 @@
 
   /* â”€â”€ Responsive â”€â”€ */
   @media (max-width: 768px) {
+    .r-shell { gap: 24px; padding: 20px 4px 40px; }
+    .r-section { padding: 18px; }
     .r-hero-content { flex-direction: column; text-align: center; }
     .r-hero-summary { justify-content: center; }
     .r-hero-badges { justify-content: center; }
@@ -343,9 +366,21 @@
   padding: 16px 20px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: 12px;
+  border-radius: var(--radius-container);
 }
 .r-contest-summary h2 { margin: 0 0 12px; font-size: 1rem; }
 .r-contest-summary dl { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 0; }
 .r-contest-summary dt, .r-review-empty { color: var(--color-text-secondary); }
 .r-contest-summary dd { margin: 2px 0 0; font-weight: 600; }
+.result-sidebar-summary { display: grid; gap: var(--space-3); margin: 0; font-size: var(--font-size-sm); }
+.result-sidebar-summary > div { display: flex; justify-content: space-between; gap: var(--space-3); }
+.result-sidebar-summary dt { color: var(--color-text-secondary); }
+.result-sidebar-summary dd { margin: 0; font-weight: 600; }
+.r-review-restricted { align-items: center; text-align: center; }
+.r-review-restricted > svg { color: var(--color-text-secondary); }
+.r-review-restricted > p { max-inline-size: 440px; margin: 0; color: var(--color-text-secondary); }
+@container board (inline-size < 640px) {
+  .r-hero-content { flex-direction: column; align-items: stretch; }
+  .r-hero .score-ring-wrap { align-self: center; }
+  .r-stats-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

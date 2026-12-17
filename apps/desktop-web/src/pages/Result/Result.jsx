@@ -1,6 +1,8 @@
 import AccessibleMedia from '../../components/media/AccessibleMedia';
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle, Percent, Timer, Zap, ChevronDown, EyeOff, RotateCcw, LayoutDashboard, Shield, Trophy, Lock } from 'lucide-react';
 import { usePageSearch } from '../../components/search/PageSearchContext';
 import api from '../../api/axios';
@@ -21,6 +23,19 @@ const SCORE_TIERS = [
   { min: 50, label: 'Good Work', color: 'var(--color-primary)' },
   { min: 0, label: 'Keep Practicing', color: 'var(--color-primary)' },
 ];
+
+const RESULT_PAGES = {
+  overview: 'Overview',
+  performance: 'Performance summary',
+  timeline: 'Question timeline',
+  review: 'Review answers',
+};
+const LEGACY_RESULT_HASH_PAGES = {
+  '#result-overview': 'overview',
+  '#result-performance': 'performance',
+  '#result-timeline': 'timeline',
+  '#result-review': 'review',
+};
 
 function getScoreTier(pct) {
   return SCORE_TIERS.find((t) => pct >= t.min) || SCORE_TIERS[SCORE_TIERS.length - 1];
@@ -62,9 +77,11 @@ function ScoreRing({ percentage, size = 160, strokeWidth = 10 }) {
   );
 }
 
-export default function Result() {
+export default function Result({ page = 'overview' }) {
   const { attemptId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { query: searchQuery } = usePageSearch();
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState(null);
@@ -74,7 +91,20 @@ export default function Result() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const reviewRefs = useRef({});
   const headingRef = useRef(null);
-  useEffect(() => { if (!loading) headingRef.current?.focus(); }, [loading, attemptId]);
+  const requestedQuestion = Number.parseInt(searchParams.get('question') || '', 10) - 1;
+
+  useEffect(() => {
+    if (!location.hash || !LEGACY_RESULT_HASH_PAGES[location.hash]) return;
+    const legacyPage = LEGACY_RESULT_HASH_PAGES[location.hash];
+    const target = legacyPage === 'overview'
+      ? `/result/${attemptId}`
+      : `/result/${attemptId}/${legacyPage}`;
+    navigate(target, { replace: true });
+  }, [attemptId, location.hash, navigate]);
+
+  useEffect(() => {
+    if (!loading) headingRef.current?.focus();
+  }, [loading, attemptId, page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -109,20 +139,43 @@ export default function Result() {
     return () => clearTimeout(timer);
   }, [resultData, refreshDeadline]);
 
-  const reviewItems = useMemo(() => {
+  const allReviewItems = useMemo(() => {
     if (!resultData) return [];
     const questionMap = new Map((resultData.questions || []).map((q) => [String(q._id), q]));
-    const query = searchQuery.trim().toLowerCase();
     return (resultData.attempt.answers || [])
       .flatMap((answer, index) => {
         const question = questionMap.get(String(answer.questionId));
         if (!question) return [];
-        const fields = [`Question ${index + 1}`, question.questionText, ...mediaSearchText(question),
-          ...(question.options || []).flatMap(option => [option.text, ...mediaSearchText(option)])];
-        return !query || fields.some(value => typeof value === 'string' && value.toLowerCase().includes(query))
-          ? [{ answer, question, index }] : [];
+        return [{ answer, question, index }];
       });
-  }, [resultData, searchQuery]);
+  }, [resultData]);
+
+  const reviewItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    if (!query) return allReviewItems;
+    return allReviewItems.filter(({ question, index }) => {
+      const fields = [`Question ${index + 1}`, question.questionText, ...mediaSearchText(question),
+        ...(question.options || []).flatMap(option => [option.text, ...mediaSearchText(option)])];
+      return fields.some(value => typeof value === 'string' && value.toLowerCase().includes(query));
+    });
+  }, [allReviewItems, searchQuery]);
+
+  const expandedQuestionIndex = page === 'review' && Number.isInteger(requestedQuestion) &&
+    allReviewItems.some(({ index }) => index === requestedQuestion)
+    ? requestedQuestion
+    : null;
+
+  useEffect(() => {
+    setExpandedQ(expandedQuestionIndex);
+  }, [attemptId, expandedQuestionIndex]);
+
+  useEffect(() => {
+    if (page !== 'review' || expandedQ === null) return undefined;
+    const frame = requestAnimationFrame(() => {
+      reviewRefs.current[expandedQ]?.scrollIntoView({ behavior: 'auto', block: 'center' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [page, expandedQ]);
 
   if (loading || (!resultData && !error)) {
     return <div style={{ display: 'flex', justifyContent: 'center', padding: '72px 0' }}><Spinner size={40} /></div>;
@@ -165,17 +218,24 @@ export default function Result() {
   const isReviewAllowed = !isQuarantined && (resultData.allowReview ?? (attempt.quizId?.settings?.allowReview !== false));
   const isExplanationAllowed = !isQuarantined && (resultData.showExplanation ?? (attempt.quizId?.settings?.showExplanation !== false));
 
-  const scrollToReview = (idx) => {
-    setExpandedQ(idx);
-    setTimeout(() => {
-      reviewRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 100);
-  };
-
   return (
     <div className="r-shell">
+      <WorkspaceSidebarSection title="Result navigation" order={10}><IconNavigation label="Result navigation" selectedId={page} items={[
+        { id: 'overview', to: `/result/${attemptId}`, label: 'Overview', icon: <LayoutDashboard /> },
+        { id: 'performance', to: `/result/${attemptId}/performance`, label: 'Performance summary', icon: <Percent /> },
+        ...(isReviewAllowed && allReviewItems.length ? [
+          { id: 'timeline', to: `/result/${attemptId}/timeline`, label: 'Question timeline', icon: <Timer /> },
+          { id: 'review', to: `/result/${attemptId}/review`, label: 'Review answers', icon: <CheckCircle /> },
+        ] : []),
+      ]} /></WorkspaceSidebarSection>
+      <WorkspaceSidebarSection title="This attempt" order={20}><dl className="result-sidebar-summary">
+        <div><dt>Score</dt><dd>{isQuarantined ? 'Sealed' : `${attempt.score ?? correctCount}/${attempt.totalMarks ?? totalQuestions}`}</dd></div>
+        <div><dt>Accuracy</dt><dd>{isQuarantined ? 'Sealed' : `${attempt.percentage ?? 0}%`}</dd></div>
+        <div><dt>Time</dt><dd>{formatDurationMs(totalTimeMs)}</dd></div>
+      </dl></WorkspaceSidebarSection>
+      <h2 ref={headingRef} tabIndex={-1} className="r-page-title">{RESULT_PAGES[page] || RESULT_PAGES.overview}</h2>
         {/* Sealed Submission Quarantine Banner */}
-        {isQuarantined && (
+        {page === 'overview' && isQuarantined && (
           <div
             className="r-quarantine-banner"
             style={{
@@ -217,7 +277,7 @@ export default function Result() {
         )}
 
         {/* ── Hero Section ── */}
-        <div className="r-hero">
+        {page === 'overview' && <div className="r-hero">
           <div className="r-hero-content">
             {isQuarantined ? (
               <div
@@ -243,7 +303,7 @@ export default function Result() {
               <ScoreRing percentage={attempt.percentage ?? 0} />
             )}
             <div className="r-hero-text">
-              <h2 ref={headingRef} tabIndex={-1} className="r-hero-label">{isQuarantined ? 'Submission Sealed' : tier.label}</h2>
+              <h3 className="r-hero-label">{isQuarantined ? 'Submission Sealed' : tier.label}</h3>
               <p className="r-hero-title">{attempt.quizId?.title || (isChallenge ? 'Competitive Contest' : 'Quiz')}</p>
               {!isQuarantined ? (
                 <div className="r-hero-summary">
@@ -263,10 +323,10 @@ export default function Result() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* ── Stats Strip ── */}
-        <div className="r-stats-strip">
+        {page === 'performance' && <div className="r-stats-strip">
           <div className="r-stat">
             <span className="r-stat-icon">{isQuarantined ? <Lock size={18} /> : <CheckCircle size={18} />}</span>
             <div><strong>{isQuarantined ? 'Sealed' : `${correctCount}/${attempt.totalQuestions}`}</strong><span>Score</span></div>
@@ -283,9 +343,9 @@ export default function Result() {
             <span className="r-stat-icon"><Zap size={18} /></span>
             <div><strong>{formatDurationMs(avgTimeMs)}</strong><span>Avg / Question</span></div>
           </div>
-        </div>
+        </div>}
 
-        {isChallenge && (
+        {page === 'performance' && isChallenge && (
           <section className="r-contest-summary" aria-labelledby="contest-submission-heading">
             <h2 id="contest-submission-heading">Submission details</h2>
             <dl>
@@ -297,35 +357,44 @@ export default function Result() {
           </section>
         )}
 
-        {/* â”€â”€ Question Timeline â”€â”€ */}
-        {isReviewAllowed && reviewItems.length > 0 ? (
-          <div className="r-section">
-            <h2 className="r-section-title">Question Timeline</h2>
-            <div className="r-timeline">
-              {reviewItems.map(({ answer, index: idx }) => {
-                const status = answer.isCorrect ? 'correct' : hasAnswer(answer) ? 'wrong' : 'skipped';
-                const isOpen = expandedQ === idx;
-                return (
-                  <div key={answer.questionId || idx} className="r-pill-container" style={{ position: 'relative' }}>
-                    <button
-                      className={`r-pill r-pill--${status}`}
-                      onClick={() => scrollToReview(idx)}
-                      title={`Q${idx + 1}`}
-                    >
-                      {idx + 1}
-                    </button>
-                    {isOpen && <div className="r-timeline-active-dot" />}
+        {page === 'timeline' && (
+          isReviewAllowed
+            ? allReviewItems.length > 0
+              ? (
+                <div className="r-section">
+                  <h3 className="r-section-title">Question timeline</h3>
+                  <div className="r-timeline">
+                    {allReviewItems.map(({ answer, index: idx }) => {
+                      const status = answer.isCorrect ? 'correct' : hasAnswer(answer) ? 'wrong' : 'skipped';
+                      return (
+                        <div key={answer.questionId || idx} className="r-pill-container">
+                          <button
+                            className={`r-pill r-pill--${status}`}
+                            onClick={() => navigate(`/result/${attemptId}/review?question=${idx + 1}`)}
+                            title={`Q${idx + 1}`}
+                            aria-label={`Review question ${idx + 1}`}
+                          >
+                            {idx + 1}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
+                </div>
+              )
+              : <p className="r-review-empty">No question timeline is available for this attempt.</p>
+            : (
+              <div className="r-section r-review-restricted" role="status">
+                <EyeOff size={36} aria-hidden="true" />
+                <h3 className="r-section-title">{isQuarantined ? 'Question review is sealed' : 'Question review is restricted'}</h3>
+                <p>{isQuarantined ? 'Review opens after the contest deadline and scoring are complete.' : 'The creator restricted detailed review for this quiz.'}</p>
+              </div>
+            )
+        )}
 
-        {/* â”€â”€ Question Review (Accordion) â”€â”€ */}
-        {isReviewAllowed && reviewItems.length > 0 ? (
+        {page === 'review' && (isReviewAllowed && reviewItems.length > 0 ? (
           <div className="r-section">
-            <h2 className="r-section-title">Review Answers</h2>
+            <h3 className="r-section-title">Review answers</h3>
             <div className="r-review-list">
               {reviewItems.map(({ answer, question, index: idx }) => {
                 const isOpen = expandedQ === idx;
@@ -392,19 +461,21 @@ export default function Result() {
             </div>
           </div>
         ) : !isReviewAllowed ? (
-          <div className="r-section" style={{ textAlign: 'center', padding: '36px 20px', background: 'var(--color-surface)', borderRadius: 12, border: '1px solid var(--color-border)' }}>
-            <EyeOff size={36} style={{ color: 'var(--color-text-secondary)', marginBottom: 12, margin: '0 auto 12px', display: 'block' }} />
-            <h3 style={{ fontSize: 16, fontWeight: 700, marginBottom: 6 }}>{isQuarantined ? 'Question review is sealed' : 'Question review is restricted'}</h3>
-            <p style={{ fontSize: 14, color: 'var(--color-text-secondary)', maxWidth: 440, margin: '0 auto' }}>
+          <div className="r-section r-review-restricted" role="status">
+            <EyeOff size={36} aria-hidden="true" />
+            <h3 className="r-section-title">{isQuarantined ? 'Question review is sealed' : 'Question review is restricted'}</h3>
+            <p>
               {isQuarantined ? 'Review opens after the contest deadline and scoring are complete.' : 'The creator restricted detailed review for this quiz.'}
             </p>
           </div>
         ) : searchQuery.trim() ? (
           <p className="r-review-empty" role="status">No reviewed questions match your search.</p>
-        ) : null}
+        ) : (
+          <p className="r-review-empty">No answers are available to review for this attempt.</p>
+        ))}
 
         {/* ── Actions ── */}
-        <div className="r-actions">
+        {page === 'overview' && <div className="r-actions">
           {isChallenge ? (
             <Button variant="primary" onClick={() => navigate(`/challenges/${challengeId}/leaderboard`)}>
                 <Trophy size={16} />
@@ -420,7 +491,7 @@ export default function Result() {
               <LayoutDashboard size={16} />
               Dashboard
             </Button>
-        </div>
+        </div>}
       </div>
   );
 }

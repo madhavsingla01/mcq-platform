@@ -9,9 +9,15 @@ import {
   Layers,
   Search,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import api from '../../api/axios';
 import { Spinner } from '../../components/ui';
+
+const securityActions = [
+  ['register', 'Registration'], ['login', 'Sign-in'], ['logout', 'Sign-out'], ['refresh', 'Session refresh'],
+  ['session_revocation', 'Session revocation'], ['password_change', 'Password change'],
+  ['password_reset', 'Password reset'], ['email_change', 'Email change'], ['email_verification', 'Email verification'],
+  ['account_deletion', 'Account deletion'], ['account_cleanup', 'Account cleanup'],
+];
 
 export default function AdminAuditLogs() {
   const [logs, setLogs] = useState([]);
@@ -21,30 +27,36 @@ export default function AdminAuditLogs() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [expandedLogId, setExpandedLogId] = useState(null);
+  const [source, setSource] = useState('platform');
+  const [error, setError] = useState('');
 
-  const fetchLogs = useCallback(async () => {
+  const fetchLogs = useCallback(async (signal) => {
     try {
       setLoading(true);
+      setError('');
       const params = {
         page,
         limit: 25,
         action: actionFilter,
         targetType: targetTypeFilter,
+        source,
       };
-      const res = await api.get('/admin/audit-logs', { params });
-      if (res.data?.success) {
+      const res = await api.get('/admin/audit-logs', { params, signal });
+      if (!signal?.aborted && res.data?.success) {
         setLogs(res.data.data.logs);
         setTotalPages(res.data.data.pagination.totalPages);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to fetch audit logs');
+      if (!signal?.aborted) setError(err.response?.data?.message || 'Audit records could not load. Try again.');
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [page, actionFilter, targetTypeFilter]);
+  }, [page, actionFilter, targetTypeFilter, source]);
 
   useEffect(() => {
-    fetchLogs();
+    const controller = new AbortController();
+    fetchLogs(controller.signal);
+    return () => controller.abort();
   }, [fetchLogs]);
 
   const getActionBadgeClass = (action) => {
@@ -58,14 +70,18 @@ export default function AdminAuditLogs() {
     <div>
       <div className="admin-page-header">
         <p className="admin-page-desc">
-          Append-only, immutable historical log of all administrative actions, suspensions, and content restrictions.
+          Review administrative actions and account security events.
         </p>
       </div>
 
       {/* Filters */}
       <div className="admin-card" style={{ marginBottom: '24px', padding: '16px' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
+        <div className="admin-audit-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'center' }}>
+          <label>Audit source <select className="admin-input" value={source} onChange={event => { setSource(event.target.value); setActionFilter('all'); setTargetTypeFilter('all'); setPage(1); }}>
+            <option value="platform">Platform actions</option><option value="security">Account security</option><option value="marketplace">Marketplace listings and organizations</option><option value="marketplace_cases">Marketplace complaints and appeals</option>
+          </select></label>
           <select
+            aria-label="Audit action"
             value={actionFilter}
             onChange={(e) => {
               setActionFilter(e.target.value);
@@ -75,17 +91,31 @@ export default function AdminAuditLogs() {
             style={{ height: '40px' }}
           >
             <option value="all">All Actions</option>
-            <option value="user_suspend">User Suspension</option>
-            <option value="user_restore">User Restoration</option>
-            <option value="user_role_change">Role Change</option>
-            <option value="content_restrict">Content Restriction</option>
-            <option value="content_restore">Content Restoration</option>
-            <option value="report_action_taken">Report Action Taken</option>
-            <option value="report_dismissed">Report Dismissed</option>
+            {source === 'security' ? securityActions.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            )) : (
+              <>
+                <option value="user_suspend">User Suspension</option>
+                <option value="user_restore">User Restoration</option>
+                <option value="user_role_change">Role Change</option>
+                <option value="content_restrict">Content Restriction</option>
+                <option value="content_restore">Content Restoration</option>
+                <option value="report_action_taken">Report Action Taken</option>
+                <option value="report_dismissed">Report Dismissed</option>
+                {source !== 'platform' && <>
+                  <option value="taken_down">Marketplace takedown</option>
+                  <option value="reinstated">Marketplace reinstatement</option>
+                  <option value="marketplace_appeal_submitted">Creator appeal</option>
+                  <option value="marketplace_report_accept_appeal">Appeal accepted</option>
+                </>}
+              </>
+            )}
           </select>
 
           <select
+            aria-label="Audit target"
             value={targetTypeFilter}
+            disabled={source !== 'platform'}
             onChange={(e) => {
               setTargetTypeFilter(e.target.value);
               setPage(1);
@@ -104,15 +134,15 @@ export default function AdminAuditLogs() {
       </div>
 
       {/* Audit Logs Table */}
+      {error && <div role="alert"><p>{error}</p><button type="button" className="admin-btn" onClick={() => fetchLogs()}>Retry audit records</button></div>}
       {loading ? (
         <div style={{ display: 'flex', justifyContent: 'center', padding: '60px' }}>
           <Spinner size={36} />
         </div>
-      ) : logs.length === 0 ? (
+      ) : error ? null : logs.length === 0 ? (
         <div className="admin-card" style={{ textAlign: 'center', padding: '48px' }}>
           <FileText size={32} color="var(--admin-text-subtle)" style={{ margin: '0 auto 12px' }} />
           <h3 style={{ fontSize: '16px', color: 'var(--admin-text-main)', marginBottom: '6px' }}>No audit records found</h3>
-          <p style={{ color: 'var(--admin-text-muted)', fontSize: '13px' }}>Actions taken by moderators will be permanently listed here.</p>
         </div>
       ) : (
         <div className="admin-table-container">
@@ -141,7 +171,7 @@ export default function AdminAuditLogs() {
                     </td>
                     <td style={{ fontWeight: 600 }}>
                       <div>{log.actorName || 'Admin'}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--admin-text-subtle)' }}>{log.actorEmail}</div>
+                      <div style={{ fontSize: '11px', color: 'var(--admin-text-subtle)' }}>{log.actorEmail || log.actorId}</div>
                     </td>
                     <td>
                       <span className={`admin-pill ${getActionBadgeClass(log.action)}`}>
@@ -159,16 +189,20 @@ export default function AdminAuditLogs() {
                       {log.reason}
                     </td>
                     <td style={{ color: 'var(--admin-text-subtle)', fontFamily: 'monospace', fontSize: '12px' }}>
-                      {log.ipAddress || '127.0.0.1'}
+                      {log.ipAddress || '—'}
                     </td>
                     <td>
-                      {expandedLogId === log._id ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                      <button type="button" className="admin-btn admin-btn-secondary admin-audit-detail-toggle"
+                        aria-label={`Show audit details for ${log.action}`} aria-expanded={expandedLogId === log._id}
+                        aria-controls={`audit-details-${log._id}`} onClick={event => { event.stopPropagation(); setExpandedLogId(expandedLogId === log._id ? null : log._id); }}>
+                        {expandedLogId === log._id ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                      </button>
                     </td>
                   </tr>
 
                   {/* Expanded Metadata Row */}
                   {expandedLogId === log._id && (
-                    <tr>
+                    <tr id={`audit-details-${log._id}`}>
                       <td colSpan={7} style={{ background: '#070707', padding: '16px 20px', borderBottom: '1px solid var(--admin-border)' }}>
                         <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--admin-text-muted)', marginBottom: '8px' }}>
                           IMMUTABLE AUDIT SNAPSHOT & METADATA (RECORD ID: {log._id})

@@ -5,9 +5,9 @@
   height: 40px;
   min-height: 40px;
   padding: 0 12px;
-  background: var(--bg-elevated, #08080A);
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
-  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-container);
   corner-shape: squircle;
   -webkit-corner-shape: squircle;
   box-shadow: none;
@@ -15,18 +15,18 @@
 
 @media (hover: hover) and (pointer: fine) {
   .App .consistent-search-field:hover {
-    background: var(--bg-elevated, #08080A);
-    border-color: var(--border-default, rgba(255, 255, 255, 0.1));
+    background: var(--bg-elevated);
+    border-color: var(--border-default);
     box-shadow: none;
   }
 
   .App .consistent-search-field:hover > svg {
-    color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+    color: var(--text-secondary);
   }
 }
 
 .App .consistent-search-field:focus-within {
-  border-color: var(--border-default, rgba(255, 255, 255, 0.1));
+  border-color: var(--border-default);
   box-shadow: none;
 }
 
@@ -35,11 +35,11 @@
   height: 15px;
   flex-shrink: 0;
   margin: 0;
-  color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+  color: var(--text-secondary);
 }
 
 .App .consistent-search-field:focus-within > svg {
-  color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+  color: var(--text-secondary);
 }
 
 .App .consistent-search-field .consistent-search-input {
@@ -53,7 +53,7 @@
   outline: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--text-primary, #FFFFFF);
+  color: var(--text-primary);
   font-family: inherit;
   font-size: 16px;
   font-weight: 400;
@@ -65,26 +65,26 @@
   min-width: 180px;
   height: 40px;
   padding: 0 12px;
-  border: 1px solid var(--border-default, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
   -webkit-corner-shape: squircle;
   outline: 0;
-  background: var(--bg-elevated, #18181B);
+  background: var(--bg-elevated);
   box-shadow: none;
-  color: var(--text-primary, #FFFFFF);
+  color: var(--text-primary);
   font-family: inherit;
   font-size: 16px;
   font-weight: 400;
 }
 
 .App .consistent-search-input:focus {
-  border-color: var(--border-default, rgba(255, 255, 255, 0.1));
+  border-color: var(--border-default);
   box-shadow: none;
 }
 
 .App .consistent-search-input::placeholder {
-  color: var(--text-secondary, rgba(255, 255, 255, 0.65));
+  color: var(--text-secondary);
   opacity: 1;
 }
 

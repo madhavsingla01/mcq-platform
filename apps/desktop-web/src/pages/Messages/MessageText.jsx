@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 const linkPattern = /((?:https?:\/\/|localhost:\d+|127\.0\.0\.1:\d+)[^\s<>]*)/gi;
 
 export default function MessageText({ text = '' }) {
@@ -12,6 +13,8 @@ export default function MessageText({ text = '' }) {
     } catch {
       return part;
     }
+    const url = new URL(href);
+    if (url.origin === window.location.origin) return <span key={index}><Link to={url.pathname + url.search + url.hash}>{label}</Link>{part.slice(label.length)}</span>;
     return <span key={index}>
       <a href={href} target="_blank" rel="noopener noreferrer">{label}</a>
       {part.slice(label.length)}

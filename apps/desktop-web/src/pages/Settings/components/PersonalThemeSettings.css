@@ -1,0 +1,10 @@
+.personal-theme-settings label { display: block; margin-block: var(--space-3) var(--space-2); font-weight: 600; }
+.personal-theme-settings textarea { inline-size: 100%; min-block-size: 15rem; box-sizing: border-box; padding: var(--space-3); resize: vertical; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-control); font: 1rem/1.6 monospace; }
+.personal-theme-settings input { max-inline-size: 100%; font-size: 1rem; }
+.personal-theme-settings p { color: var(--color-text-secondary); overflow-wrap: anywhere; }
+.personal-theme-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-block-start: var(--space-3); }
+.personal-theme-settings button { padding: var(--space-2) var(--space-3); min-block-size: var(--button-height); border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); cursor: pointer; }
+.personal-theme-settings button[type="submit"] { background: var(--color-primary); color: var(--color-primary-foreground); }
+.personal-theme-settings button:disabled { opacity: var(--opacity-disabled, .5); cursor: default; }
+.personal-theme-settings :is(button, input, textarea):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .personal-theme-settings button:not(:disabled):hover { border-color: var(--color-primary); } }

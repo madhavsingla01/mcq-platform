@@ -1,0 +1,33 @@
+.admin-marketplace { max-width: 90rem; margin-inline: auto; color: var(--admin-text-main); }
+.admin-marketplace header, .admin-marketplace li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.admin-marketplace h1 { font-size: clamp(1.4rem, 3vw, 2rem); margin: 0; letter-spacing: -.025em; }
+.admin-marketplace h2 { font-size: 1rem; margin: 0; overflow-wrap: anywhere; }
+.admin-marketplace h3 { overflow-wrap: anywhere; }
+.admin-marketplace p { color: var(--admin-text-muted); line-height: 1.5; }
+.admin-marketplace nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: 1.5rem; }
+.admin-marketplace ul { padding: 0; margin-block: 1rem; list-style: none; }
+.admin-marketplace li { padding-block: 1rem; border-bottom: 1px solid var(--admin-border); }
+.admin-marketplace li > div { min-width: 0; flex: 1 1 15rem; }
+.admin-marketplace li p { margin-bottom: 0; overflow-wrap: anywhere; }
+.admin-marketplace button, .admin-marketplace-review button, .admin-access-state button { padding: .65rem .85rem; min-height: 2.5rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); font: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.admin-marketplace button[aria-pressed="true"], .admin-marketplace-review footer button:last-child { background: var(--color-primary); color: var(--color-text); border-color: var(--color-primary); }
+.admin-marketplace button:disabled, .admin-marketplace-review button:disabled { opacity: .5; cursor: not-allowed; }
+.admin-marketplace button:not(:disabled):active, .admin-marketplace-review button:not(:disabled):active { transform: scale(.97); }
+.admin-marketplace-review { width: min(56rem, calc(100% - 2rem)); background: var(--color-surface); border-color: var(--color-border); }
+.admin-marketplace-review dl { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin-block: 1rem; }
+.admin-marketplace-review dd { margin: 0; }
+.admin-marketplace-review label { display: block; margin-top: 1.25rem; }
+.admin-marketplace-review p { overflow-wrap: anywhere; }
+.admin-marketplace-review textarea { font: inherit; font-size: 16px; width: 100%; min-height: 6rem; margin-top: .5rem; padding: .75rem; background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.admin-marketplace-review::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.admin-marketplace-search { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 1rem; }
+.admin-marketplace-search input[type="search"] { flex: 1 1 16rem; min-width: 0; padding: .65rem; background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text); border-radius: var(--radius-control); font: inherit; font-size: 16px; }
+.admin-marketplace-search label { display: inline-flex; align-items: center; gap: .4rem; }
+.admin-marketplace-restriction-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.admin-marketplace-review fieldset { border: 1px solid var(--color-border); border-radius: var(--radius-control); margin-block: 1rem; }
+.admin-marketplace-review fieldset label { display: inline-flex; align-items: center; gap: .4rem; margin: .5rem 1rem .5rem 0; }
+.admin-marketplace input:focus-visible, .admin-marketplace-review textarea:focus-visible, .admin-marketplace-review input:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.admin-access-state { padding: 2rem; background: var(--color-bg); color: var(--color-text); }
+.admin-access-state a { display: inline-block; color: var(--color-primary); margin: 1rem; }
+@media (hover: hover) and (pointer: fine) { .admin-marketplace button:not(:disabled):hover, .admin-marketplace-review button:not(:disabled):hover { filter: brightness(1.15); } }
+@media (pointer: coarse) { .admin-marketplace button, .admin-marketplace-review button { min-height: 48px; } }

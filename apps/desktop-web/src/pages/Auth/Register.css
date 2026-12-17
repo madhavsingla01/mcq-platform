@@ -17,13 +17,14 @@
 }
 
 .auth-standalone-card {
-  background: rgba(20, 20, 22, 0.78);
+  background: var(--color-modal-backdrop);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   corner-shape: squircle;
   padding: 40px 36px;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   box-sizing: border-box;
 }
@@ -38,26 +39,26 @@
 }
 
 .auth-standalone-card .auth-input {
-  border-radius: 12px !important;
+  border-radius: var(--radius-container) !important;
   corner-shape: squircle;
-  background: rgba(255, 255, 255, 0.04) !important;
+  background: var(--color-surface-hover) !important;
   box-shadow: none !important;
 }
 
 .auth-standalone-card .auth-input:focus {
-  border-color: rgba(255, 255, 255, 0.28) !important;
+  border-color: var(--color-border) !important;
   box-shadow: none !important;
 }
 
 .auth-standalone-card .auth-input:focus-visible {
-  outline: 2px solid #ff4500 !important;
+  outline: 2px solid var(--color-primary) !important;
   outline-offset: 2px;
 }
 
 .auth-card-error {
-  background: var(--color-danger-light, rgba(239, 68, 68, 0.12));
-  border: 1px solid var(--color-danger, #ef4444);
-  color: var(--color-danger, #ef4444);
+  background: var(--color-danger-light);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
   padding: 10px 14px;
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
@@ -87,6 +88,201 @@
   transition: color 140ms ease;
 }
 
+.registration-wrapper {
+  overflow: auto;
+}
+
+.registration-card-container {
+  max-width: 560px;
+}
+
+.registration-card {
+  padding: 34px 36px;
+}
+
+.registration-brand {
+  color: var(--color-text);
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  margin-bottom: 24px;
+}
+
+.registration-eyebrow {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.registration-card .auth-card-title {
+  text-align: left;
+  margin: 8px 0 0;
+  font-size: 30px;
+}
+
+.registration-subtitle {
+  color: var(--color-text-secondary);
+  margin: 8px 0 22px;
+  font-size: 14px;
+}
+
+.registration-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 28px;
+}
+
+.registration-steps li {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  border-top: 1px solid var(--color-border);
+  padding-top: 10px;
+  color: var(--color-text-secondary);
+  min-width: 0;
+}
+
+.registration-steps li.is-current,
+.registration-steps li.is-complete {
+  border-color: var(--color-primary);
+}
+
+.registration-steps li > span {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.registration-steps li strong {
+  color: var(--color-text);
+  font-size: 12px;
+}
+
+.registration-steps li small {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.registration-form-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.registration-form-heading h2 {
+  color: var(--color-text);
+  font-size: 20px;
+  margin: 4px 0 0;
+}
+
+.registration-step-count {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.registration-card .auth-card-form {
+  gap: 14px;
+}
+
+.registration-field-status,
+.registration-password-help {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  margin: 6px 2px 0;
+}
+
+.registration-field-status.status-available {
+  color: var(--color-success);
+}
+
+.registration-field-status.status-taken,
+.registration-field-status.status-invalid,
+.registration-field-status.status-error {
+  color: var(--color-danger);
+}
+
+.registration-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.registration-consent input {
+  accent-color: var(--color-primary);
+  margin: 3px 0 0;
+}
+
+.registration-consent a {
+  color: var(--color-text);
+  text-underline-offset: 3px;
+}
+
+.registration-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.registration-back-button {
+  margin-top: 6px;
+  padding: 13px 18px;
+  border-radius: var(--radius-control);
+}
+
+.registration-card .auth-card-footer {
+  margin-top: 24px;
+}
+
+.verification-card-container {
+  max-width: 470px;
+}
+
+.verification-card .registration-subtitle strong {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.verification-card .auth-card-form {
+  margin-top: 24px;
+}
+
+.verification-muted,
+.verification-warning,
+.verification-success,
+.verification-notice {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.verification-warning {
+  color: var(--color-danger);
+}
+
+.verification-success {
+  color: var(--color-success);
+}
+
+.verification-resend {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.verification-notice:empty {
+  display: none;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .auth-action-link:hover {
     color: var(--color-text-secondary);
@@ -96,5 +292,21 @@
 @media (max-width: 480px) {
   .auth-standalone-card {
     padding: 32px 22px;
+  }
+
+  .registration-card {
+    padding: 28px 20px;
+  }
+
+  .registration-card .auth-card-title {
+    font-size: 26px;
+  }
+
+  .registration-steps {
+    gap: 6px;
+  }
+
+  .registration-steps li strong {
+    font-size: 11px;
   }
 }

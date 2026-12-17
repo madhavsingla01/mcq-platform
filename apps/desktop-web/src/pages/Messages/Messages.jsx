@@ -1,3 +1,4 @@
+import SharedMessageCard from './SharedMessageCard';
 import { rankSearchResults } from '../../components/search/rankSearchResults';
 import { usePageSearch } from '../../components/search/PageSearchContext';
 import { useState, useEffect, useRef, useCallback } from 'react';
@@ -9,14 +10,12 @@ import {
   SquarePen,
   ArrowLeft,
   MessageSquare,
-  Play,
   Check,
   CheckCheck,
   X,
   Sparkles,
   ExternalLink,
   User,
-  Quote,
   Smile,
   Pencil,
   Trash2,
@@ -25,6 +24,7 @@ import {
   ChevronDown,
   MoreVertical,
   Share2,
+  Forward,
   Archive,
   CornerDownLeft,
 } from 'lucide-react';
@@ -36,6 +36,7 @@ import ShareModal from '../../components/social/ShareModal';
 import MessageText from './MessageText';
 import MessageAttachment from './MessageAttachment';
 import SmallPopup from '../../components/ui/SmallPopup';
+import FileUploadPopup from '../../components/upload/FileUploadPopup';
 import { ATTACHMENT_ACCEPT, attachmentKind, AttachmentPreview } from './AttachmentPreview';
 import {
   getSocket,
@@ -128,7 +129,6 @@ export default function Messages() {
   const [replyingTo, setReplyingTo] = useState(null);
   const [attachment, setAttachment] = useState(null);
   const uploadOperation = useRef(null);
-  const attachmentInput = useRef(null);
   const lastMessageTap = useRef(null);
   const [editingMessage, setEditingMessage] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -140,6 +140,7 @@ export default function Messages() {
   const [managing, setManaging] = useState(false);
   const threadMenuTrigger = useRef(null);
   const threadRevision = useRef(0);
+  const lastConversationChange = useRef('');
   const [hoveredMessageId, setHoveredMessageId] = useState(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const [highlightedMessageId, setHighlightedMessageId] = useState(null);
@@ -415,6 +416,9 @@ export default function Messages() {
   };
 
   const applyConversationChange = useCallback(({ conversationId: target, action, through }) => {
+    const key = `${target}:${action}:${through}`;
+    if (lastConversationChange.current === key) return;
+    lastConversationChange.current = key;
     if (action === 'remove') {
       setConversations(previous => previous.filter(item => item._id !== target || new Date(item.lastMessageAt) > new Date(through)));
       if (currentConversationRef.current === target) navigate('/messages', { replace: true });
@@ -692,6 +696,7 @@ export default function Messages() {
   const handleShareMessage = message => {
     setActiveActionMenuId(null);
     setSharingMessage({
+      messageId: message._id,
       title: message.media?.fileName || message.quiz?.title || 'Message',
       preview: message.text || message.media?.fileName,
       send: prepareMessageForward(conversationId, message),
@@ -1248,42 +1253,7 @@ export default function Messages() {
                               </div>
                             )}
 
-                          {/* Shared Quiz Card Embed */}
-                          {msg.type === 'quiz_share' && msg.quiz && (
-                            <div className="msg-quiz-card">
-                              <div className="msg-quiz-header">
-                                <span className="msg-quiz-tag">Shared Quiz</span>
-                                <span className="msg-quiz-diff">{msg.quiz.difficulty || 'All Levels'}</span>
-                              </div>
-                              <h4 className="msg-quiz-title">{msg.quiz.title}</h4>
-                              {msg.quiz.description && (
-                                <p className="msg-quiz-desc">{msg.quiz.description}</p>
-                              )}
-                              <div className="msg-quiz-footer">
-                                <div className="msg-quiz-meta">
-                                  <span>{msg.quiz.questionCount || 0} Questions</span>
-                                </div>
-                                <Link
-                                  to={`/quiz/${msg.quiz._id}?challenge=true`}
-                                  className="btn-play-shared-quiz"
-                                >
-                                  <Play size={12} fill="currentColor" />
-                                  <span>Play Quiz</span>
-                                </Link>
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Shared Comment Card Embed */}
-                          {msg.type === 'comment_share' && msg.comment && (
-                            <div className="msg-comment-card">
-                              <div className="msg-comment-quote-header">
-                                <Quote size={12} />
-                                <span>Comment</span>
-                              </div>
-                              <p className="msg-comment-quote-body">"{msg.comment.body}"</p>
-                            </div>
-                          )}
+                          {!isDeleted && ['quiz_share', 'comment_share'].includes(msg.type) && <SharedMessageCard message={msg} />}
 
                           {/* Main Message Bubble */}
                           <div
@@ -1296,6 +1266,7 @@ export default function Messages() {
                               </span>
                             ) : (
                               <>
+                                {msg.isForwarded && <span className="thread-forwarded-label"><Forward size={13} aria-hidden="true" /> Forwarded</span>}
                                 <MessageAttachment conversationId={conversationId} message={msg} onReply={() => handleStartReply(msg)}
                                   onShare={() => handleShareMessage(msg)} />
                                 {(!msg.media?.assetId || msg.text !== msg.media.fileName) && <span className="thread-msg-text"><MessageText text={msg.text} /></span>}
@@ -1448,10 +1419,12 @@ export default function Messages() {
               {/* Input Form */}
               <form onSubmit={handleSendMessage} className="thread-composer">
                 {!editingMessage && <>
-                  <input ref={attachmentInput} hidden type="file" accept={ATTACHMENT_ACCEPT}
-                    onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; chooseAttachment(file); }} />
-                  <button className="chat-icon-button" type="button" aria-label="Attach a file" disabled={sending || loadingMessages || Boolean(threadError)}
-                    onClick={() => attachmentInput.current?.click()}><Paperclip size={17} /></button>
+                  <FileUploadPopup title="Attach a file" description="Choose a file to attach to your message." accept={ATTACHMENT_ACCEPT}
+                    disabled={sending || loadingMessages || Boolean(threadError)}
+                    onFilesSelected={files => { void chooseAttachment(files[0]); }}>
+                    {({ open }) => <button className="chat-icon-button" type="button" aria-label="Attach a file" disabled={sending || loadingMessages || Boolean(threadError)}
+                      onClick={open}><Paperclip size={17} /></button>}
+                  </FileUploadPopup>
                 </>}
                 <textarea
                   ref={inputRef}
@@ -1505,7 +1478,11 @@ export default function Messages() {
         )}
       </section>
 
-      {sharingMessage && <ShareModal isOpen forward={sharingMessage} onClose={() => setSharingMessage(null)} />}
+      {sharingMessage && <ShareModal isOpen forward={sharingMessage} onClose={() => {
+        const bubble = document.getElementById('msg-' + sharingMessage.messageId);
+        setSharingMessage(null);
+        requestAnimationFrame(() => (bubble?.querySelector('.chat-attachment-card') || inputRef.current)?.focus());
+      }} />}
       <SmallPopup isOpen={Boolean(manageAction)} title={manageAction === 'clear' ? 'Clear this chat?' : 'Remove from Messages?'}
         destructive={manageAction === 'clear'} busy={managing}
         description={manageAction === 'clear'

@@ -22,8 +22,12 @@ export default function Login() {
     setError('');
     setLoading(true);
     try {
-      await login(email, password);
-      navigate(redirectTo);
+      const result = await login(email, password);
+      if (result.data?.data?.user?.accountStatus === 'pending_verification') {
+        navigate(`/verify-email?redirect=${encodeURIComponent(redirectTo)}`, { replace: true });
+      } else {
+        navigate(redirectTo);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password');
     } finally {
@@ -80,6 +84,7 @@ export default function Login() {
           </form>
 
           <div className="auth-card-footer">
+            <Link to="/password-recovery" className="auth-action-link">Forgot password?</Link>
             <Link to="/register" className="auth-action-link">
               Create account
             </Link>

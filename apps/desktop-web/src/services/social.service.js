@@ -61,6 +61,26 @@ export const SocialService = {
     return data?.data;
   },
 
+  blockUser: async (username, reason = '') => {
+    const { data } = await api.post(`/social/users/${username}/block`, { reason });
+    return data?.data || data;
+  },
+
+  unblockUser: async (identifier, { signal } = {}) => {
+    const { data } = await api.delete(`/social/users/${encodeURIComponent(identifier)}/block`, { signal });
+    return data?.data || data;
+  },
+
+  getBlockedUsers: async (params = {}, { signal } = {}) => {
+    const { data } = await api.get('/social/blocks', { params, signal });
+    return data?.data;
+  },
+
+  reportContent: async (payload) => {
+    const { data } = await api.post('/social/reports', payload);
+    return data?.data || data;
+  },
+
   likeComment: async (commentId) => {
     const { data } = await api.post(`/social/comments/${commentId}/like`);
     return data?.data;

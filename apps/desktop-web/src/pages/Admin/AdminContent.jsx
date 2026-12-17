@@ -6,7 +6,6 @@ import {
   EyeOff,
   Eye,
   AlertTriangle,
-  X,
   Copy,
   Check,
 } from 'lucide-react';
@@ -14,6 +13,7 @@ import { toast } from 'sonner';
 import { showCustomDialog } from '../../components/ui/CustomDialog';
 import api from '../../api/axios';
 import { Spinner } from '../../components/ui';
+import AdminModalShell from '../../components/admin/AdminModalShell';
 
 export default function AdminContent() {
   const [content, setContent] = useState([]);
@@ -328,22 +328,11 @@ export default function AdminContent() {
 
       {/* Restrict Confirmation Modal */}
       {restrictModalItem && (
-        <div className="admin-modal-overlay" onClick={() => setRestrictModalItem(null)}>
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <AlertTriangle size={20} color="var(--admin-danger)" />
-                <h3 style={{ fontSize: '17px', fontWeight: 700 }}>Restrict Content from Public Discovery</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRestrictModalItem(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--admin-text-muted)', cursor: 'pointer' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+        <AdminModalShell
+          title="Restrict Content from Public Discovery"
+          icon={<AlertTriangle size={20} color="var(--admin-danger)" />}
+          onClose={() => setRestrictModalItem(null)}
+        >
             <p style={{ fontSize: '13.5px', color: 'var(--admin-text-muted)', marginBottom: '16px' }}>
               Restricting <strong style={{ color: 'var(--admin-text-main)' }}>"{restrictModalItem.title}"</strong> ({restrictModalItem.quizCode}) will immediately hide it from Explore feeds, search results, and challenge arenas.
             </p>
@@ -381,8 +370,7 @@ export default function AdminContent() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModalShell>
       )}
     </div>
   );

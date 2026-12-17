@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useAuthStore } from '../../../store/authStore';
 import { isProfilePrivate, profilePrivacyUpdate } from '../../../utils/profilePrivacy';
 import { SettingsSection, SettingsRow, SettingsToggle, SettingsSelect } from './SettingsSection';
+import { BlockedAccountSettings } from './BlockedAccountSettings';
 
 const describeLocation = (location) => {
   if (!location) return 'Location not shared';
@@ -278,6 +279,7 @@ export function PrivacySettings() {
             ]} />
         </SettingsRow>
       </SettingsSection>
+      {user?._id && <BlockedAccountSettings key={user._id} />}
       <SettingsSection title="Session security" icon={KeyRound}>
         <SettingsRow title="Two-factor authentication"><span className="settings-badge-pill">Not available yet</span></SettingsRow>
         <p className="settings-supporting-note">Your password protects sign-in. Two-factor authentication has not been configured for this application.</p>

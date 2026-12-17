@@ -10,9 +10,49 @@ export const AuthService = {
     return data;
   },
 
-  register: async (name, email, password) => {
-    const { data } = await api.post('/auth/register', { name, email, password });
+  register: async (registration) => {
+    const { data } = await api.post('/auth/register', registration, { skipAuthRefresh: true });
     return data;
+  },
+
+  getRegistrationPolicy: async () => {
+    const { data } = await api.get('/auth/registration-policy');
+    return data.data;
+  },
+
+  checkUsername: async (username, signal) => {
+    const { data } = await api.get('/auth/check-username', { params: { username }, signal });
+    return data;
+  },
+
+  getEmailVerificationStatus: async () => {
+    const { data } = await api.get('/auth/me/email-verification');
+    return data.data;
+  },
+
+  getRegistrationVerificationStatus: async () => {
+    const { data } = await api.get('/auth/verification-status', { skipAuthRefresh: true });
+    return data.data;
+  },
+
+  sendEmailVerification: async () => {
+    const { data } = await api.post('/auth/me/email-verification', {});
+    return data.data;
+  },
+
+  resendRegistrationVerification: async () => {
+    const { data } = await api.post('/auth/resend-verification', {}, { skipAuthRefresh: true });
+    return data.data;
+  },
+
+  confirmEmailVerification: async (challengeId, code) => {
+    const { data } = await api.post('/auth/me/email-verification/confirm', { challengeId, code });
+    return data.data;
+  },
+
+  confirmRegistrationEmail: async (challengeId, code) => {
+    const { data } = await api.post('/auth/verify-email', { challengeId, code }, { skipAuthRefresh: true });
+    return data.data;
   },
 
   logout: async () => {

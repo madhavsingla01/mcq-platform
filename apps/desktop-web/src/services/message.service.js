@@ -26,10 +26,11 @@ export function prepareMessageForward(conversationId, message) {
   const path = chatAttachmentPath(conversationId, message._id, message.media?.assetId);
   const keysByRecipient = new Map();
   let filePromise;
-  return async recipientId => {
+  return async (recipientId, signal) => {
+    signal?.throwIfAborted();
     const key = keysByRecipient.get(recipientId) || crypto.randomUUID();
     keysByRecipient.set(recipientId, key);
-    const payload = { text: message.text, clientMessageId: key };
+    const payload = { text: message.text, clientMessageId: key, forwardedMessageId: message._id };
     if (message.quiz?._id) payload.quizId = message.quiz._id;
     if (message.comment?._id) {
       payload.commentId = message.comment._id;
@@ -38,21 +39,27 @@ export function prepareMessageForward(conversationId, message) {
     if (message.link) payload.link = message.link;
     if (message.media?.assetId && !path) throw new Error('Attachment is unavailable.');
 
-    const { conversation } = await messageService.startConversation({ recipientId });
+    const { conversation } = await messageService.startConversation({ recipientId }, signal);
+    signal?.throwIfAborted();
     if (path) {
-      filePromise ??= api.get(path, { responseType: 'blob' }).then(({ data }) =>
-        new File([data], message.media.fileName || 'Attachment', { type: data.type })).catch(error => {
+      filePromise ??= api.get(path, { responseType: 'blob', signal }).then(({ data }) => {
+        signal?.throwIfAborted();
+        return new File([data], message.media.fileName || 'Attachment', { type: data.type });
+      }).catch(error => {
         filePromise = undefined;
         throw error;
       });
       const file = await filePromise;
-      const { proof } = await uploadReadyAttachment(conversation._id, file, message.type);
+      signal?.throwIfAborted();
+      const { proof } = await uploadReadyAttachment(conversation._id, file, message.type, signal);
+      signal?.throwIfAborted();
       payload.attachmentProof = proof;
     } else if (message.media?.url && ['image', 'audio', 'document'].includes(message.type)) {
       payload.type = message.type;
       payload.media = message.media;
     }
-    return messageService.sendMessage(conversation._id, payload);
+    signal?.throwIfAborted();
+    return messageService.sendMessage(conversation._id, payload, signal);
   };
 }
 
@@ -67,8 +74,8 @@ export const messageService = {
     return data.data;
   },
 
-  sendMessage: async (conversationId, payload) => {
-    const { data } = await api.post(`/messages/conversations/${conversationId}/messages`, payload);
+  sendMessage: async (conversationId, payload, signal) => {
+    const { data } = await api.post(`/messages/conversations/${conversationId}/messages`, payload, { signal });
     return data.data;
   },
 
@@ -87,8 +94,8 @@ export const messageService = {
     return data.data;
   },
 
-  startConversation: async (payload) => {
-    const { data } = await api.post('/messages/start', payload);
+  startConversation: async (payload, signal) => {
+    const { data } = await api.post('/messages/start', payload, { signal });
     return data.data;
   },
 

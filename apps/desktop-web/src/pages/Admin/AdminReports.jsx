@@ -7,11 +7,12 @@ import {
   Clock,
   Layers,
   User,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../api/axios';
+import { Link } from 'react-router-dom';
 import { Spinner } from '../../components/ui';
+import AdminModalShell from '../../components/admin/AdminModalShell';
 
 export default function AdminReports() {
   const [reports, setReports] = useState([]);
@@ -222,7 +223,7 @@ export default function AdminReports() {
               </div>
 
               {/* Action buttons */}
-              {report.status === 'pending' || report.status === 'in_review' ? (
+              {report.targetType === 'marketplace_listing' ? <Link to="/admin/marketplace?tab=reports" className="admin-btn admin-btn-primary">Open Marketplace cases</Link> : report.status === 'pending' || report.status === 'in_review' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: '130px' }}>
                   <button
                     type="button"
@@ -275,22 +276,11 @@ export default function AdminReports() {
 
       {/* Resolution Action Modal */}
       {selectedReport && (
-        <div className="admin-modal-overlay" onClick={() => setSelectedReport(null)}>
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <ShieldAlert size={20} color="var(--admin-accent)" />
-                <h3 style={{ fontSize: '17px', fontWeight: 700 }}>Resolve Moderation Report</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedReport(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--admin-text-muted)', cursor: 'pointer' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+        <AdminModalShell
+          title="Resolve Moderation Report"
+          icon={<ShieldAlert size={20} color="var(--admin-accent)" />}
+          onClose={() => setSelectedReport(null)}
+        >
             <p style={{ fontSize: '13.5px', color: 'var(--admin-text-muted)', marginBottom: '16px' }}>
               Select the administrative outcome for report on <strong style={{ color: 'var(--admin-text-main)' }}>{selectedReport.targetTitle || selectedReport.targetId}</strong>.
             </p>
@@ -349,8 +339,7 @@ export default function AdminReports() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModalShell>
       )}
     </div>
   );

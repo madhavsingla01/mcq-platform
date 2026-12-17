@@ -1,3 +1,5 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import { usePageSearch, useSearchPage } from '../../components/search/PageSearchContext';
 import FilterSelect from '../../components/ui/FilterSelect';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -370,46 +372,16 @@ export default function Challenges() {
           {/* Fix Defect 3: Dynamic Tabs for Live vs Ended Contests with server-side filters */}
           <section className="challenges-section">
             <div className="challenges-section-header challenges-tab-header">
-              <div className="challenges-status-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab !== 'ended'}
-                  className={`comp-status-tab ${activeTab !== 'ended' ? 'active' : ''}`}
-                  onClick={() => { setActiveTab('active'); setPage(1); }}
-                >
-                  <Zap size={15} />
-                  <span>Live & Upcoming Contests</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === 'ended'}
-                  className={`comp-status-tab ${activeTab === 'ended' ? 'active' : ''}`}
-                  onClick={() => { setActiveTab('ended'); setPage(1); }}
-                >
-                  <Trophy size={15} />
-                  <span>Concluded Contests</span>
-                </button>
-              </div>
-
-              {/* Category Pills */}
-              <div className="challenges-category-pills">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    className={`category-pill ${selectedCategory === cat.id ? 'active' : ''}`}
-                    aria-pressed={selectedCategory === cat.id}
-                    onClick={() => { setSelectedCategory(cat.id); setPage(1); }}
-                  >
-                    {cat.label}
-                  </button>
-                ))}
-              </div>
-              <FilterSelect label="Difficulty" value={difficulty} onChange={value => { setDifficulty(value); setPage(1); }}
+              <WorkspaceSidebarSection title="Status" order={10}><IconNavigation label="Competition status" selectedId={activeTab === 'ended' ? 'ended' : 'active'}
+                onSelect={id => { setActiveTab(id); setPage(1); }}
+                items={[{ id: 'active', label: 'Live & Upcoming Contests', icon: <Zap /> },
+                  { id: 'ended', label: 'Concluded Contests', icon: <Trophy /> }]} /></WorkspaceSidebarSection>
+              <WorkspaceSidebarSection title="Topics" order={20}><IconNavigation label="Competition categories" selectedId={selectedCategory}
+                onSelect={id => { setSelectedCategory(id); setPage(1); }}
+                items={CATEGORIES.map(cat => ({ id: cat.id, label: cat.label, icon: getChallengeIcon(cat.id) }))} /></WorkspaceSidebarSection>
+              <WorkspaceSidebarSection title="Difficulty" order={30}><FilterSelect label="Difficulty" value={difficulty} onChange={value => { setDifficulty(value); setPage(1); }}
                 options={[{ value: '', label: 'All levels' },
-                  ...['Beginner', 'Intermediate', 'Advanced'].map(level => ({ value: level, label: level }))]} />
+                  ...['Beginner', 'Intermediate', 'Advanced'].map(level => ({ value: level, label: level }))]} /></WorkspaceSidebarSection>
             </div>
 
             {listError ? (

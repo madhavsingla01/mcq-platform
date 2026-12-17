@@ -1,0 +1,27 @@
+.admin-seller-applications { color: var(--color-text-primary); max-inline-size: 100rem; margin-inline: auto; }
+.admin-seller-applications h1 { font-size: 2rem; margin-block: 0 .75rem; }
+.admin-seller-applications p { color: var(--color-text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+.admin-seller-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block: 1.5rem; }
+.admin-seller-columns { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr); gap: 1.5rem; align-items: start; }
+.admin-seller-columns > section { min-inline-size: 0; padding: 1.5rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.admin-seller-columns ul { list-style: none; padding: 0; margin: 0; }
+.admin-seller-columns li { padding-block: 1rem; border-block-end: 1px solid var(--color-border); }
+.admin-seller-applications :is(button, select, textarea) { font: inherit; font-size: max(1rem, 1em); color: var(--color-text-primary); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: .75rem; min-block-size: 3rem; box-sizing: border-box; }
+.admin-seller-applications button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 140ms var(--ease-out); }
+.admin-seller-applications button[type="submit"] { background: var(--color-primary); color: var(--color-primary-foreground); border-color: var(--color-primary); }
+.admin-seller-applications button:disabled { opacity: .55; cursor: default; }
+.admin-seller-applications button:not(:disabled):active { transform: scale(.97); }
+.admin-seller-applications :is(button, select, textarea, input):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.admin-seller-applications form > :is(label, small) { display: block; margin-block: 1rem .5rem; line-height: 1.5; }
+.admin-seller-applications textarea, .admin-seller-applications form > select { inline-size: 100%; }
+.admin-seller-applications textarea { min-block-size: 7rem; resize: vertical; }
+.admin-seller-applications dl > div { display: grid; grid-template-columns: minmax(7rem, 1fr) minmax(0, 2fr); gap: 1rem; padding-block: .75rem; border-block-end: 1px solid var(--color-border); }
+.admin-seller-applications dt { color: var(--color-text-secondary); text-transform: capitalize; }
+.admin-seller-applications dd { margin: 0; overflow-wrap: anywhere; }
+.admin-seller-applications fieldset { border: 1px solid var(--color-border); margin-block-start: 1rem; }
+.admin-seller-applications .admin-seller-checkbox { display: flex; align-items: center; gap: .75rem; min-block-size: 3rem; }
+.admin-seller-checkbox input { inline-size: 1.25rem; block-size: 1.25rem; accent-color: var(--color-primary); }
+.admin-seller-applications nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-block-start: 1rem; }
+@media (hover: hover) and (pointer: fine) { .admin-seller-applications button:not(:disabled):hover { filter: brightness(1.12); } }
+@media (max-width: 55rem) { .admin-seller-columns { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .admin-seller-applications button { transition: none; } }

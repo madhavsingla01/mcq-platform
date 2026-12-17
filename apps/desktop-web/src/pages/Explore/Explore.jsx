@@ -1,3 +1,5 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
+import IconNavigation from '../../components/ui/IconNavigation';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -147,7 +149,7 @@ export default function Explore() {
   };
 
   return (
-    <div className="explore-page-wrapper">
+    <div className="explore-page-wrapper qf-navigation-layout">
       {/* Active Filter Pill indicator if tag is selected */}
       {selectedTag && (
         <div className="explore-active-filter-banner">
@@ -188,45 +190,11 @@ export default function Explore() {
 
       {/* â”€â”€ Discovery Feed Mode Bar (Instagram Algorithm Switcher) â”€â”€ */}
       <div className="explore-filter-bar">
-        <div className="explore-filter-pills-row">
-          <button
-            type="button"
-            className={`explore-pill icon-name-segment ${feedMode === 'foryou' ? 'active' : ''}`}
-            aria-label="For You"
-            title="For You"
-            onClick={() => handleModeChange('foryou')}
-          >
-            <Sparkles size={14} className="explore-pill-icon" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={`explore-pill icon-name-segment ${feedMode === 'trending' ? 'active' : ''}`}
-            aria-label="Trending"
-            title="Trending"
-            onClick={() => handleModeChange('trending')}
-          >
-            <Flame size={14} className="explore-pill-icon" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={`explore-pill icon-name-segment ${feedMode === 'top' ? 'active' : ''}`}
-            aria-label="Top Rated"
-            title="Top Rated"
-            onClick={() => handleModeChange('top')}
-          >
-            <Award size={14} className="explore-pill-icon" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className={`explore-pill icon-name-segment ${feedMode === 'newest' ? 'active' : ''}`}
-            aria-label="Newest"
-            title="Newest"
-            onClick={() => handleModeChange('newest')}
-          >
-            <Clock size={14} className="explore-pill-icon" aria-hidden="true" />
-          </button>
-        </div>
-
+        <WorkspaceSidebarSection title="Discover" order={10}><IconNavigation label="Explore feeds" selectedId={feedMode} onSelect={handleModeChange}
+          items={[{ id: 'foryou', label: 'For You', icon: <Sparkles /> },
+            { id: 'trending', label: 'Trending', icon: <Flame /> },
+            { id: 'top', label: 'Top Rated', icon: <Award /> },
+            { id: 'newest', label: 'Newest', icon: <Clock /> }]} /></WorkspaceSidebarSection>
       </div>
 
       <div className="explore-content-flow">
@@ -272,26 +240,10 @@ export default function Explore() {
           />
         ) : (
           <>
-            {/* Feed heading */}
-            <div className="explore-section-header">
-              <div className="explore-section-title-wrap">
-                <span className="explore-feed-label">
-                  {feedMode === 'foryou'
-                    ? 'Recommended Quizzes'
-                    : feedMode === 'trending'
-                    ? 'Trending Viral Quizzes'
-                    : feedMode === 'top'
-                    ? 'Top Ranked Quizzes'
-                    : 'Recently Published Quizzes'}
-                </span>
-              </div>
-
-            </div>
-
             {/* Pure Responsive Quizzes Grid */}
             <div className={`explore-quizzes-grid ${quizzesLoading ? 'loading-fade' : ''}`}>
               {quizzes.map((quiz) => (
-                <QuizCard key={quiz._id} quiz={quiz} />
+                <QuizCard key={quiz._id} quiz={quiz} trackExplore />
               ))}
             </div>
 

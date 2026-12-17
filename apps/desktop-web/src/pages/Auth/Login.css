@@ -17,13 +17,14 @@
 }
 
 .auth-standalone-card {
-  background: rgba(20, 20, 22, 0.78);
+  background: var(--color-modal-backdrop);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
   corner-shape: squircle;
   padding: 40px 36px;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   box-sizing: border-box;
 }
@@ -38,26 +39,26 @@
 }
 
 .auth-standalone-card .auth-input {
-  border-radius: 12px !important;
+  border-radius: var(--radius-container) !important;
   corner-shape: squircle;
-  background: rgba(255, 255, 255, 0.04) !important;
+  background: var(--color-surface-hover) !important;
   box-shadow: none !important;
 }
 
 .auth-standalone-card .auth-input:focus {
-  border-color: rgba(255, 255, 255, 0.28) !important;
+  border-color: var(--color-border) !important;
   box-shadow: none !important;
 }
 
 .auth-standalone-card .auth-input:focus-visible {
-  outline: 2px solid #ff4500 !important;
+  outline: 2px solid var(--color-primary) !important;
   outline-offset: 2px;
 }
 
 .auth-card-error {
-  background: var(--color-danger-light, rgba(239, 68, 68, 0.12));
-  border: 1px solid var(--color-danger, #ef4444);
-  color: var(--color-danger, #ef4444);
+  background: var(--color-danger-light);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
   padding: 10px 14px;
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
@@ -74,10 +75,19 @@
 }
 
 .auth-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 20px;
   margin-top: 20px;
   text-align: center;
   font-size: 14px;
   color: var(--color-text-secondary);
+}
+
+.auth-recovery-notice {
+  color: var(--color-text-secondary);
+  margin: 0 0 18px;
 }
 
 .auth-action-link {

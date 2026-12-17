@@ -1,3 +1,4 @@
+import { WorkspaceSidebarSection } from '../../components/layout/WorkspaceSidebar';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Cloud, Loader2 } from 'lucide-react';
 import { usePageSearch } from '../../components/search/PageSearchContext';
@@ -49,7 +50,7 @@ export default function Settings() {
       </div>
       {status === 'error' && <p className="settings-sync-notice" role="alert">{error}</p>}
       <div className="settings-redesign-grid">
-        <SettingsSidebar activeCategory={active} onSelectCategory={id => navigate(`/settings/${id}`)} user={user} searchQuery={categoryQuery} />
+        <WorkspaceSidebarSection title="Categories" order={10}><SettingsSidebar activeCategory={active} onSelectCategory={id => navigate(`/settings/${id}`)} user={user} searchQuery={categoryQuery} /></WorkspaceSidebarSection>
         <div className="settings-redesign-content" id="settings-desktop-panel">
           <Link to="/settings" className="settings-redesign-back"><ArrowLeft size={16} /> All settings</Link>
           <Panel key={active} />

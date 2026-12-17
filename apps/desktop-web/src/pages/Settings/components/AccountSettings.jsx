@@ -13,6 +13,7 @@ import {
 import { useAuthStore } from '../../../store/authStore';
 import { SettingsInfo, SettingsSection, SettingsRow } from './SettingsSection';
 import { Button, Input, CustomSelect, showCustomDialog } from '../../../components/ui';
+import FileUploadPopup from '../../../components/upload/FileUploadPopup';
 import { compressAvatar, compressImage } from '../../../utils/imageCompressor';
 import api from '../../../api/axios';
 import { runWithUploadPanel } from '../../../store/uploadPanelStore';
@@ -37,9 +38,21 @@ const normalizeSocialLinks = (links) => {
 };
 
 export function AccountSettings() {
+  const userId = useAuthStore((state) => state.user?._id || state.user?.id || 'signed-out');
+  return <AccountSettingsForm key={userId} />;
+}
+
+function AccountSettingsForm() {
   const { user, updateProfile } = useAuthStore();
-  const fileRef = useRef(null);
-  const bannerFileRef = useRef(null);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const isCurrentAccount = () => {
+    const current = useAuthStore.getState().user;
+    return mountedRef.current && (current?._id || current?.id) === (user?._id || user?.id);
+  };
   const profileHydratedRef = useRef(false);
   const profileUserIdRef = useRef(null);
 
@@ -60,6 +73,7 @@ export function AccountSettings() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordSaving, setPasswordSaving] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaveFailed, setProfileSaveFailed] = useState(false);
   const [privacySaving, setPrivacySaving] = useState(false);
   const [bannerUploading, setBannerUploading] = useState(false);
   const [statusMessage, setStatusMessage] = useState({ type: '', text: '' });
@@ -92,6 +106,8 @@ export function AccountSettings() {
         if (user.socialLinks.website) migrated.push({ platform: 'Website', url: user.socialLinks.website });
         if (user.socialLinks.personalId) migrated.push({ platform: 'Other', url: user.socialLinks.personalId });
         setSocialLinks(migrated);
+      } else {
+        setSocialLinks([]);
       }
       profileHydratedRef.current = true;
       profileUserIdRef.current = userId;
@@ -101,6 +117,7 @@ export function AccountSettings() {
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
     setStatusMessage({ type: '', text: '' });
+    setProfileSaveFailed(false);
   };
 
   const handleProfilePrivacyChange = async (isPrivate) => {
@@ -108,14 +125,16 @@ export function AccountSettings() {
     setStatusMessage({ type: '', text: '' });
     try {
       await updateProfile(profilePrivacyUpdate(isPrivate));
+      if (!isCurrentAccount()) return;
       setStatusMessage({ type: 'success', text: 'Profile privacy updated.' });
     } catch (error) {
+      if (!isCurrentAccount()) return;
       setStatusMessage({
         type: 'error',
         text: error.response?.data?.message || error.message || 'Could not update profile privacy.',
       });
     } finally {
-      setPrivacySaving(false);
+      if (isCurrentAccount()) setPrivacySaving(false);
     }
   };
 
@@ -131,18 +150,21 @@ export function AccountSettings() {
     }
     try {
       const compressed = await compressAvatar(file, 320, 0.85);
+      if (!isCurrentAccount()) return;
       const avatarFile = compressed.file || file;
       const response = await runWithUploadPanel(avatarFile, { purpose: 'Profile avatar' }, (onUploadProgress) => (
         MediaService.uploadImage(avatarFile, 'profile-avatar', onUploadProgress)
-          .then((asset) => api.post('/auth/me/avatar', { imageUrl: asset.url }))
+          .then((asset) => isCurrentAccount() ? api.post('/auth/me/avatar', { imageUrl: asset.url }) : undefined)
       ));
+      if (!isCurrentAccount()) return;
       const avatar = response.data?.data?.avatar || '';
       setFormData((prev) => ({ ...prev, avatar }));
       if (user) {
-        useAuthStore.setState({ user: { ...user, avatar } });
+        useAuthStore.setState((state) => ({ user: { ...state.user, avatar } }));
       }
       setStatusMessage({ type: 'success', text: 'Profile photo updated.' });
     } catch (error) {
+      if (!isCurrentAccount()) return;
       showCustomDialog({
         title: 'Avatar Upload Failed',
         message: error.response?.data?.message || 'Could not upload and sanitize this image.',
@@ -169,29 +191,29 @@ export function AccountSettings() {
         quality: 0.85,
         outputFormat: 'image/webp',
       });
+      if (!isCurrentAccount()) return;
 
       const bannerFile = compressed.file || file;
       const res = await runWithUploadPanel(bannerFile, { purpose: 'Profile banner' }, (onUploadProgress) => (
         MediaService.uploadImage(bannerFile, 'profile-banner', onUploadProgress)
-          .then((asset) => api.post('/auth/me/banner', { imageUrl: asset.url }))
+          .then((asset) => isCurrentAccount() ? api.post('/auth/me/banner', { imageUrl: asset.url }) : undefined)
       ));
+      if (!isCurrentAccount()) return;
 
       const newBanner = res.data?.data?.banner;
       setFormData((prev) => ({ ...prev, banner: newBanner }));
       if (user) {
-        useAuthStore.setState({ user: { ...user, banner: newBanner } });
+        useAuthStore.setState((state) => ({ user: { ...state.user, banner: newBanner } }));
       }
       setStatusMessage({ type: 'success', text: 'Profile banner updated successfully!' });
-      setTimeout(() => setStatusMessage({ type: '', text: '' }), 4000);
     } catch (err) {
-      console.error('Failed to upload banner:', err);
+      if (!isCurrentAccount()) return;
       setStatusMessage({
         type: 'error',
         text: err.response?.data?.message || 'Failed to upload profile banner',
       });
     } finally {
-      setBannerUploading(false);
-      if (bannerFileRef.current) bannerFileRef.current.value = '';
+      if (isCurrentAccount()) setBannerUploading(false);
     }
   };
 
@@ -199,20 +221,20 @@ export function AccountSettings() {
     try {
       setBannerUploading(true);
       await api.delete('/auth/me/banner');
+      if (!isCurrentAccount()) return;
       setFormData((prev) => ({ ...prev, banner: '' }));
       if (user) {
-        useAuthStore.setState({ user: { ...user, banner: '' } });
+        useAuthStore.setState((state) => ({ user: { ...state.user, banner: '' } }));
       }
       setStatusMessage({ type: 'success', text: 'Profile banner removed.' });
-      setTimeout(() => setStatusMessage({ type: '', text: '' }), 4000);
     } catch (err) {
-      console.error('Failed to remove banner:', err);
+      if (!isCurrentAccount()) return;
       setStatusMessage({
         type: 'error',
         text: err.response?.data?.message || 'Failed to remove banner',
       });
     } finally {
-      setBannerUploading(false);
+      if (isCurrentAccount()) setBannerUploading(false);
     }
   };
 
@@ -243,7 +265,9 @@ export function AccountSettings() {
 
   const handleSaveProfile = async (e) => {
     e?.preventDefault();
+    if (profileSaving || !user) return;
     setProfileSaving(true);
+    setProfileSaveFailed(false);
     setStatusMessage({ type: '', text: '' });
 
     try {
@@ -251,7 +275,6 @@ export function AccountSettings() {
 
       const payload = {
         name: formData.name.trim(),
-        email: formData.email.trim(),
         phone: formData.phone.trim(),
         bio: formData.bio.trim(),
         gender: formData.gender,
@@ -261,16 +284,17 @@ export function AccountSettings() {
       };
 
       await updateProfile(payload);
+      if (!isCurrentAccount()) return;
       setStatusMessage({ type: 'success', text: 'Profile changes saved automatically.' });
-      setTimeout(() => setStatusMessage({ type: '', text: '' }), 4000);
     } catch (err) {
-      console.error('Failed to update profile:', err);
+      if (!isCurrentAccount()) return;
+      setProfileSaveFailed(true);
       setStatusMessage({
         type: 'error',
         text: err.response?.data?.message || err.message || 'Failed to save profile changes',
       });
     } finally {
-      setProfileSaving(false);
+      if (isCurrentAccount()) setProfileSaving(false);
     }
   };
 
@@ -281,6 +305,8 @@ export function AccountSettings() {
       || formData.bio.trim() !== (user.bio || '').trim()
       || formData.gender !== (user.gender || 'prefer_not_to_say')
       || formData.avatar !== (user.avatar || '')
+      || formData.banner !== (user.banner || '')
+      || formData.phone.trim() !== (user.phone || '').trim()
       || JSON.stringify(normalizeSocialLinks(socialLinks))
         !== JSON.stringify(normalizeSocialLinks(user.socialLinks));
 
@@ -291,7 +317,7 @@ export function AccountSettings() {
     }, 700);
 
     return () => clearTimeout(timeoutId);
-  }, [formData.name, formData.bio, formData.gender, formData.avatar, socialLinks, user, profileSaving, statusMessage.type]);
+  }, [formData.name, formData.bio, formData.gender, formData.avatar, formData.banner, formData.phone, socialLinks, user, profileSaving, statusMessage.type]);
 
   const handleSavePassword = async (e) => {
     e?.preventDefault();
@@ -321,19 +347,19 @@ export function AccountSettings() {
         password,
         confirmPassword,
       });
+      if (!isCurrentAccount()) return;
       setCurrentPassword('');
       setPassword('');
       setConfirmPassword('');
       setPasswordMessage({ type: 'success', text: 'Password updated successfully!' });
-      setTimeout(() => setPasswordMessage({ type: '', text: '' }), 4000);
     } catch (err) {
-      console.error('Failed to change password:', err);
+      if (!isCurrentAccount()) return;
       setPasswordMessage({
         type: 'error',
         text: err.response?.data?.message || 'Failed to update password',
       });
     } finally {
-      setPasswordSaving(false);
+      if (isCurrentAccount()) setPasswordSaving(false);
     }
   };
 
@@ -348,7 +374,7 @@ export function AccountSettings() {
       </div>
 
       {statusMessage.text && (
-        <div className={`settings-alert-banner ${statusMessage.type}`}>
+        <div className={`settings-alert-banner ${statusMessage.type}`} role="status" aria-live="polite">
           {statusMessage.type === 'success' ? <Check size={16} /> : <AlertCircle size={16} />}
           <span>{statusMessage.text}</span>
         </div>
@@ -369,16 +395,6 @@ export function AccountSettings() {
                 PNG, JPG, or WEBP. Up to 8MB.
               </span>
             </div>
-            <input
-              type="file"
-              ref={fileRef}
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files?.[0]) handleAvatarFile(e.target.files[0]);
-                e.target.value = '';
-              }}
-            />
             <div className="settings-profile-image-control">
               <div className="settings-avatar-preview-wrap">
                 {formData.avatar ? (
@@ -402,15 +418,19 @@ export function AccountSettings() {
                   {formData.avatar ? 'Photo uploaded' : 'No photo uploaded'}
                 </span>
                 <div className="settings-banner-btn-group">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => fileRef.current?.click()}
-                    className="settings-btn-upload-avatar"
-                  >
-                    <Camera size={14} />
-                    <span>{formData.avatar ? 'Change photo' : 'Upload photo'}</span>
-                  </Button>
+                  <FileUploadPopup title="Upload profile photo" description="Choose an image for your public profile photo." accept="image/*"
+                    onFilesSelected={files => { void handleAvatarFile(files[0]); }}>
+                    {({ open }) => <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={open}
+                      className="settings-btn-upload-avatar"
+                    >
+                      <Camera size={14} />
+                      <span>{formData.avatar ? 'Change photo' : 'Upload photo'}</span>
+                    </Button>}
+                  </FileUploadPopup>
                   {formData.avatar && (
                     <Button
                       variant="ghost"
@@ -435,16 +455,6 @@ export function AccountSettings() {
                 Wide image for your profile. 1920 × 600 recommended.
               </span>
             </div>
-            <input
-              type="file"
-              ref={bannerFileRef}
-              accept="image/*"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                if (e.target.files?.[0]) handleBannerFile(e.target.files[0]);
-                e.target.value = '';
-              }}
-            />
             <div className="settings-profile-banner-control">
               <div className="settings-banner-preview-wrap">
                 {formData.banner ? (
@@ -467,16 +477,20 @@ export function AccountSettings() {
                   {formData.banner ? 'Banner uploaded' : 'No banner uploaded'}
                 </span>
                 <div className="settings-banner-btn-group">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => bannerFileRef.current?.click()}
-                  disabled={bannerUploading}
-                  className="settings-btn-upload-avatar"
-                >
-                  <Camera size={14} />
-                  <span>{bannerUploading ? 'Uploading...' : formData.banner ? 'Change banner' : 'Upload banner'}</span>
-                </Button>
+                <FileUploadPopup title="Upload profile banner" description="Choose a wide image for your public profile banner." accept="image/*" disabled={bannerUploading}
+                  onFilesSelected={files => { void handleBannerFile(files[0]); }}>
+                  {({ open }) => <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={open}
+                    disabled={bannerUploading}
+                    className="settings-btn-upload-avatar"
+                  >
+                    <Camera size={14} />
+                    <span>{bannerUploading ? 'Uploading...' : formData.banner ? 'Change banner' : 'Upload banner'}</span>
+                  </Button>}
+                </FileUploadPopup>
                 {formData.banner && (
                   <Button
                     variant="ghost"
@@ -592,8 +606,15 @@ export function AccountSettings() {
         </div>
 
         <div className="settings-autosave-status" role="status" aria-live="polite">
-          {profileSaving ? 'Saving changes...' : 'Your profile changes save automatically.'}
+          {profileSaving ? 'Saving changes...' : profileSaveFailed
+            ? 'Your changes are still here. Retry saving or edit a field to try again.'
+            : 'Your profile changes save automatically.'}
         </div>
+        {profileSaveFailed && (
+          <Button type="button" variant="secondary" onClick={handleSaveProfile} disabled={profileSaving}>
+            Retry saving profile
+          </Button>
+        )}
       </SettingsSection>
 
       {/* 3. Public Links */}

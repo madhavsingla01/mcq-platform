@@ -18,10 +18,11 @@
     width: 100%;
     height: 40px;
     padding: 0 12px;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--color-surface-hover);
     border-radius: var(--radius-control, 8px);
     corner-shape: squircle;
-    border: 1px solid rgba(255, 255, 255, 0.12);
+    border: 1px solid var(--color-border);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
     cursor: pointer;
     touch-action: manipulation;
@@ -33,25 +34,27 @@
   }
 
   .explore-line-search:focus-within {
-    border-color: rgba(255, 255, 255, 0.24);
-    background: rgba(255, 255, 255, 0.07);
+    border-color: var(--color-border);
+    background: var(--color-surface-hover);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 0 0 1px rgba(255, 69, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.3);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .explore-line-search:hover {
-      border-color: rgba(255, 255, 255, 0.24);
-      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--color-border);
+      background: var(--color-surface-hover);
+      /* theme-token-ignore: shadow elevation */
       box-shadow: 0 0 0 1px rgba(255, 69, 0, 0.3), inset 0 1px 2px rgba(0, 0, 0, 0.3);
     }
 
     .explore-line-search:hover .line-search-icon {
-      color: #FF4500;
+      color: var(--color-primary);
     }
   }
 
   .line-search-icon {
-    color: #6B7280;
+    color: var(--color-text);
     flex-shrink: 0;
     transition: color 0.15s ease;
   }
@@ -61,7 +64,7 @@
     background: transparent;
     border: none;
     outline: none;
-    color: #F9FAFB;
+    color: var(--color-text);
     font-size: 13.5px;
     font-weight: 500;
     cursor: pointer;
@@ -69,17 +72,17 @@
   }
 
   .line-search-input::placeholder {
-    color: #6B7280;
+    color: var(--color-text);
   }
 
   .explore-search-shortcut-badge {
     font-size: 10.5px;
     font-weight: 700;
-    color: #9CA3AF;
-    background: #181818;
+    color: var(--color-text-secondary);
+    background: var(--color-surface);
     padding: 2px 6px;
-    border-radius: 4px;
-    border: 1px solid #282828;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--color-border);
     letter-spacing: 0.04em;
     flex-shrink: 0;
   }
@@ -91,9 +94,9 @@
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
     border: none;
-    color: #9CA3AF;
+    color: var(--color-text-secondary);
     cursor: pointer;
     touch-action: manipulation;
     flex-shrink: 0;
@@ -106,8 +109,8 @@
 
   @media (hover: hover) and (pointer: fine) {
     .explore-search-clear-inline-btn:hover {
-      background: rgba(255, 255, 255, 0.2);
-      color: #FFFFFF;
+      background: var(--color-surface-hover);
+      color: var(--color-text);
     }
   }
 
@@ -116,13 +119,13 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: rgba(255, 69, 0, 0.08);
-    border: 1px solid rgba(255, 69, 0, 0.25);
+    background: var(--color-primary-light);
+    border: 1px solid var(--color-primary-light);
     padding: 7px 14px;
-    border-radius: 8px;
+    border-radius: var(--radius-control);
     margin-bottom: 16px;
     font-size: 12.5px;
-    color: #D1D5DB;
+    color: var(--color-text);
   }
 
   .explore-clear-tag-btn {
@@ -131,7 +134,7 @@
     gap: 4px;
     background: transparent;
     border: none;
-    color: #FF6B00;
+    color: var(--color-text);
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
@@ -156,68 +159,21 @@
     padding-bottom: 0;
   }
 
-  .explore-filter-pills-row {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .explore-filter-pills-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .explore-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 11px;
-    corner-shape: squircle;
-    padding: 7px 14px;
-    font-size: 13px;
-    font-weight: 600;
-    color: #9CA3AF;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform var(--duration-tap, 120ms) var(--ease-out), color 140ms ease, border-color 140ms ease, background-color 140ms ease;
-    white-space: nowrap;
-  }
-
-  .explore-pill:active {
-    transform: scale(0.97);
-  }
-
   .explore-pill-icon {
     flex-shrink: 0;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .explore-pill:hover {
-      border-color: #383838;
-      color: #FFFFFF;
-    }
-  }
-
-  .explore-pill.active {
-    background: #1a1a1a;
-    border-color: #FF4500;
-    color: #FF4500;
   }
 
   .explore-filter-toggle-btn {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #0d0d0d;
-    border: 1px solid #222222;
-    border-radius: 8px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
     padding: 7px 12px;
     font-size: 12.5px;
     font-weight: 600;
-    color: #9CA3AF;
+    color: var(--color-text-secondary);
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -231,14 +187,14 @@
   }
 
   .explore-filter-toggle-btn.active {
-    border-color: #FF4500;
-    color: #FFFFFF;
+    border-color: var(--color-primary);
+    color: var(--color-text);
   }
 
   @media (hover: hover) and (pointer: fine) {
     .explore-filter-toggle-btn:hover {
-      border-color: #FF4500;
-      color: #FFFFFF;
+      border-color: var(--color-primary);
+      color: var(--color-text);
     }
   }
 
@@ -246,14 +202,14 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #FF4500;
+    background: var(--color-primary);
   }
 
   /* â”€â”€ Expanded Difficulty Filters â”€â”€ */
   .explore-expanded-filters {
-    background: #0a0a0a;
-    border: 1px solid #222222;
-    border-radius: 10px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
     padding: 12px 16px;
     margin-bottom: 20px;
   }
@@ -267,7 +223,7 @@
   .explore-filter-label {
     font-size: 12px;
     font-weight: 700;
-    color: #9CA3AF;
+    color: var(--color-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     min-width: 100px;
@@ -281,13 +237,13 @@
   }
 
   .explore-subpill {
-    background: #141414;
-    border: 1px solid #282828;
-    border-radius: 6px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
     padding: 4px 10px;
     font-size: 12px;
     font-weight: 500;
-    color: #D1D5DB;
+    color: var(--color-text);
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -300,39 +256,16 @@
 
   @media (hover: hover) and (pointer: fine) {
     .explore-subpill:hover {
-      border-color: #FF4500;
-      color: #FFFFFF;
+      border-color: var(--color-primary);
+      color: var(--color-text);
     }
   }
 
   .explore-subpill.active {
-    background: rgba(255, 69, 0, 0.15);
-    border-color: #FF4500;
-    color: #FF4500;
+    background: var(--color-primary-light);
+    border-color: var(--color-primary);
+    color: var(--color-primary);
     font-weight: 700;
-  }
-
-  /* â”€â”€ Section Header & Context Tag â”€â”€ */
-  .explore-section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 16px;
-    flex-wrap: wrap;
-  }
-
-  .explore-section-title-wrap {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .explore-feed-label {
-    font-size: 17px;
-    font-weight: 700;
-    color: #FFFFFF;
-    letter-spacing: -0.01em;
   }
 
   /* â”€â”€ Pure Quizzes Grid â”€â”€ */
@@ -357,7 +290,7 @@
     justify-content: center;
     padding: 80px 20px;
     gap: 14px;
-    color: #9CA3AF;
+    color: var(--color-text-secondary);
     font-size: 14px;
     font-weight: 500;
   }
@@ -376,11 +309,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    background: #0d0d0d;
-    border: 1px solid #242424;
-    border-radius: 8px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
     padding: 8px 14px;
-    color: #E5E7EB;
+    color: var(--color-text);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -395,9 +328,9 @@
 
   @media (hover: hover) and (pointer: fine) {
     .explore-page-nav-btn:hover:not(:disabled) {
-      border-color: #FF4500;
-      color: #FFFFFF;
-      background: #141414;
+      border-color: var(--color-primary);
+      color: var(--color-text);
+      background: var(--color-surface);
     }
   }
 
@@ -415,10 +348,10 @@
   .explore-page-num-btn {
     min-width: 34px;
     height: 34px;
-    border-radius: 6px;
-    background: #0d0d0d;
-    border: 1px solid #222222;
-    color: #9CA3AF;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text-secondary);
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -436,20 +369,20 @@
 
   @media (hover: hover) and (pointer: fine) {
     .explore-page-num-btn:hover:not(:disabled) {
-      border-color: #FF4500;
-      color: #FFFFFF;
+      border-color: var(--color-primary);
+      color: var(--color-text);
     }
   }
 
   .explore-page-num-btn.active {
-    background: #FF4500;
-    border-color: #FF4500;
-    color: #FFFFFF;
+    background: var(--color-primary);
+    border-color: var(--color-primary);
+    color: var(--color-text);
     font-weight: 700;
   }
 
   .explore-page-ellipsis {
-    color: #6B7280;
+    color: var(--color-text);
     padding: 0 4px;
     font-weight: 700;
   }
@@ -465,17 +398,6 @@
       overscroll-behavior: contain;
       margin-bottom: 14px;
       padding-bottom: 4px;
-    }
-
-    .explore-filter-pills-row {
-      overflow-x: auto;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
-      touch-action: pan-y;
-    }
-
-    .explore-filter-pills-row::-webkit-scrollbar {
-      display: none;
     }
 
     .explore-quizzes-grid {

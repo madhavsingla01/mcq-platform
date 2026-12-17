@@ -6,6 +6,9 @@ import api from '../api/axios';
  * and tag-based quiz queries without duplicating fetch logic.
  */
 export const SearchService = {
+  recordInsight: (token, quizId, withAttribution = false) => api.post('/search/insights', {
+    token, ...(quizId ? { quizId, withAttribution } : {}),
+  }, { skipAuthRefresh: true }),
   /**
    * Universal search across quizzes, creators, and hashtags
    * @param {Object} params - { q, type, page, limit }

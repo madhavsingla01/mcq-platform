@@ -71,6 +71,15 @@ export function HelpSettings() {
       </div>
 
       {/* 1. Frequently Asked Questions */}
+      <section id="theme-css-guide" className="settings-section-card" aria-labelledby="theme-css-guide-title">
+        <header className="settings-section-header"><h3 id="theme-css-guide-title">Upload your own theme</h3></header>
+        <div className="settings-section-body">
+          <p>In Appearance &amp; Accessibility, upload a .css file up to 32 KB, then choose Save CSS. Your theme is saved with your account. Remove personal CSS restores the selected built-in theme.</p>
+          <p>Use one :root block with QuizFocus --color-* tokens and literal color values. Layout rules, selectors, imports, URLs and scripts are unsupported. Overrides apply on top of your selected theme.</p>
+          <pre><code>{':root {\n  --color-bg: #000000;\n  --color-surface: #111111;\n  --color-primary: #ff4500;\n  --color-text: #ffffff;\n}'}</code></pre>
+          <Link to="/settings/appearance">Upload theme CSS</Link>
+        </div>
+      </section>
       <SettingsSection
         title="Frequently Asked Questions"
         description="Quick answers to common questions about quizzes, covers, and creator tools."

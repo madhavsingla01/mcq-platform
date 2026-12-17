@@ -8,8 +8,12 @@ export function SettingsInfo() {
 /**
  * SettingsSection
  * Reusable grouped settings container card with header, description, and children.
+ * @param {{ id?: string, title?: React.ReactNode, description?: React.ReactNode,
+ * icon?: React.ElementType, badge?: React.ReactNode, dangerZone?: boolean,
+ * children?: React.ReactNode, className?: string, action?: React.ReactNode }} props
  */
 export function SettingsSection({
+  id,
   title,
   description,
   icon: Icon,
@@ -20,7 +24,7 @@ export function SettingsSection({
   action,
 }) {
   return (
-    <section className={`settings-section-card ${dangerZone ? 'danger-zone' : ''} ${className}`}>
+    <section id={id} className={`settings-section-card ${dangerZone ? 'danger-zone' : ''} ${className}`}>
       {(title || description || action) && (
         <header className="settings-section-header">
           <div className="settings-section-header-text">
@@ -47,6 +51,9 @@ export function SettingsSection({
 /**
  * SettingsRow
  * Individual setting item with title, optional description, and right-hand control element.
+ * @param {{ title?: React.ReactNode, description?: React.ReactNode, children?: React.ReactNode,
+ * align?: 'start' | 'center', destructive?: boolean, className?: string,
+ * onClick?: React.MouseEventHandler<HTMLDivElement> }} props
  */
 export function SettingsRow({
   title,
@@ -107,6 +114,7 @@ export function SettingsToggle({
     >
       <input
         type="checkbox"
+        switch=""
         id={id}
         checked={Boolean(checked)}
         onChange={(e) => onChange?.(e.target.checked)}

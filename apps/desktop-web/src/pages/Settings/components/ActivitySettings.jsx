@@ -35,7 +35,7 @@ import ConfirmDeleteModal from '../../../components/ui/ConfirmDeleteModal';
 import SubmissionCalendar from './SubmissionCalendar';
 
 export function ActivitySettings() {
-  const { user, deleteAccount } = useAuthStore();
+  const { user, deleteAccount, resetPreferences } = useAuthStore();
   const navigate = useNavigate();
 
   const [activities, setActivities] = useState([]);
@@ -50,6 +50,7 @@ export function ActivitySettings() {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [resettingPreferences, setResettingPreferences] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState('');
 
@@ -269,6 +270,30 @@ export function ActivitySettings() {
         return;
       }
       window.location.reload();
+    }
+  };
+
+  const handleResetPreferences = async () => {
+    const confirmed = await showCustomDialog({
+      title: 'Reset account preferences?',
+      message: 'Restore the default appearance, notifications, and other saved preferences across devices.',
+      type: 'warning',
+      confirmText: 'Reset preferences',
+      cancelText: 'Cancel',
+    });
+    if (!confirmed) return;
+    setResettingPreferences(true);
+    try {
+      await resetPreferences();
+      showToast('Account preferences reset.');
+    } catch (error) {
+      await showCustomDialog({
+        title: 'Preferences could not be reset',
+        message: error.response?.data?.message || 'Please try again.',
+        type: 'error',
+      });
+    } finally {
+      setResettingPreferences(false);
     }
   };
 
@@ -604,7 +629,7 @@ export function ActivitySettings() {
       {/* 2. Data Management & Export */}
       <SettingsSection
         title="Data Portability & Cache"
-        description="Download your personal data in standard JSON format or reset local cache."
+        description="Export activity, manage account preferences, and clear local cache."
         icon={Database}
       >
         <SettingsRow
@@ -619,6 +644,15 @@ export function ActivitySettings() {
           >
             <Download size={14} />
             <span>{exporting ? 'Generating...' : 'Export JSON Data'}</span>
+          </Button>
+        </SettingsRow>
+
+        <SettingsRow
+          title="Reset account preferences"
+          description="Restore default settings across devices."
+        >
+          <Button variant="secondary" size="sm" onClick={handleResetPreferences} disabled={resettingPreferences}>
+            {resettingPreferences ? 'Resetting…' : 'Reset preferences'}
           </Button>
         </SettingsRow>
 
@@ -639,13 +673,13 @@ export function ActivitySettings() {
       {/* 3. Danger Zone */}
       <SettingsSection
         title="Danger Zone"
-        description="Irreversible actions regarding your account and all associated platform data."
+        description="Permanently disable your account and revoke its sign-ins."
         icon={AlertTriangle}
         dangerZone
       >
         <SettingsRow
           title="Delete Account Permanently"
-          description="Once deleted, all your created quizzes, comments, likes, followers, and attempt logs will be permanently removed from the database."
+          description="Your sign-ins and follow connections are removed. Published quizzes and comments remain attributed to Deleted User."
           destructive
         >
           <Button
@@ -667,7 +701,7 @@ export function ActivitySettings() {
           onConfirm={handleConfirmDelete}
           title="Permanently Delete Your Account?"
           message={`Are you sure you want to delete @${user?.username || 'your account'}?`}
-          details="This action is immediate and permanent. All your quizzes, questions, comments, attempts, and analytics will be permanently destroyed."
+          details="This action permanently disables your account and revokes its sign-ins. Published quizzes and comments remain attributed to Deleted User."
           confirmText="Yes, Delete My Account"
           isDeleting={isDeleting}
         />

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -14,10 +14,36 @@ import { useAuthStore } from '../../store/authStore';
 import { Spinner } from '../ui';
 import './ShareModal.css';
 
-export default function ShareModal({ isOpen, onClose, quiz, comment = null, profile = null, forward = null }) {
-  const { isAuthenticated, user } = useAuthStore();
+export default function ShareModal(props) {
+  const auth = useAuthStore();
+  if (!props.isOpen) return null;
+  const { quiz, comment, profile, listing, forward } = props;
+  const subject = listing ? ['listing', listing.listingId] : profile ? ['profile', profile.url]
+    : forward ? ['forward', forward.messageId ?? forward.title, forward.preview]
+      : comment ? ['comment', comment._id] : ['quiz', typeof quiz === 'string' ? quiz : quiz?._id ?? quiz?.id, quiz?.isChallenge];
+  const scope = JSON.stringify([auth.isAuthenticated, auth.user?._id ?? auth.user?.id, ...subject]);
+  return <ShareDialog key={scope} {...props} auth={auth} />;
+}
+
+function readContacts(value) {
+  if (!Array.isArray(value)) throw new Error('Invalid connections response');
+  const contacts = new Map();
+  for (const contact of value) {
+    if (!contact || typeof contact !== 'object' || typeof contact._id !== 'string' || !/^[a-f\d]{24}$/i.test(contact._id) ||
+        (contact.name != null && typeof contact.name !== 'string') ||
+        (contact.username != null && typeof contact.username !== 'string') ||
+        (contact.avatar != null && typeof contact.avatar !== 'string') || !(contact.name || contact.username)) {
+      throw new Error('Invalid connection');
+    }
+    contacts.set(contact._id, { _id: contact._id, name: contact.name || '', username: contact.username || '', avatar: contact.avatar || '' });
+  }
+  return [...contacts.values()];
+}
+
+function ShareDialog({ isOpen, onClose, quiz, comment = null, profile = null, listing = null, forward = null, auth }) {
+  const { isAuthenticated, user } = auth;
+  const actorId = user?._id ?? user?.id;
   const [contacts, setContacts] = useState([]);
-  const [frequent, setFrequent] = useState([]);
   const [loading, setLoading] = useState(false);
   const [contactsError, setContactsError] = useState('');
   const [contactsOwner, setContactsOwner] = useState(null);
@@ -27,8 +53,23 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
   const [selectedContacts, setSelectedContacts] = useState([]);
   const [customMessage, setCustomMessage] = useState('');
   const [isSending, setIsSending] = useState(false);
-  const [sendSuccess, setSendSuccess] = useState(false);
-  const searchInputRef = useRef(null);
+  const dialogRef = useRef(null);
+  const linkRef = useRef(null);
+  const titleId = useId();
+  const pressedOutside = useRef(false);
+  const sendIds = useRef(new Map());
+  const active = useRef(true);
+  const sendController = useRef(null);
+  const copyTimer = useRef(null);
+
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      sendController.current?.abort();
+      clearTimeout(copyTimer.current);
+    };
+  }, []);
 
   const isComment = Boolean(comment);
   const quizId = typeof quiz === 'string'
@@ -36,92 +77,82 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
     : (quiz?._id || quiz?.id || comment?.quiz?._id || comment?.quiz?.id || (typeof comment?.quiz === 'string' ? comment.quiz : null));
   const quizTitle = quiz?.title || 'Shared quiz';
   const commentAuthor = comment?.author?.name || comment?.author?.username || 'user';
-  const effectiveTitle = forward?.title || profile?.title || (isComment ? `Comment by @${commentAuthor}` : quizTitle);
+  const effectiveTitle = forward?.title || listing?.title || profile?.title || (isComment ? `Comment by @${commentAuthor}` : quizTitle);
 
-  const challengeUrl = profile?.url || (quizId && typeof window !== 'undefined'
+  const challengeUrl = listing ? (/^[a-f\d]{24}$/i.test(listing.listingId || '') && typeof window !== 'undefined'
+    ? `${window.location.origin}/marketplace/${listing.listingId}` : '') : profile?.url || (quizId && typeof window !== 'undefined'
     ? (isComment
         ? `${window.location.origin}/quiz/${quizId}#comment-${comment._id}`
         : `${window.location.origin}/${quiz?.isChallenge ? 'challenges' : 'quiz'}/${quizId}${quiz?.isChallenge ? '/take' : ''}`)
     : '');
 
-  const shareText = profile ? `${profile.title} on QuizFocus` : isComment
+  const shareText = listing ? `Check out "${listing.title}" on QuizFocus Marketplace` : profile ? `${profile.title} on QuizFocus` : isComment
     ? `Check out @${commentAuthor}'s comment on QuizFocus: "${comment.body?.slice(0, 100)}..."`
     : `Check out this quiz: "${quizTitle}" on QuizFocus!`;
 
-  // Close on Escape key
+  // Native modal supplies focus containment, background inertness and focus return.
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !isSending) onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isSending, onClose]);
-
-  // Lock body scroll and compensate for scrollbar width
-  useEffect(() => {
-    if (!isOpen) return;
-    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
-    const originalOverflow = document.body.style.overflow;
-    const originalPaddingRight = document.body.style.paddingRight;
-
-    document.body.style.overflow = 'hidden';
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingRight = `${scrollbarWidth}px`;
-    }
-
-    return () => {
-      document.body.style.overflow = originalOverflow;
-      document.body.style.paddingRight = originalPaddingRight;
-    };
+    sendIds.current.clear();
+    const element = dialogRef.current;
+    if (element && !element.open) element.showModal();
+    return () => element?.close();
   }, [isOpen]);
+
+  const outside = event => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
 
   // Account-specific contacts; failed requests never invent recipients.
   useEffect(() => {
     if (!isOpen) return;
-    let cancelled = false;
-    setContacts([]); setFrequent([]); setSelectedContacts([]);
-    setContactsOwner(user?._id || null); setContactsError('');
-    if (!isAuthenticated) { setLoading(false); return; }
+    const controller = new AbortController();
+    setContacts([]); setSelectedContacts([]);
+    setContactsOwner(actorId || null); setContactsError('');
+    if (!isAuthenticated || !actorId) { setLoading(false); return; }
     setLoading(true);
-    api.get('/social/share-contacts').then(({ data }) => {
-      if (cancelled) return;
-      setFrequent(data.data?.frequentlyConnected || []);
-      setContacts(data.data?.contacts || []);
+    api.get('/social/share-contacts', { signal: controller.signal }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      const validated = readContacts(data?.data?.contacts);
+      setContacts(validated);
     }).catch(() => {
-      if (!cancelled) setContactsError('Could not load connections.');
-    }).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [isOpen, isAuthenticated, user?._id, reloadContacts]);
+      if (!controller.signal.aborted) setContactsError('Could not load connections.');
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [isOpen, isAuthenticated, actorId, reloadContacts]);
 
   if (!isOpen) return null;
 
   const handleCopyLink = async () => {
     if (!challengeUrl) return;
     try {
-      if (navigator.clipboard) {
+      if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(challengeUrl);
       } else {
-        const input = document.createElement('input');
-        input.value = challengeUrl;
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
+        linkRef.current?.focus();
+        linkRef.current?.select();
+        if (!document.execCommand('copy')) throw new Error('Clipboard unavailable');
       }
+      if (!active.current) return;
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => { if (active.current) setCopied(false); }, 2000);
 
       // Record share stat
       if (isAuthenticated && quizId) {
         api.post(`/social/quizzes/${quizId}/share`, { channel: 'copy_link' }).catch(() => {});
       }
     } catch {
-      prompt('Copy link:', challengeUrl);
+      if (!active.current) return;
+      linkRef.current?.focus();
+      linkRef.current?.select();
+      toast.error('Could not copy automatically. Select the link and copy it.');
     }
   };
 
   const handleToggleContact = (contact) => {
+    if (isSending) return;
     setSelectedContacts((prev) => {
       const exists = prev.some((c) => c._id === contact._id);
       if (exists) {
@@ -133,17 +164,25 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
   };
 
   const handleSendToSelected = async () => {
-    if (selectedContacts.length === 0 || isSending) return;
+    if (selectedContacts.length === 0 || sendController.current || !isAuthenticated || contactsOwner !== actorId) return;
     const targets = [...selectedContacts];
     const msg = customMessage.trim();
 
+    const controller = new AbortController();
+    sendController.current = controller;
     setIsSending(true);
 
     try {
-      const results = await Promise.allSettled(targets.map(contact => forward ? forward.send(contact._id) : api.post('/messages/start', {
-        recipientId: contact._id, initialMessage: msg || shareText,
-        ...(profile ? { link: challengeUrl } : { quizId, ...(isComment ? { commentId: comment._id } : {}) }),
-      })));
+      const results = await Promise.allSettled(targets.map(async contact => {
+        if (forward) return forward.send(contact._id, controller.signal);
+        const key = JSON.stringify([actorId, contact._id, challengeUrl, msg || shareText]);
+        if (!sendIds.current.has(key)) sendIds.current.set(key, crypto.randomUUID());
+        return api.post('/messages/start', {
+          recipientId: contact._id, initialMessage: msg || shareText, clientMessageId: sendIds.current.get(key),
+          ...(profile || listing ? { link: challengeUrl } : { quizId, ...(isComment ? { commentId: comment._id } : {}) }),
+        }, { signal: controller.signal });
+      }));
+      if (!active.current || controller.signal.aborted) return;
       const failed = targets.filter((_, index) => results[index].status === 'rejected');
       const sent = targets.length - failed.length;
       setSelectedContacts(failed);
@@ -152,35 +191,41 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
       else { setCustomMessage(''); onClose(); }
 
     } finally {
-      setIsSending(false);
+      if (sendController.current === controller) sendController.current = null;
+      if (active.current && !controller.signal.aborted) setIsSending(false);
     }
   };
 
-  const ownContacts = contactsOwner === user?._id ? contacts : [];
+  const ownContacts = contactsOwner === actorId ? contacts : [];
   const filteredContacts = ownContacts.filter(contact => {
     const query = searchQuery.toLowerCase().trim();
     return !query || [contact.name, contact.username].some(value => value?.toLowerCase().includes(query));
   });
-  const displayFrequent = contactsOwner === user?._id ? frequent : [];
-
   const modalContent = (
-    <div className="share-modal-overlay" onClick={isSending ? undefined : onClose}>
-      <div
+      <dialog
+        ref={dialogRef}
         className="share-modal-dialog"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="share-modal-title"
+        aria-labelledby={titleId}
+        aria-busy={isSending}
+        aria-describedby={isSending ? titleId + '-sending' : undefined}
+        closedby={isSending ? 'none' : 'any'}
+        onCancel={event => { if (isSending) event.preventDefault(); }}
+        onClose={event => { if (active.current && !event.currentTarget.open) onClose(); }}
+        onPointerDown={event => { pressedOutside.current = outside(event); }}
+        onPointerUp={event => {
+          if (!('closedBy' in HTMLDialogElement.prototype) && !isSending && pressedOutside.current && outside(event)) onClose();
+          pressedOutside.current = false;
+        }}
       >
         {/* ── Modal Header (Screenshot: Orange Send icon box + Title + Close X) ── */}
         <div className="share-dialog-header">
           <div className="share-dialog-header-left">
             <div className="share-header-icon-box">
-              <Send size={18} color="#FFFFFF" strokeWidth={2.4} />
+              <Send size={18} strokeWidth={2.4} />
             </div>
             <div className="share-header-meta">
-              <h3 id="share-modal-title" className="share-dialog-title">
-                {forward ? 'Share message' : profile ? 'Share profile' : isComment ? 'Share Comment' : 'Share Quiz'}
+              <h3 id={titleId} className="share-dialog-title">
+                {forward ? 'Share message' : listing ? 'Share listing' : profile ? 'Share profile' : isComment ? 'Share Comment' : 'Share Quiz'}
               </h3>
               <p className="share-dialog-subtitle" title={effectiveTitle}>
                 {effectiveTitle}
@@ -207,7 +252,9 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
             <div className="share-link-box">
               <Link2 size={16} className="share-link-box-icon" />
               <input
+                ref={linkRef}
                 type="text"
+                aria-label="Share link"
                 readOnly
                 value={challengeUrl}
                 className="share-link-native-input"
@@ -304,7 +351,7 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
             {/* Pill Search Input */}
             <div className="connections-search-capsule consistent-search-field">
               <input
-                ref={searchInputRef}
+                ref={element => element?.setAttribute('autofocus', '')}
                 type="text"
                 placeholder="Search"
                 value={searchQuery}
@@ -313,35 +360,6 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
                 aria-label="Search connections"
               />
             </div>
-
-            {/* Frequently Connected Avatars Horizontal Strip */}
-            {!searchQuery && (
-              <div className="frequent-strip">
-                {displayFrequent.map((contact) => {
-                  const isSelected = selectedContacts.some((c) => c._id === contact._id);
-                  const initial = (contact.name?.[0] || contact.username?.[0] || 'U').toUpperCase();
-
-                  return (
-                    <button
-                      key={contact._id}
-                      type="button"
-                      className={`frequent-circle-item ${isSelected ? 'selected' : ''}`}
-                      onClick={() => handleToggleContact(contact)}
-                      title={`@${contact.username || contact.name}`}
-                    >
-                      <div className="frequent-avatar-circle">
-                        {contact.avatar ? (
-                          <img src={contact.avatar} alt={contact.username} className="frequent-avatar-img" />
-                        ) : (
-                          <span>{initial}</span>
-                        )}
-                      </div>
-                      <span className="frequent-handle">{contact.username || contact.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
 
             {/* Vertical Connections List */}
             <div className="connections-list-scroll custom-scrollbar">
@@ -404,29 +422,30 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
 
               {forward ? <p className="share-forward-preview">{forward.preview}</p> : <><textarea
                 className="preview-quiz-textarea"
-                placeholder="Try this quiz and challenge me..."
+                placeholder={listing || profile ? 'Add a message…' : 'Try this quiz and challenge me...'}
                 value={customMessage}
                 onChange={(e) => setCustomMessage(e.target.value)}
                 rows={3}
                 maxLength={2000}
                 aria-label="Optional message"
+                disabled={isSending}
               />
 
-              <span className="preview-hint-note">Your message is optional.</span></>}
+              <span className="preview-hint-note">{listing ? 'Sharing a listing link does not grant access to its content.' : 'Your message is optional.'}</span></>}
             </div>
 
             {/* Bottom Recipient Action Card (Dark Warm Box) */}
             <div className="recipient-action-box">
               <div className="action-box-info-row">
                 <div className="action-box-users-icon">
-                  <Users size={18} color="#FF4500" />
+                  <Users size={18} />
                 </div>
                 <div className="action-box-texts">
                   <h5 className="action-count-title">
                     {selectedContacts.length} {selectedContacts.length === 1 ? 'recipient' : 'recipients'}
                   </h5>
-                  <p className="action-status-desc">
-                    {selectedContacts.length === 0
+                  <p className="action-status-desc" id={titleId + '-sending'} role={isSending ? 'status' : undefined}>
+                    {isSending ? 'Sharing in progress. Please wait…' : selectedContacts.length === 0
                       ? 'Select connections from the left'
                       : forward ? 'Ready to send' : 'Ready to receive your invitation'}
                   </p>
@@ -450,15 +469,10 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
                   type="button"
                   className="action-btn-send-main"
                   onClick={handleSendToSelected}
-                  disabled={selectedContacts.length === 0 || isSending || (!forward && !challengeUrl) || !isAuthenticated}
+                  disabled={selectedContacts.length === 0 || isSending || (!forward && !challengeUrl) || !isAuthenticated || contactsOwner !== actorId}
                 >
                   {isSending ? (
                     <Spinner size={14} />
-                  ) : sendSuccess ? (
-                    <>
-                      <Check size={14} strokeWidth={2.8} />
-                      <span>Sent!</span>
-                    </>
                   ) : (
                     <>
                       <Send size={14} />
@@ -470,8 +484,7 @@ export default function ShareModal({ isOpen, onClose, quiz, comment = null, prof
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </dialog>
   );
 
   return createPortal(modalContent, document.body);

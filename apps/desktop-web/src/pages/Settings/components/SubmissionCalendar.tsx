@@ -49,12 +49,11 @@ export default function SubmissionCalendar({ refreshSignal }: { refreshSignal: b
 
   return (
     <section className="settings-submission-calendar" aria-labelledby={headingId}>
-      <h3 id={headingId}>Submission calendar</h3>
-      <p>Completed quiz submissions over the last 52 weeks (UTC).</p>
+      <header className="settings-calendar-header"><h3 id={headingId}>Submissions</h3><span title="Last 52 weeks, dates in UTC">Past year · UTC</span></header>
       {failed ? <p role="status">Could not load submissions. Use Refresh to try again.</p> : !data ? (
         <p role="status">Loading submissions…</p>
       ) : <>
-        <p className="settings-calendar-streak"><strong>{streak}</strong> day current streak · <strong>{longest}</strong> day longest streak in this period</p>
+        <dl className="settings-calendar-streak"><div><dt>Current streak</dt><dd>{streak}<small> days</small></dd></div><div><dt>Best streak</dt><dd>{longest}<small> days</small></dd></div><div><dt>Submissions</dt><dd>{data.days.reduce((sum, day) => sum + day.count, 0)}</dd></div></dl>
         <div className="settings-calendar-scroll" tabIndex={0} role="region" aria-label="Submission heatmap">
           <div className="settings-calendar-chart" aria-hidden="true">
             <div className="settings-calendar-months">
@@ -70,7 +69,7 @@ export default function SubmissionCalendar({ refreshSignal }: { refreshSignal: b
         </div>
         <p className="settings-calendar-legend">Less {[0, 1, 2, 3, 4].map(level => <span key={level} aria-hidden="true" className="settings-calendar-day" data-level={level} />)} More</p>
         <details>
-          <summary>Daily submission totals</summary>
+          <summary>Daily totals</summary>
           {data.days.length ? <ul>{data.days.map(({ date, count }) => (
             <li key={date}>{dayLabel.format(dateOf(date))} · {count} {count === 1 ? 'submission' : 'submissions'}</li>
           ))}</ul> : <p>No completed submissions in this period.</p>}

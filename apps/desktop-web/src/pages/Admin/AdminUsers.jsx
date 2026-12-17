@@ -6,12 +6,12 @@ import {
   Shield,
   ShieldAlert,
   AlertCircle,
-  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { showCustomDialog } from '../../components/ui/CustomDialog';
 import api from '../../api/axios';
 import { Spinner } from '../../components/ui';
+import AdminModalShell from '../../components/admin/AdminModalShell';
 
 export default function AdminUsers() {
   const [users, setUsers] = useState([]);
@@ -324,22 +324,11 @@ export default function AdminUsers() {
 
       {/* Suspend Confirmation Modal */}
       {suspendModalUser && (
-        <div className="admin-modal-overlay" onClick={() => setSuspendModalUser(null)}>
-          <div className="admin-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <ShieldAlert size={20} color="var(--admin-danger)" />
-                <h3 style={{ fontSize: '17px', fontWeight: 700 }}>Suspend User Account</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSuspendModalUser(null)}
-                style={{ background: 'none', border: 'none', color: 'var(--admin-text-muted)', cursor: 'pointer' }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-
+        <AdminModalShell
+          title="Suspend User Account"
+          icon={<ShieldAlert size={20} color="var(--admin-danger)" />}
+          onClose={() => setSuspendModalUser(null)}
+        >
             <p style={{ fontSize: '13.5px', color: 'var(--admin-text-muted)', marginBottom: '16px' }}>
               You are suspending <strong style={{ color: 'var(--admin-text-main)' }}>{suspendModalUser.username || suspendModalUser.email}</strong>.
               They will immediately be blocked from taking quizzes, submitting attempts, and accessing the platform.
@@ -378,8 +367,7 @@ export default function AdminUsers() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </AdminModalShell>
       )}
     </div>
   );

@@ -9,20 +9,27 @@ import {
   Activity,
   ArrowUpRight,
   ShieldCheck,
+  Store,
+  Palette,
 } from 'lucide-react';
+import { useAdminPermissions } from './AdminAccess';
 import { useAuthStore } from '../../store/authStore';
 import './AdminLayout.css';
 
 export default function AdminLayout() {
   const { user } = useAuthStore();
+  const permissions = useAdminPermissions();
 
   const navItems = [
     { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-    { to: '/admin/users', label: 'Users & Roles', icon: Users },
-    { to: '/admin/content', label: 'Quizzes & Challenges', icon: Layers },
-    { to: '/admin/reports', label: 'Moderation Queue', icon: ShieldAlert },
-    { to: '/admin/audit-logs', label: 'Audit Trail', icon: FileText },
-    { to: '/admin/system', label: 'System Health', icon: Activity },
+    { to: '/admin/theme-manager', label: 'Theme Manager', icon: Palette, permissions: ['manage_settings'] },
+    { to: '/admin/users', label: 'Users & Roles', icon: Users, permissions: ['manage_users'] },
+    { to: '/admin/content', label: 'Quizzes & Challenges', icon: Layers, permissions: ['manage_content'] },
+    { to: '/admin/marketplace', label: 'Marketplace', icon: Store, permissions: ['manage_content', 'manage_users'] },
+    { to: '/admin/seller-applications', label: 'Seller Applications', icon: ShieldCheck, permissions: ['manage_users'] },
+    { to: '/admin/reports', label: 'Moderation Queue', icon: ShieldAlert, permissions: ['manage_reports'] },
+    { to: '/admin/audit-logs', label: 'Audit Trail', icon: FileText, permissions: ['view_audit_logs'] },
+    { to: '/admin/system', label: 'System Health', icon: Activity, permissions: ['system_health'] },
   ];
 
   return (
@@ -39,10 +46,10 @@ export default function AdminLayout() {
 
         <div className="admin-topbar-right">
           <div className="admin-user-pill">
-            <span className="admin-live-dot" title="Operational" />
+            <span className="admin-live-dot" title="Administrative access verified" />
             <ShieldCheck size={16} color="var(--admin-accent)" />
             <span>{user?.name || user?.username || 'Administrator'}</span>
-            <span style={{ color: 'var(--admin-text-subtle)' }}>({user?.role || 'admin'})</span>
+            <span style={{ color: 'var(--admin-text-subtle)' }}>({permissions.includes('*') ? 'Administrator' : 'Scoped access'})</span>
           </div>
 
           <Link to="/dashboard" className="admin-exit-btn">
@@ -56,9 +63,9 @@ export default function AdminLayout() {
       <div className="admin-body">
         {/* Left Sidebar */}
         <aside className="admin-sidebar">
-          <div className="admin-nav-group">
+          <nav className="admin-nav-group" aria-label="Control Center">
             <div className="admin-nav-header">Management</div>
-            {navItems.map((item) => {
+            {navItems.filter(item => !item.permissions || permissions.includes('*') || item.permissions.some(permission => permissions.includes(permission))).map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
@@ -74,14 +81,7 @@ export default function AdminLayout() {
                 </NavLink>
               );
             })}
-          </div>
-
-          <div className="admin-sidebar-footer">
-            <div className="admin-system-status-indicator">
-              <span className="admin-live-dot" />
-              <span>9 Microservices Connected</span>
-            </div>
-          </div>
+          </nav>
         </aside>
 
         {/* Content View */}
