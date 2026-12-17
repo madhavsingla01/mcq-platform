@@ -2,9 +2,9 @@ import type { mongo } from 'mongoose';
 import { createHash, randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { draftSummary, type DraftSummary } from '../../application/draft-contracts.js';
-import type { DraftReplay } from '../../application/ports/draft-core.js';
+import { DraftWriteNotStartedError, type DraftReplay } from '../../application/ports/draft-core.js';
 import { AppError } from '../../shared/errors/app-error.js';
-import type { DraftEvent, DraftEventType } from '../../application/draft-events.js';
+import type { CompletedDraftEventType, DraftEvent } from '../../application/draft-events.js';
 
 export interface DraftOperation {
   _id: string;
@@ -17,17 +17,20 @@ export interface DraftOperation {
 }
 
 const RETENTION_MS = 24 * 60 * 60 * 1000;
+function duplicateKey(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
+}
 
 export class MongoDraftReplay implements DraftReplay {
   constructor(private readonly operations: mongo.Collection<DraftOperation>) {}
 
-  async run(userId: string, key: string, fingerprint: string, write: () => Promise<DraftSummary>, type?: DraftEventType): Promise<DraftSummary> {
+  async run(userId: string, key: string, fingerprint: string, write: () => Promise<DraftSummary>, type?: CompletedDraftEventType): Promise<DraftSummary> {
     const id = createHash('sha256').update(userId + ':' + key).digest('hex');
     const claim = randomUUID();
     try {
       await this.operations.insertOne({ _id: id, fingerprint, claim, expiresAt: new Date(Date.now() + RETENTION_MS) });
     } catch (error) {
-      if (!(typeof error === 'object' && error !== null && 'code' in error && error.code === 11000)) throw error;
+      if (!duplicateKey(error)) throw error;
       const previous = await this.operations.findOne({ _id: id });
       if (previous && previous.fingerprint !== fingerprint) {
         throw new AppError('Use a new idempotency key for a different request', 409, 'IDEMPOTENCY_KEY_REUSED');
@@ -42,7 +45,17 @@ export class MongoDraftReplay implements DraftReplay {
       response = await write();
     } catch (error) {
       // Keep ambiguous outcomes reserved. Core may have finished after a lost response.
-      if (error instanceof AppError && error.statusCode < 500) {
+      if (error instanceof AppError && (error.statusCode < 500 || error instanceof DraftWriteNotStartedError)) {
+        if (type === 'import.completed' && [400, 403, 404, 409, 422].includes(error.statusCode)) {
+          await this.operations.insertOne({
+            _id: 'import-failed:' + id + ':' + fingerprint, fingerprint, claim,
+            expiresAt: new Date(Date.now() + RETENTION_MS),
+            event: { id: randomUUID(), type: 'import.failed', ownerId: userId, version: 1,
+              occurredAt: new Date(), data: { code: error.code } },
+          }).catch((storageError: unknown) => {
+            if (!duplicateKey(storageError)) throw storageError;
+          });
+        }
         await this.operations.deleteOne({ _id: id, claim });
       }
       throw error;

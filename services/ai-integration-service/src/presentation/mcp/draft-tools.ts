@@ -50,7 +50,7 @@ export function createDraftToolServer(
       if (context.scopes && !context.scopes.has(mode === 'read' ? READ_SCOPE : WRITE_SCOPE)) {
         throw new AppError('The connected account did not grant this permission', 403, 'INSUFFICIENT_SCOPE');
       }
-      budget[mode](context.userId);
+      await budget[mode](context.userId);
       return content({ result: { ok: true, data: await execute() } });
     } catch (error) {
       const publicError = error instanceof AppError ? error : new AppError('Internal service error', 500, 'INTERNAL_ERROR');

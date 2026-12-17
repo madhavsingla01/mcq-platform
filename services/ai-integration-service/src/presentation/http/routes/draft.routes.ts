@@ -22,11 +22,11 @@ export function parse<T extends z.ZodType>(schema: T, value: unknown, label: str
 }
 
 export function limitPerUser(consume: DraftBudget['read']): DraftHandler {
-  return (_req, res, next) => {
+  return async (_req, res, next) => {
     const user = res.locals.user;
     if (!user) return next(new AppError('Authentication required', 401, 'UNAUTHENTICATED'));
     try {
-      consume(user.id);
+      await consume(user.id);
       next();
     } catch (error) {
       if (error instanceof DraftRateLimitError) res.set('Retry-After', String(error.retryAfter));

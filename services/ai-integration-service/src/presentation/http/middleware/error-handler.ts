@@ -26,7 +26,7 @@ export const createErrorHandler = (logger: Logger): ErrorRequestHandler => (erro
     logger.error('request.failed', {
       requestId: res.locals.requestId,
       method: req.method,
-      path: req.path,
+      ...(typeof req.route?.path === 'string' ? { route: req.route.path } : {}),
       code: appError.code,
     });
   }

@@ -591,12 +591,13 @@
                   "events": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "items": {
                       "enum": [
                         "draft.created",
                         "draft.updated",
-                        "import.completed"
+                        "import.completed",
+                        "import.failed"
                       ]
                     }
                   }
@@ -646,7 +647,8 @@
                             "enum": [
                               "draft.created",
                               "draft.updated",
-                              "import.completed"
+                              "import.completed",
+                              "import.failed"
                             ]
                           }
                         },

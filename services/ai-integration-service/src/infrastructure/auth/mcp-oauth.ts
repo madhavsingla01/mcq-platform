@@ -40,9 +40,9 @@ export class McpOAuth {
       scopes_supported: [READ_SCOPE, WRITE_SCOPE], bearer_methods_supported: ['header'] };
   }
 
-  challenge(scope?: string) {
+  challenge(scope?: string, invalidToken = false) {
     return `Bearer realm="quizfocus", resource_metadata="${this.metadataUrl}"` +
-      (scope ? `, error="insufficient_scope", scope="${scope}"` : '');
+      (scope ? `, error="insufficient_scope", scope="${scope}"` : invalidToken ? ', error="invalid_token"' : '');
   }
 
   async verify(token: string) {

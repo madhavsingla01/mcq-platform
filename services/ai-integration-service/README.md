@@ -15,7 +15,7 @@ The source is divided by Clean Architecture responsibility:
 ## Authentication and routes
 
 - `GET /api/v1/health` and `GET /api/v1/livez` are public probes.
-- `GET /api/v1/ai/status` is authenticated and reports that connectors are not configured.
+- `GET /api/v1/ai/status` is authenticated and reports integration capabilities without exposing credentials.
 - The service sends the caller's access cookie or bearer token directly to `AUTH_SERVICE_URL/api/v1/auth/me`. This reuses Auth Service checks for token validity, account state, and revoked sessions rather than trusting identity headers or duplicating JWT/session policy.
 - The internal HTTP client forwards only authentication/session headers and the validated request ID; it enforces a timeout and returns controlled dependency errors.
 - The API Gateway exposes `/api/v1/ai/*`, forwards the authorization headers through its normal sanitization path, and includes the service in readiness monitoring.

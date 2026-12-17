@@ -1,5 +1,6 @@
 import type { IncomingHttpHeaders } from 'node:http';
-import type { DraftEventType } from '../draft-events.js';
+import { AppError } from '../../shared/errors/app-error.js';
+import type { CompletedDraftEventType } from '../draft-events.js';
 import type { CreateDraft, DraftDetail, DraftPage, DraftQuery, DraftSummary, PatchDraft, DraftQuestion, DraftValidation, PublishedQuiz, PublishedQuizPage } from '../draft-contracts.js';
 
 export interface DraftContext {
@@ -22,5 +23,11 @@ export interface DraftCore {
 }
 
 export interface DraftReplay {
-  run(userId: string, key: string, fingerprint: string, write: () => Promise<DraftSummary>, event?: DraftEventType): Promise<DraftSummary>;
+  run(userId: string, key: string, fingerprint: string, write: () => Promise<DraftSummary>, event?: CompletedDraftEventType): Promise<DraftSummary>;
+}
+
+export class DraftWriteNotStartedError extends AppError {
+  constructor(error: AppError) {
+    super(error.message, error.statusCode, error.code, error.details);
+  }
 }

@@ -11,6 +11,7 @@ interface Subscription {
   events: DraftEventType[];
   encryptedUrl: string;
   destinationHash: string;
+  slot?: number;
   origin: string;
   createdAt: Date;
   disabledAt?: Date;
@@ -30,6 +31,7 @@ interface Delivery {
 }
 
 const lifetime = 30 * 86_400_000;
+const subscriptionLimit = 20;
 function encryptionKey(secret: string) {
   return createHmac('sha256', secret).update('quizfocus:webhook:encryption:v1').digest();
 }
@@ -60,6 +62,9 @@ export class Webhooks {
     await Promise.all([
       this.subscriptions.createIndex({ ownerId: 1, createdAt: -1 }),
       this.subscriptions.createIndex({ ownerId: 1, destinationHash: 1 }, { unique: true, partialFilterExpression: { disabledAt: null } }),
+      this.subscriptions.createIndex({ ownerId: 1, slot: 1 }, {
+        unique: true, partialFilterExpression: { disabledAt: null, slot: { $type: 'number' } },
+      }),
       this.deliveries.createIndex({ ownerId: 1, subscriptionId: 1, nextAt: -1 }),
       this.deliveries.createIndex({ status: 1, nextAt: 1 }),
       this.deliveries.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -68,7 +73,7 @@ export class Webhooks {
 
   async list(ownerId: string) {
     const subscriptions = await this.subscriptions.find({ ownerId, disabledAt: { $exists: false } })
-      .sort({ createdAt: -1 }).limit(20).toArray();
+      .sort({ createdAt: -1 }).limit(subscriptionLimit).toArray();
     return subscriptions.map(({ _id, createdAt, events, origin }) => ({
       id: _id, createdAt, events, destination: origin,
     }));
@@ -76,21 +81,30 @@ export class Webhooks {
 
   async create(ownerId: string, rawUrl: string, events: DraftEventType[]) {
     const destination = webhookDestination(rawUrl, this.origins);
-    if (await this.subscriptions.countDocuments({ ownerId, disabledAt: { $exists: false } }) >= 20) {
-      throw new AppError('Webhook subscription limit reached', 409, 'SUBSCRIPTION_LIMIT');
-    }
     const id = randomUUID();
-    try {
-      await this.subscriptions.insertOne({ _id: id, ownerId, events, origin: destination.origin,
-        destinationHash: createHmac('sha256', this.secret).update('destination:' + destination.href).digest('hex'),
-        encryptedUrl: encryptDestination(destination.href, this.secret), createdAt: new Date() });
-    } catch (error) {
-      if (typeof error === 'object' && error && 'code' in error && error.code === 11000) {
+    const destinationHash = createHmac('sha256', this.secret).update('destination:' + destination.href).digest('hex');
+    const encryptedUrl = encryptDestination(destination.href, this.secret);
+    const active = { ownerId, disabledAt: { $exists: false } };
+    for (let attempt = 0; attempt < subscriptionLimit; attempt++) {
+      const existing = await this.subscriptions.find(active, { projection: { slot: 1, destinationHash: 1 } })
+        .limit(subscriptionLimit).toArray();
+      if (existing.some(row => row.destinationHash === destinationHash)) {
         throw new AppError('An active subscription already uses this destination', 409, 'SUBSCRIPTION_EXISTS');
       }
-      throw error;
+      const used = new Set(existing.flatMap(row => row.slot === undefined ? [] : [row.slot]));
+      // Reserve capacity for active subscriptions created before slot assignment.
+      const availableSlots = subscriptionLimit - (existing.length - used.size);
+      const slot = Array.from({ length: availableSlots }, (_, index) => index).find(index => !used.has(index));
+      if (existing.length >= subscriptionLimit || slot === undefined) break;
+      try {
+        await this.subscriptions.insertOne({ _id: id, ownerId, events, origin: destination.origin, slot,
+          destinationHash, encryptedUrl, createdAt: new Date() });
+        return { id, events, signingSecret: webhookSecret(this.secret, id) };
+      } catch (error) {
+        if (!(typeof error === 'object' && error && 'code' in error && error.code === 11000)) throw error;
+      }
     }
-    return { id, events, signingSecret: webhookSecret(this.secret, id) };
+    throw new AppError('Webhook subscription limit reached', 409, 'SUBSCRIPTION_LIMIT');
   }
 
   async disable(ownerId: string, id: string) {

@@ -224,6 +224,39 @@ test('health endpoint is public and emits a request ID', async () => {
   }
 });
 
+test('request logging omits unmatched URLs and caller credentials', async t => {
+  const entries = [];
+  const logging = { ...logger, info(event, details) { entries.push({ event, details }); } };
+  const service = await serve(createApp(config, { getCurrentUser() { throw new Error('unexpected auth'); } }, logging));
+  t.after(() => service.close());
+  const response = await fetch(service.url + '/unknown/url-secret?key=query-secret', {
+    headers: { Authorization: 'Bearer auth-secret' },
+  });
+  assert.equal(response.status, 404);
+  await response.json();
+  assert.ok(entries.some(entry => entry.details.status === 404));
+  assert.doesNotMatch(JSON.stringify(entries), /(?:url|query|auth)-secret/);
+});
+
+test('readiness reflects a failed storage probe without affecting liveness', async t => {
+  let available = true;
+  const service = await serve(createApp(config, { getCurrentUser() { throw new Error('unexpected auth'); } },
+    logger, undefined, undefined, undefined, undefined, async () => {
+      if (!available) throw new Error('private database detail');
+    }));
+  t.after(() => service.close());
+  const ready = await fetch(service.url + '/api/v1/readyz');
+  assert.equal(ready.status, 200);
+  await ready.json();
+  available = false;
+  const degraded = await fetch(service.url + '/api/v1/health');
+  assert.equal(degraded.status, 503);
+  assert.deepEqual(await degraded.json(), { service: 'ai-integration-service', status: 'degraded' });
+  const live = await fetch(service.url + '/api/v1/livez');
+  assert.equal(live.status, 200);
+  await live.json();
+});
+
 test('AI status requires authentication and exposes no connector implementation', async () => {
   let identityRequests = 0;
   const identityProvider = {

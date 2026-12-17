@@ -63,7 +63,7 @@ const specification = {
       post: { operationId: 'createWebhook', summary: 'Subscribe to private authoring events',
         requestBody: { required: true, content: json({ type: 'object', required: ['url', 'events'],
           additionalProperties: false, properties: { url: { type: 'string', format: 'uri', maxLength: 2048 },
-            events: { type: 'array', minItems: 1, maxItems: 3, items: { enum: draftEventTypes } } } }) },
+            events: { type: 'array', minItems: 1, maxItems: draftEventTypes.length, items: { enum: draftEventTypes } } } }) },
         responses: { 201: response('Subscription and signing secret', { type: 'object', required: ['id', 'events', 'signingSecret'],
           properties: { id: { type: 'string', format: 'uuid' }, events: { type: 'array', items: { enum: draftEventTypes } },
             signingSecret: { type: 'string' } } }), ...errors },

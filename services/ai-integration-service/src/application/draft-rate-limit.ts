@@ -27,7 +27,11 @@ function perAccount(max: number) {
   };
 }
 
-export type DraftBudget = ReturnType<typeof createDraftBudget>;
+export interface DraftBudget {
+  read(userId: string): void | Promise<void>;
+  write(userId: string): void | Promise<void>;
+}
+
 export function createDraftBudget(rate: { reads: number; writes: number }) {
   return { read: perAccount(rate.reads), write: perAccount(rate.writes) };
 }

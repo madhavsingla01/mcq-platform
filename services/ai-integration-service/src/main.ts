@@ -5,6 +5,7 @@ import { AuthServiceIdentityProvider } from './infrastructure/auth/auth-service-
 import { InternalApiClient } from './infrastructure/http/internal-api-client.js';
 import { DraftCoreClient } from './infrastructure/http/draft-core-client.js';
 import { connectDraftReplay } from './infrastructure/storage/draft-replay.js';
+import { connectDraftBudget } from './infrastructure/storage/draft-budget.js';
 import { ManageDrafts } from './application/use-cases/manage-drafts.js';
 import { logger } from './shared/logging/logger.js';
 import { Webhooks } from './infrastructure/storage/webhooks.js';
@@ -34,8 +35,11 @@ const generationUsage = config.generation ? new MongoGenerationUsage(storage.db,
 await generationUsage?.initialize();
 const generation = config.generation && generationUsage
   ? { provider: new HttpQuizGenerator(config.generation.url, config.generation.token), usage: generationUsage } : undefined;
+const sharedBudget = await connectDraftBudget(storage.db, config.draftRate);
 const app = createApp(config, identityProvider, logger, new ManageDrafts(draftClient, storage.replay), webhooks,
-  new ImportDrafts(draftClient, storage.replay, draftClient, generation));
+  new ImportDrafts(draftClient, storage.replay, draftClient, generation), sharedBudget, async () => {
+    await storage.db.command({ ping: 1 }, { timeoutMS: 1000 });
+  });
 const server = createServer(app);
 
 server.on('error', (error: NodeJS.ErrnoException) => {

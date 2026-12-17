@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { AppError } from '../shared/errors/app-error.js';
 import { createDraft, draftId, draftQuestion, type CreateDraft, type DraftQuestion } from './draft-contracts.js';
 import type { DraftContext, DraftReplay, DraftCore } from './ports/draft-core.js';
+import { DraftWriteNotStartedError } from './ports/draft-core.js';
 import { fingerprint } from './use-cases/manage-drafts.js';
 
 export const jsonImport = z.strictObject({ format: z.literal('quizfocus.quiz.v1'), draft: createDraft });
@@ -35,6 +36,16 @@ export interface MappedQuestionReader {
 }
 
 const canonical = (text: string) => text.normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+async function prepareDraft<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode < 500) throw error;
+    throw new DraftWriteNotStartedError(error instanceof AppError ? error
+      : new AppError('Draft preparation failed', 500, 'INTERNAL_ERROR'));
+  }
+}
+
 function verifyQuestions(questions: DraftQuestion[] | undefined) {
   if (!questions?.length) throw new AppError('Provide at least one question to import', 422, 'INVALID_QUESTIONS');
   const seen = new Set<string>();
@@ -72,7 +83,7 @@ export class ImportDrafts {
   import(context: DraftContext, key: string, input: ImportRequest) {
     return this.replay.run(context.userId, key, fingerprint('IMPORT_DRAFT', null, input), async () => {
       const draft: CreateDraft = input.format === 'quizfocus.quiz.v1'
-        ? input.draft : { kind: 'quiz', title: input.title, questions: await this.reader.read(context, input.uploadId) };
+        ? input.draft : { kind: 'quiz', title: input.title, questions: await prepareDraft(() => this.reader.read(context, input.uploadId)) };
       verifyQuestions(draft.questions);
       return this.core.create(context, draft);
     }, 'import.completed');
@@ -82,8 +93,11 @@ export class ImportDrafts {
     const generation = this.generation;
     if (!generation) throw new AppError('Quiz generation provider is not configured', 503, 'GENERATION_UNAVAILABLE');
     return this.replay.run(context.userId, key, fingerprint('GENERATE_DRAFT', null, input), async () => {
-      await generation.usage.claim(context.userId);
-      const result = generationResponse.safeParse(await generation.provider.generate(input));
+      const output = await prepareDraft(async () => {
+        await generation.usage.claim(context.userId);
+        return generation.provider.generate(input);
+      });
+      const result = generationResponse.safeParse(output);
       if (!result.success || result.data.questions.length !== input.count) {
         throw new AppError('Provider returned invalid quiz output', 422, 'INVALID_GENERATION_OUTPUT');
       }

@@ -1,7 +1,7 @@
 import cors from 'cors';
 import express from 'express';
 import helmet from 'helmet';
-import { createDraftBudget } from './application/draft-rate-limit.js';
+import { createDraftBudget, type DraftBudget } from './application/draft-rate-limit.js';
 import { createMcpRoutes } from './presentation/http/routes/mcp.routes.js';
 import type { ServiceConfig } from './config/env.js';
 import { createDraftRoutes } from './presentation/http/routes/draft.routes.js';
@@ -19,7 +19,7 @@ import type { ImportDrafts } from './application/authoring-import.js';
 import { createAuthoringRoutes } from './presentation/http/routes/authoring.routes.js';
 
 export function createApp(config: ServiceConfig, identityProvider: IdentityProvider, logger: Logger, drafts?: ManageDrafts,
-  webhooks?: Webhooks, imports?: ImportDrafts) {
+  webhooks?: Webhooks, imports?: ImportDrafts, sharedBudget?: DraftBudget, storageReady?: () => Promise<void>) {
   const app = express();
   const getCurrentUser = new GetCurrentUser(identityProvider);
 
@@ -33,14 +33,14 @@ export function createApp(config: ServiceConfig, identityProvider: IdentityProvi
       logger.info('http.request', {
         requestId: res.locals.requestId,
         method: req.method,
-        path: req.path,
+        ...(typeof req.route?.path === 'string' ? { route: req.route.path } : {}),
         status: res.statusCode,
         durationMs: Math.round(performance.now() - startedAt),
       });
     });
     next();
   });
-  const budget = drafts ? createDraftBudget(config.draftRate) : undefined;
+  const budget = drafts ? sharedBudget ?? createDraftBudget(config.draftRate) : undefined;
   if (drafts && budget) {
     const oauth = config.oauth ? new McpOAuth(config.oauth) : undefined;
     if (oauth) {
@@ -62,8 +62,22 @@ export function createApp(config: ServiceConfig, identityProvider: IdentityProvi
       health: '/api/v1/health',
     });
   });
-  app.get(['/api/v1/health', '/api/v1/livez'], health);
-  app.use('/api/v1/ai', createAiRoutes(getCurrentUser));
+  app.get('/api/v1/livez', health);
+  app.get(['/api/v1/health', '/api/v1/readyz'], async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      await storageReady?.();
+    } catch {
+      res.status(503).json({ service: 'ai-integration-service', status: 'degraded' });
+      return;
+    }
+    health(req, res);
+  });
+  app.use('/api/v1/ai', createAiRoutes(getCurrentUser, {
+    mcp: Boolean(drafts), mcpOAuth: Boolean(drafts && config.oauth),
+    webhooks: Boolean(webhooks && budget), imports: Boolean(imports && budget),
+    generation: Boolean(imports && budget && config.generation),
+  }));
   if (drafts && budget) app.use('/api/v1/ai/drafts', createDraftRoutes(getCurrentUser, drafts, budget));
   if (imports && budget) app.use('/api/v1/ai', createAuthoringRoutes(getCurrentUser, imports, budget));
   if (webhooks && budget) app.use('/api/v1/ai/webhooks', createWebhookRoutes(getCurrentUser, webhooks, budget));

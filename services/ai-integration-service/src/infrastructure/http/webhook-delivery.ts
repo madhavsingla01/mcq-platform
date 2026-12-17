@@ -29,10 +29,16 @@ export const webhookSecret = (key: string, subscriptionId: string) =>
 export const signWebhook = (secret: string, id: string, timestamp: string, payload: string) =>
   'v1=' + createHmac('sha256', secret).update(id + '.' + timestamp + '.' + payload).digest('hex');
 
-export async function deliverWebhook(url: URL, body: string, id: string, secret: string) {
-  const addresses = await new Resolver({ timeout: 1500, tries: 2 }).resolve4(url.hostname);
+export async function resolvePublicWebhookAddress(hostname: string,
+  resolve = (host: string) => new Resolver({ timeout: 1500, tries: 2 }).resolve4(host),
+) {
+  const addresses = await resolve(hostname);
   const address = addresses[0];
   if (!address || addresses.some(value => !isIPv4(value) || blocked.check(value))) throw new Error('Destination unavailable');
+  return address;
+}
+
+export function postSignedWebhook(url: URL, address: string, body: string, id: string, secret: string) {
   const timestamp = String(Math.floor(Date.now() / 1000));
   return new Promise<number>((resolve, reject) => {
     const peer = request(url, {
@@ -48,4 +54,8 @@ export async function deliverWebhook(url: URL, body: string, id: string, secret:
     peer.on('error', reject);
     peer.end(body);
   });
+}
+
+export async function deliverWebhook(url: URL, body: string, id: string, secret: string) {
+  return postSignedWebhook(url, await resolvePublicWebhookAddress(url.hostname), body, id, secret);
 }

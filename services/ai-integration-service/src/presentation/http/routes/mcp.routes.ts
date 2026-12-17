@@ -63,12 +63,15 @@ export function createMcpRoutes(
     }
   };
 
-  const errors: ErrorRequestHandler = (error: unknown, _req, res, next) => {
+  const errors: ErrorRequestHandler = (error: unknown, req, res, next) => {
     if (res.headersSent) return next(error);
     const bodyType = typeof error === 'object' && error !== null && 'type' in error ? error.type : undefined;
     const status = error instanceof AppError ? error.statusCode : bodyType === 'entity.too.large' ? 413
       : bodyType === 'entity.parse.failed' ? 400 : 500;
-    if (status === 401) res.set('WWW-Authenticate', oauth?.challenge() ?? 'Bearer realm="quizfocus"');
+    if (status === 401) {
+      const supplied = /^Bearer \S+$/i.test(req.get('authorization') ?? '');
+      res.set('WWW-Authenticate', oauth?.challenge(undefined, supplied) ?? 'Bearer realm="quizfocus"');
+    }
     if (status >= 500) logger.error('mcp.request_failed', { requestId: res.locals.requestId, status });
     res.status(status).json({
       jsonrpc: '2.0',
