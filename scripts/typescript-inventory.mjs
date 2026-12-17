@@ -8,15 +8,15 @@ const rawPaths = execFileSync('git', ['ls-files', '--cached', '--others', '--exc
   cwd: root, encoding: 'utf8',
 });
 const files = [...new Set(rawPaths.split('\0'))].filter(file =>
-  /\.(?:[cm]?js|jsx|tsx?)$/.test(file) && existsSync(path.join(root, file)),
+  /\.(?:[cm]?[jt]s|[jt]sx)$/.test(file) && existsSync(path.join(root, file)),
 ).sort();
 
 const groups = new Map();
 for (const file of files) {
-  const packageName = file.match(/^(?:apps|services)\/[^/]+/)?.[0] ??
+  const packageName = file.match(/^(?:apps|services|packages)\/[^/]+/)?.[0] ??
     (file.startsWith('contracts/') ? 'contracts' : 'root');
   const group = groups.get(packageName) ?? { typescript: [], javascript: [] };
-  if (/\.tsx?$/.test(file)) group.typescript.push(file);
+  if (/\.(?:[cm]?ts|tsx)$/.test(file)) group.typescript.push(file);
   else group.javascript.push(file);
   groups.set(packageName, group);
 }

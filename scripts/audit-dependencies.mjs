@@ -23,7 +23,10 @@ const packages = [
   'services/message-service',
   'services/parser-service',
   'services/quiz-service',
-  'services/social-service',
+  'packages/social-core',
+  'services/social-feed-service',
+  'services/social-interactions-service',
+  'services/social-comments-service',
 ];
 
 const exceptions = [
@@ -41,13 +44,6 @@ const exceptions = [
     reviewBy: '2027-01-31',
     reason: 'Vite 8 requires Node 20.19+ and a compatible plugin upgrade; schedule the toolchain migration.',
   },
-  ...['services/attempt-service', 'services/parser-service', 'services/quiz-service'].map((packagePath) => ({
-    packagePath,
-    dependency: 'xlsx',
-    advisoryIds: ['1108110', '1108111'],
-    reviewBy: '2027-01-31',
-    reason: 'The current SheetJS package has no npm fix; evaluate a maintained replacement and migration.',
-  })),
 ];
 const exceptionByFinding = new Map();
 for (const exception of exceptions) {
