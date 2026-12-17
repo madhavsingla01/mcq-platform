@@ -46,7 +46,6 @@ test('Analytics routes proxy through the gateway with authorization, cookies, an
       'QUIZ_SERVICE_URL',
       'PARSER_SERVICE_URL',
       'ATTEMPT_SERVICE_URL',
-      'SOCIAL_SERVICE_URL',
       'SOCIAL_FEED_SERVICE_URL',
       'SOCIAL_INTERACTIONS_SERVICE_URL',
       'SOCIAL_COMMENTS_SERVICE_URL',
@@ -94,7 +93,7 @@ test('Analytics routes proxy through the gateway with authorization, cookies, an
     assert.equal(upstreamRequest.spoofedUser, undefined);
     assert.equal(upstreamRequest.spoofedRole, undefined);
 
-    // 2. Test POST /api/v1/analytics/events/ingest passes body and preserves headers
+    const previousRequest = upstreamRequest;
     const postResponse = await fetch(`http://127.0.0.1:${gatewayPort}/api/v1/analytics/events/ingest`, {
       method: 'POST',
       headers: {
@@ -104,11 +103,8 @@ test('Analytics routes proxy through the gateway with authorization, cookies, an
       },
       body: JSON.stringify({ eventId: '1234', eventType: 'quiz.completed.v1' }),
     });
-    assert.equal(postResponse.status, 200);
-    assert.equal(upstreamRequest.url, '/api/v1/analytics/events/ingest');
-    assert.equal(upstreamRequest.method, 'POST');
-    assert.equal(upstreamRequest.authorization, 'Bearer token-ingest');
-    assert.equal(upstreamRequest.body, JSON.stringify({ eventId: '1234', eventType: 'quiz.completed.v1' }));
+    assert.equal(postResponse.status, 404);
+    assert.equal(upstreamRequest, previousRequest);
   } finally {
     if (gateway?.listening) await new Promise((resolve, reject) => gateway.close((error) => (error ? reject(error) : resolve())));
     await new Promise((resolve, reject) => upstream.close((error) => (error ? reject(error) : resolve())));

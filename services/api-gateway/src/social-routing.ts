@@ -5,13 +5,15 @@ const FEED_PROFILE_ROUTES = new Set([
   '/notifications',
   '/notifications/unread-count',
   '/notifications/read-all',
+  '/blocks',
+  '/reports',
 ]);
 
 export function socialServiceForPath(pathname: string): 'feedProfile' | 'interactions' | 'comments' | null {
   if (FEED_PROFILE_ROUTES.has(pathname) ||
       /^\/notifications\/[^/]+\/read$/.test(pathname) ||
       /^\/profile\/[^/]+$/.test(pathname) ||
-      /^\/users\/[^/]+\/(quizzes|activity|followers|following|follow)$/.test(pathname)) {
+      /^\/users\/[^/]+\/(quizzes|activity|followers|following|follow|block|access)$/.test(pathname)) {
     return 'feedProfile';
   }
 

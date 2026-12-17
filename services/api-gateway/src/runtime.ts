@@ -52,10 +52,9 @@ export function createHealthMonitor(services: Record<string, string>, { fetchImp
     if (pending) return pending;
     pending = Promise.all(Object.entries(services).map(async ([name, url]): Promise<[string, DependencyHealth]> => {
       const started = now();
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetchImpl(`${url}/api/v1/health`, { signal: controller.signal });
+        const signal = AbortSignal.timeout(timeoutMs);
+        const response = await fetchImpl(`${url}/api/v1/health`, { signal });
         const data: unknown = await response.json();
         return [name, {
           service: name,
@@ -65,8 +64,6 @@ export function createHealthMonitor(services: Record<string, string>, { fetchImp
         }];
       } catch {
         return [name, { service: name, status: 'unreachable', latencyMs: Math.max(0, now() - started) }];
-      } finally {
-        clearTimeout(timeout);
       }
     })).then(entries => {
       cached = { healthy: entries.every(([, service]) => service.status === 'healthy'), services: Object.fromEntries(entries) };

@@ -43,7 +43,6 @@ const SERVICES = {
   quiz: requiredSetting('QUIZ_SERVICE_URL'),
   parser: requiredSetting('PARSER_SERVICE_URL'),
   attempt: requiredSetting('ATTEMPT_SERVICE_URL'),
-  social: requiredSetting('SOCIAL_SERVICE_URL'),
   socialFeed: requiredSetting('SOCIAL_FEED_SERVICE_URL'),
   socialInteractions: requiredSetting('SOCIAL_INTERACTIONS_SERVICE_URL'),
   socialComments: requiredSetting('SOCIAL_COMMENTS_SERVICE_URL'),
@@ -226,10 +225,10 @@ const socialDomainProxies = {
   interactions: makeProxy(SERVICES.socialInteractions, '/api/v1/social'),
   comments: makeProxy(SERVICES.socialComments, '/api/v1/social'),
 };
-const legacySocialProxy = makeProxy(SERVICES.social, '/api/v1/social');
 app.use('/api/v1/social', (req, res, next) => {
   const domain = socialServiceForPath(req.path);
-  return (domain ? socialDomainProxies[domain] : legacySocialProxy)(req, res, next);
+  if (!domain) return next();
+  return socialDomainProxies[domain](req, res, next);
 });
 app.use('/api/v1/notifications', makeProxy(SERVICES.socialFeed, '/api/v1/social/notifications'));
 
@@ -252,17 +251,17 @@ app.use('/api/v1/ai', createRateLimiter({ keyPrefix: 'ai', max: integerSetting(p
   message: 'Integration request limit reached. Try again shortly.' }), makeProxy(SERVICES.aiIntegration, '/api/v1/ai'));
 app.use('/.well-known/oauth-protected-resource', makeProxy(SERVICES.aiIntegration, '/.well-known/oauth-protected-resource'));
 
-// 9. Marketplace Service & Phase 1 Route Isolation
-const marketplaceProxy = makeProxy(SERVICES.marketplace, '/api/v1/marketplace');
-app.use('/api/v1/marketplace', (req, res, next) => {
-  if (req.path === '/health' || req.path === '/ready') {
-    return marketplaceProxy(req, res, next);
-  }
-  return res.status(404).json(errorBody(404, 'Marketplace business routes are not yet implemented in Phase 1', requestIdOf(req)));
-});
+// Marketplace business routes. Checkout remains disabled in the domain service.
+app.use('/api/v1/marketplace', createRateLimiter({ keyPrefix: 'marketplace',
+  max: integerSetting(process.env, 'MARKETPLACE_GATEWAY_REQUESTS_PER_MINUTE', 120, 1, 5000),
+  message: 'Marketplace request limit reached. Try again shortly.' }),
+  makeProxy(SERVICES.marketplace, '/api/v1/marketplace'));
 
 // 11. Analytics Service Proxy
 const analyticsProxy = makeProxy(SERVICES.analytics, '/api/v1/analytics');
+app.use('/api/v1/analytics/events', (req, res) => {
+  res.status(404).json(errorBody(404, 'Route not found', requestIdOf(req)));
+});
 app.use('/api/v1/analytics', (req, res, next) => {
   return analyticsProxy(req, res, next);
 });
@@ -336,7 +335,6 @@ server.listen(PORT, () => {
   console.log(`   - Social Feed/Profile Service: ${SERVICES.socialFeed}`);
   console.log(`   - Social Interactions Service: ${SERVICES.socialInteractions}`);
   console.log(`   - Social Comments Service:     ${SERVICES.socialComments}`);
-  console.log(`   - Legacy Social Fallback:      ${SERVICES.social}`);
   console.log(`   - Message Service:  ${SERVICES.message}`);
   console.log(`   - Media Service:    ${SERVICES.media}`);
   console.log(`   - Admin Service:    ${SERVICES.admin}`);

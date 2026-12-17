@@ -27,7 +27,7 @@ test('AI routes proxy through the gateway with authorization and request context
 
   const previousEnvironment = new Map(
     ['NODE_ENV', 'PORT', 'CLIENT_URL', 'AUTH_SERVICE_URL', 'QUIZ_SERVICE_URL', 'PARSER_SERVICE_URL',
-      'ATTEMPT_SERVICE_URL', 'SOCIAL_SERVICE_URL', 'SOCIAL_FEED_SERVICE_URL',
+      'ATTEMPT_SERVICE_URL', 'SOCIAL_FEED_SERVICE_URL',
       'SOCIAL_INTERACTIONS_SERVICE_URL', 'SOCIAL_COMMENTS_SERVICE_URL', 'MESSAGE_SERVICE_URL',
       'MEDIA_SERVICE_URL', 'ADMIN_SERVICE_URL', 'CHALLENGE_SERVICE_URL', 'MARKETPLACE_SERVICE_URL',
       'AI_INTEGRATION_SERVICE_URL'].map((key) => [key, process.env[key]]),
