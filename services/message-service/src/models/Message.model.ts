@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const messageSchema = new mongoose.Schema(
   {
     clientMessageId: { type: String, maxlength: 100 },
+    isForwarded: { type: Boolean, default: false },
     conversation: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Conversation',

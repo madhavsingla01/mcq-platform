@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "nodemon --watch src --ext ts,js,json --exec \"npm run build && npm start\"",
     "start": "node dist/server.js",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json",
     "pretest": "npm run build"

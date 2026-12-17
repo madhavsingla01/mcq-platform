@@ -18,7 +18,7 @@ export const QUIZ_PREVIEW_SELECT = `_id title description category difficulty qu
 const objectId = (id) => new mongoose.Types.ObjectId(toId(id));
 const populateMessage = (query) => query.populate('sender', 'name username avatar')
   .populate('quiz', QUIZ_PREVIEW_SELECT)
-  .populate({ path: 'comment', populate: [{ path: 'author', select: 'name username avatar' }, { path: 'quiz', select: QUIZ_POLICY_SELECT }] })
+  .populate({ path: 'comment', populate: [{ path: 'author', select: 'name username avatar' }, { path: 'quiz', select: QUIZ_PREVIEW_SELECT }] })
   .populate('reactions.user', 'name username avatar');
 
 export const requireParticipant = async (conversationId, userId) => {
@@ -106,6 +106,11 @@ const buildPayload = async (conversation, userId, input) => {
   let type = input.type || 'text';
   if (!['text', 'image', 'audio', 'video', 'document', 'quiz_share', 'comment_share', 'challenge_invite', 'link'].includes(type)) throw new AppError('Unsupported message type', 400);
   const payload = { conversation: conversation._id, sender: userId, text, type, readBy: [userId], clientMessageId: normalizeClientMessageId(input.clientMessageId) };
+  if (input.forwardedMessageId !== undefined) {
+    const source = await visibleMessage(input.forwardedMessageId, userId);
+    if (source.isDeleted) throw new AppError('Message not found', 404);
+    payload.isForwarded = true;
+  }
   const quizId = input.quizId || input.quizMetadata?.quizId;
   if (quizId) {
     requireId(quizId, 'quiz ID');

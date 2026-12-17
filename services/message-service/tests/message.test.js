@@ -16,8 +16,21 @@ import {
   assertEditable,
   requireId,
   validId,
+  publicMessage,
 } from '../dist/services/messagePolicy.js';
 import { AppError } from '../dist/middleware/error.middleware.js';
+
+test('shared comment previews preserve public banner/title while suppressing unavailable content', () => {
+  const quiz = { _id: 'a'.repeat(24), title: 'Public quiz', thumbnail: '/cover.png', visibility: 'public', metadata: { savedAsDraft: false } };
+  const message = { type: 'comment_share', text: 'Shared comment', comment: { _id: 'b'.repeat(24), status: 'active', body: 'Helpful', quiz } };
+  assert.equal(publicMessage(message).comment.quiz.thumbnail, '/cover.png');
+  for (const patch of [{ visibility: 'private' }, { isRestricted: true }, { metadata: { savedAsDraft: true } }]) {
+    const safe = publicMessage({ ...message, comment: { ...message.comment, quiz: { ...quiz, ...patch } } });
+    assert.equal(safe.comment, null); assert.equal(safe.text, 'Comment unavailable');
+  }
+  const deleted = publicMessage({ ...message, isDeleted: true });
+  assert.equal(deleted.comment, null); assert.equal(deleted.quiz, null);
+});
 
 test('messagePolicy textValue and identifier validation', () => {
   // textValue
