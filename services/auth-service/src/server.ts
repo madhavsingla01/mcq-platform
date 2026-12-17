@@ -15,6 +15,12 @@ import { csrfProtection } from './middleware/csrf.middleware.js';
 import authRoutes from './routes/auth.routes.js';
 import profileRoutes from './routes/profile.routes.js';
 import { pruneExpiredSessions } from './services/session.service.js';
+import { initializeEmailVerification } from './services/email-verification.service.js';
+import { initializePasswordReset } from './services/password-reset.service.js';
+import { initializeSecurityAudit } from './services/security-audit.service.js';
+import { MongoAccountCleanupStore, startAccountCleanupWorker } from './services/account-cleanup.service.js';
+import { initializeAccountLifecycleEvents, startAccountLifecycleEventWorker } from './services/account-lifecycle-events.service.js';
+import internalEmailVerificationRoutes from './routes/internal-email-verification.routes.js';
 
 const allowedOrigins = env.CLIENT_URL;
 
@@ -59,6 +65,7 @@ app.get('/api/v1/health', (req, res) => {
 
 // Routes
 app.use('/api/v1/auth', authRoutes);
+app.use('/internal', internalEmailVerificationRoutes);
 app.use('/api/v1/users', profileRoutes);
 
 // Error Handling
@@ -68,6 +75,16 @@ app.use(errorHandler);
 const start = async () => {
   try {
     await connectDB();
+    const accountCleanupStore = new MongoAccountCleanupStore();
+    await Promise.all([
+      initializeEmailVerification(),
+      initializePasswordReset(),
+      initializeSecurityAudit(),
+      initializeAccountLifecycleEvents(),
+      accountCleanupStore.initialize(),
+    ]);
+    startAccountCleanupWorker(accountCleanupStore);
+    startAccountLifecycleEventWorker();
     const cleanupExpiredSessions = async () => {
       try {
         const result = await pruneExpiredSessions();

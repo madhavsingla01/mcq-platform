@@ -1,4 +1,13 @@
 import jwt from 'jsonwebtoken';
+import type { IncomingHttpHeaders } from 'node:http';
+
+/** Use the same credential and precedence for local authorization and downstream user-scoped requests. */
+export function readSessionToken(req: { cookies?: unknown; headers: IncomingHttpHeaders }): string {
+  const cookies = req.cookies;
+  const cookie = typeof cookies === 'object' && cookies !== null && 'accessToken' in cookies ? cookies.accessToken : undefined;
+  if (cookie) return typeof cookie === 'string' ? cookie : '';
+  return req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.split(' ')[1] || '' : '';
+}
 
 export interface SessionClaims {
   id: string;

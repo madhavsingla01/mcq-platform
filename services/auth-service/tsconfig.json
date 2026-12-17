@@ -16,12 +16,9 @@
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmitOnError": true,
-    "allowJs": true,
-    "checkJs": false
+    "noEmitOnError": true
   },
   "include": [
-    "src/**/*.ts",
-    "src/**/*.js"
+    "src/**/*.ts"
   ]
 }
