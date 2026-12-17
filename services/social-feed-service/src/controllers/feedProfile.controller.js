@@ -1,19 +1,25 @@
 export {
+  blockUser,
   followUser,
   getChallengesOverview,
   getExplore,
   getFeed,
   getNotifications,
+  getProfileAccess,
   getUnreadNotificationCount,
   getUserActivity,
+  listBlockedUsers,
   listFollowers,
   listFollowing,
   markAllNotificationsRead,
   markNotificationRead,
+  reconcileUserFollowCounters,
+  submitSocialReport,
+  unblockUser,
   unfollowUser,
-} from '../../../social-service/src/controllers/social.controller.js';
+} from '../../../../packages/social-core/src/controllers/social.controller.js';
 
 export {
   getProfile,
   getUserQuizzes,
-} from '../../../social-service/src/controllers/profile.controller.js';
+} from '../../../../packages/social-core/src/controllers/profile.controller.js';

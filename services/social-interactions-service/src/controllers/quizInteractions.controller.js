@@ -7,4 +7,4 @@ export {
   shareQuizDirect,
   unbookmarkQuiz,
   unlikeQuiz,
-} from '../../../social-service/src/controllers/social.controller.js';
+} from '../../../../packages/social-core/src/controllers/social.controller.js';

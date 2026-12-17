@@ -7,8 +7,8 @@ import {
   unlikeComment,
   updateComment,
 } from '../controllers/comments.controller.js';
-import { optionalAuth, protect } from '../../../social-service/src/middleware/auth.middleware.js';
-import { validateObjectId } from '../../../social-service/src/middleware/validation.middleware.js';
+import { optionalAuth, protect } from '../../../../packages/social-core/src/middleware/auth.middleware.js';
+import { validateObjectId } from '../../../../packages/social-core/src/middleware/validation.middleware.js';
 
 const router = Router();
 

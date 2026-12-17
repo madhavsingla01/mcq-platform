@@ -1,0 +1,30 @@
+{
+  "name": "@quizfocus/social-core",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --detectOpenHandles",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@quizfocus/contracts": "file:../../contracts",
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.0",
+    "express": "^4.19.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.0",
+    "jest": "30.5.2",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "babel-plugin-istanbul": {
+      "test-exclude": "8.0.0"
+    }
+  }
+}

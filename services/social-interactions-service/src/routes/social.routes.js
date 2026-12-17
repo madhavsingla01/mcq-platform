@@ -9,8 +9,8 @@ import {
   unbookmarkQuiz,
   unlikeQuiz,
 } from '../controllers/quizInteractions.controller.js';
-import { protect } from '../../../social-service/src/middleware/auth.middleware.js';
-import { validateObjectId } from '../../../social-service/src/middleware/validation.middleware.js';
+import { protect } from '../../../../packages/social-core/src/middleware/auth.middleware.js';
+import { validateObjectId } from '../../../../packages/social-core/src/middleware/validation.middleware.js';
 
 const router = Router();
 

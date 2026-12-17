@@ -16,21 +16,30 @@ const paths = router.stack
   .filter((layer) => layer.route)
   .map((layer) => layer.route.path);
 
-test('feed/profile service owns only feed, profile, relationship, and notification routes', () => {
+test('feed/profile service owns feed, profile, relationship, report, and notification routes', () => {
   assert.deepEqual(paths, [
     '/challenges-overview',
     '/feed',
     '/explore',
     '/profile/:username',
+    '/users/:username/access',
     '/users/:username/quizzes',
     '/users/:username/activity',
     '/users/:username/followers',
     '/users/:username/following',
     '/users/:username/follow',
     '/users/:username/follow',
+    '/users/:username/block',
+    '/users/:username/block',
+    '/blocks',
+    '/reports',
     '/notifications',
     '/notifications/unread-count',
     '/notifications/read-all',
     '/notifications/:id/read',
   ]);
+  const blockRoutes = router.stack.filter(layer => layer.route?.path === '/users/:username/block');
+  assert.deepEqual(blockRoutes.flatMap(layer => Object.keys(layer.route.methods)), ['post', 'delete']);
+  const listBlocks = router.stack.find(layer => layer.route?.path === '/blocks');
+  assert.equal(listBlocks.route.methods.get, true);
 });
