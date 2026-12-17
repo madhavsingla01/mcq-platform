@@ -1,4 +1,15 @@
-const OPTIONAL_MAPPING_FIELDS = ['explanation', 'serial', 'media', 'topic', 'difficulty'];
+const OPTIONAL_MAPPING_FIELDS = [
+  'explanation',
+  'serial',
+  'media',
+  'topic',
+  'difficulty',
+  'marks',
+  'negativeMarks',
+  'questionType',
+  'section',
+  'tags',
+];
 
 export const validateColumnMapping = (headers, mapping) => {
   if (!mapping.question) return 'Question column mapping is required';

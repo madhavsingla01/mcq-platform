@@ -27,7 +27,7 @@ const uploadSchema = new mongoose.Schema(
     },
     fileType: {
       type: String,
-      enum: ['xlsx', 'xls', 'csv', 'json', 'pdf', 'zip', 'bundle'],
+      enum: ['xlsx', 'xls', 'csv', 'tsv', 'json', 'txt', 'pdf', 'docx', 'zip', 'bundle'],
       required: true,
     },
     mimeType: {
@@ -66,8 +66,33 @@ const uploadSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['uploaded', 'parsing', 'parsed', 'mapped', 'generated', 'error'],
+      enum: ['uploaded', 'parsing', 'parsed', 'mapped', 'generated', 'cancelled', 'error'],
       default: 'uploaded',
+    },
+    parsingOptions: {
+      sheetName: { type: String, default: '' },
+      sheetIndex: { type: Number, default: 0 },
+      delimiter: { type: String, default: 'auto' },
+      encoding: { type: String, default: 'utf-8' },
+      hasHeader: { type: Boolean, default: true },
+    },
+    selectedSheet: {
+      type: String,
+      default: '',
+    },
+    contentFingerprint: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    duplicateSummary: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    mappingTemplateId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'MappingTemplate',
+      default: null,
     },
     parsedData: {
       headers: [String],
@@ -149,6 +174,13 @@ const uploadSchema = new mongoose.Schema(
       ref: 'Quiz',
       default: null,
     },
+    generatedQuizIds: {
+      type: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Quiz',
+      }],
+      default: [],
+    },
   },
   {
     timestamps: true,
@@ -157,8 +189,10 @@ const uploadSchema = new mongoose.Schema(
 
 // Index
 uploadSchema.index({ userId: 1, createdAt: -1 });
+uploadSchema.index({ userId: 1, status: 1, createdAt: -1 });
 uploadSchema.index({ status: 1, updatedAt: -1 });
 uploadSchema.index({ userId: 1, fileHash: 1 });
+uploadSchema.index({ userId: 1, contentFingerprint: 1 });
 
 const Upload = mongoose.model('Upload', uploadSchema);
 export default Upload;

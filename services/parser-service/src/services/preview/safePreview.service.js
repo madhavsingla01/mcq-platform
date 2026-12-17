@@ -70,7 +70,8 @@ export function buildPdfPreviewData(parseResult = {}, options = {}) {
   const maxPages = options.maxPreviewPages || MAX_PDF_PREVIEW_PAGES;
   const samplePageCount = Math.max(1, Math.min(pageCount, maxPages));
   const watermark = options.watermark || DEFAULT_WATERMARK;
-  const baseSnippet = parseResult?.metadata?.textSnippet || 'QuizFocus Educational Resource Preview';
+  // Extracted PDF text can contain an answer key. Only creator-curated text is safe for a public preview.
+  const baseSnippet = options.approvedTextSnippet || 'Document page preview available after access';
 
   const pages = [];
   for (let p = 1; p <= samplePageCount; p++) {
@@ -102,10 +103,12 @@ export function buildPdfPreviewData(parseResult = {}, options = {}) {
 export function buildSpreadsheetPreviewData(parseResult = {}, options = {}) {
   const sheetName = parseResult?.sheetNames?.[0] || 'Sheet1';
   const rawHeaders = parseResult?.metadata?.headers || parseResult?.headers || [];
-  const headers = rawHeaders.map((h) => sanitizeFormulaPrefix(String(h)));
+  const hidden = /answer|solution|explanation|correct|key|rationale|marking|score/i;
+  const headers = rawHeaders.filter(header => !hidden.test(String(header))).slice(0, 20)
+    .map((h) => sanitizeFormulaPrefix(String(h)).slice(0, 80));
 
   const totalRows = parseResult?.metadata?.totalRows ?? (parseResult?.rows?.length || 0);
-  const totalCols = parseResult?.metadata?.totalCols ?? headers.length;
+  const totalCols = parseResult?.metadata?.totalCols ?? rawHeaders.length;
   const maxSampleRows = options.maxSampleRows || MAX_SPREADSHEET_SAMPLE_ROWS;
 
   const rawRows = (parseResult?.rows || []).slice(0, Math.min(totalRows, maxSampleRows));
@@ -114,10 +117,11 @@ export function buildSpreadsheetPreviewData(parseResult = {}, options = {}) {
     const sanitizedRow = {};
     if (row && typeof row === 'object') {
       for (const [k, v] of Object.entries(row)) {
-        const sanitizedKey = sanitizeFormulaPrefix(String(k));
+        if (hidden.test(k) || !headers.includes(sanitizeFormulaPrefix(String(k)).slice(0, 80))) continue;
+        const sanitizedKey = sanitizeFormulaPrefix(String(k)).slice(0, 80);
         sanitizedRow[sanitizedKey] = sanitizeFormulaPrefix(
           v !== null && v !== undefined ? String(v) : ''
-        );
+        ).slice(0, 200);
       }
     }
     return sanitizedRow;

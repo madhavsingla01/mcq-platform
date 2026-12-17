@@ -6,10 +6,11 @@
   "scripts": {
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
-    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --detectOpenHandles",
+    "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --forceExit --detectOpenHandles && node --test tests/marketplaceJob.node.mjs tests/spreadsheetView.node.mjs tests/uploadPrivacy.node.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@quizfocus/contracts": "file:../../contracts",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
@@ -18,15 +19,19 @@
     "file-type": "^16.5.4",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.4.0",
-    "multer": "^1.4.5-lts.1",
+    "multer": "2.5.0",
     "papaparse": "^5.4.1",
-    "uuid": "^9.0.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/node": "22.19.0",
-    "jest": "30.3.0",
+    "jest": "30.5.2",
     "nodemon": "^3.1.0",
     "typescript": "5.9.3"
+  },
+  "overrides": {
+    "babel-plugin-istanbul": {
+      "test-exclude": "8.0.0"
+    }
   }
 }

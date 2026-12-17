@@ -3,6 +3,8 @@ import { CsvParserStrategy } from './CsvParserStrategy.js';
 import { JsonParserStrategy } from './JsonParserStrategy.js';
 import { PdfParserStrategy } from './PdfParserStrategy.js';
 import { BundleParserStrategy } from './BundleParserStrategy.js';
+import { DocxParserStrategy } from './DocxParserStrategy.js';
+import { TextParserStrategy } from './TextParserStrategy.js';
 import { AppError } from '../../../middleware/error.middleware.js';
 
 /**
@@ -19,6 +21,8 @@ class ParserRegistryImpl {
     this.register(new JsonParserStrategy());
     this.register(new PdfParserStrategy());
     this.register(new BundleParserStrategy());
+    this.register(new DocxParserStrategy());
+    this.register(new TextParserStrategy());
   }
 
   /**

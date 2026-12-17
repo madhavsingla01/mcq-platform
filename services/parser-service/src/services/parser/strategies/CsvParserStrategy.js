@@ -7,10 +7,22 @@ import { parseCsv } from '../csvParser.js';
 export class CsvParserStrategy extends BaseParserStrategy {
   supports(fileType) {
     const norm = String(fileType || '').toLowerCase();
-    return norm === 'csv' || norm === 'tsv' || norm === 'text/csv' || norm.includes('csv');
+    return (
+      norm === 'csv' ||
+      norm === 'tsv' ||
+      norm === 'text/csv' ||
+      norm === 'text/tab-separated-values' ||
+      norm === 'text/tsv' ||
+      norm.includes('csv') ||
+      norm.includes('tab-separated')
+    );
   }
 
   async parse(filePath, options = {}) {
-    return parseCsv(filePath, options);
+    const resolvedOptions =
+      !options.delimiter && options.fileType === 'tsv'
+        ? { ...options, delimiter: '\t' }
+        : options;
+    return parseCsv(filePath, resolvedOptions);
   }
 }

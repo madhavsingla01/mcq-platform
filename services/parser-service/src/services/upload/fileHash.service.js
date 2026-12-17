@@ -66,8 +66,8 @@ export const withGenerationLock = async (fileHash, generationFn, { uploaderId = 
   const lockKey = `${String(uploaderId)}:${fileHash}`;
 
   // If another request is currently generating for this exact hash, await its completion
-  const existingPromise = inFlightGenerations.get(lockKey);
-  if (existingPromise) {
+  while (inFlightGenerations.has(lockKey)) {
+    const existingPromise = inFlightGenerations.get(lockKey);
     logger.info(`Concurrent generation detected for fileHash ${fileHash}. Awaiting in-flight generation...`);
     try {
       const existing = await existingPromise;
@@ -85,37 +85,26 @@ export const withGenerationLock = async (fileHash, generationFn, { uploaderId = 
     }
   }
 
-  let resolveLock;
-  let rejectLock;
-  const lockPromise = new Promise((resolve, reject) => {
-    resolveLock = resolve;
-    rejectLock = reject;
-  });
-
-  // SYNCHRONOUSLY set lock into map immediately before any await
-  inFlightGenerations.set(lockKey, lockPromise);
-
-  try {
-    // Check if quiz already exists in DB
+  // Defer the work so the lock is registered before the lookup starts.
+  const lockPromise = Promise.resolve().then(async () => {
     const existingQuiz = await findDuplicateQuiz({ fileHash, uploaderId });
     if (existingQuiz) {
-      const duplicateResult = {
+      return {
         quiz: existingQuiz,
         isDuplicate: true,
         existingQuizId: existingQuiz._id,
         questionCount: existingQuiz.questionCount,
         errors: [],
       };
-      resolveLock(duplicateResult);
-      return duplicateResult;
     }
 
     const result = await generationFn();
-    resolveLock(result);
     return { ...result, isDuplicate: false };
-  } catch (err) {
-    rejectLock(err);
-    throw err;
+  });
+  inFlightGenerations.set(lockKey, lockPromise);
+
+  try {
+    return await lockPromise;
   } finally {
     if (inFlightGenerations.get(lockKey) === lockPromise) {
       inFlightGenerations.delete(lockKey);

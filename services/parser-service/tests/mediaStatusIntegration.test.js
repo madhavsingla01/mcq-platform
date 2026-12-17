@@ -198,7 +198,7 @@ describe('Media Service Status Integration & Lifecycle Dispatch', () => {
     expect(cachedArtifact.contentType).toBe('pdf');
   });
 
-  it('job controller handles POST /api/v1/parser/jobs cleanly and returns structured response', async () => {
+  it('job controller rejects an unsigned request even when it names a local file', async () => {
     const tempDir = os.tmpdir();
     const csvPath = path.join(tempDir, `controller_test_${Date.now()}.csv`);
     tempFiles.push(csvPath);
@@ -231,14 +231,12 @@ describe('Media Service Status Integration & Lifecycle Dispatch', () => {
 
     await createParseJob(req, res, next);
 
-    expect(responseStatus).toBe(200);
+    expect(responseStatus).toBe(401);
     expect(responseBody).toBeDefined();
-    expect(responseBody.success).toBe(true);
-    expect(responseBody.status).toBe('ready');
-    expect(responseBody.detectedType).toBe('csv');
+    expect(responseBody.success).toBe(false);
   });
 
-  it('job controller returns 400 when assetId or storagePath is missing', async () => {
+  it('job controller requires signed authorization before inspecting request data', async () => {
     const req = { body: { assetId: 'only_id' } };
     let responseStatus = 0;
     let responseBody = null;
@@ -256,8 +254,8 @@ describe('Media Service Status Integration & Lifecycle Dispatch', () => {
 
     await createParseJob(req, res, next);
 
-    expect(responseStatus).toBe(400);
+    expect(responseStatus).toBe(401);
     expect(responseBody.success).toBe(false);
-    expect(responseBody.message).toContain('required');
+    expect(responseBody.message).toContain('authorization');
   });
 });

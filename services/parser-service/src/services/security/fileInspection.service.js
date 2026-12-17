@@ -81,6 +81,15 @@ export function inspectPdfSignature(buffer) {
  * @param {Buffer|string} content - File content
  * @returns {{ valid: boolean, rowCount: number, error?: string, failureCode?: string }}
  */
+const hasUtf16LeBom = (buf) => Boolean(buf && buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe);
+
+const decodeTextBuffer = (buf) => {
+  if (hasUtf16LeBom(buf)) {
+    return buf.subarray(2).toString('utf16le');
+  }
+  return buf.toString('utf8');
+};
+
 export function inspectCsvHeuristics(content) {
   const buf = Buffer.isBuffer(content) ? content : Buffer.from(String(content), 'utf8');
 
@@ -93,8 +102,8 @@ export function inspectCsvHeuristics(content) {
     };
   }
 
-  // Reject binary null bytes (\0)
-  if (buf.includes(0x00)) {
+  // Reject binary null bytes (\0) unless file carries an explicit UTF-16LE BOM
+  if (!hasUtf16LeBom(buf) && buf.includes(0x00)) {
     return {
       valid: false,
       rowCount: 0,
@@ -104,7 +113,7 @@ export function inspectCsvHeuristics(content) {
   }
 
   // Normalize mixed line endings (\r\n and \n)
-  const text = buf.toString('utf8').replace(/\r\n/g, '\n');
+  const text = decodeTextBuffer(buf).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const lines = text.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
 
   if (lines.length < 2) {
@@ -118,12 +127,12 @@ export function inspectCsvHeuristics(content) {
 
   // Verify presence of common delimiters in the first line
   const headerLine = lines[0];
-  const hasDelimiter = [',', ';', '\t'].some((d) => headerLine.includes(d));
+  const hasDelimiter = [',', ';', '\t', '|'].some((d) => headerLine.includes(d));
   if (!hasDelimiter) {
     return {
       valid: false,
       rowCount: lines.length,
-      error: 'File rejected: No standard CSV delimiter (comma, semicolon, tab) found.',
+      error: 'File rejected: No standard CSV delimiter (comma, semicolon, tab, pipe) found.',
       failureCode: 'CSV_NO_DELIMITER',
     };
   }
@@ -350,12 +359,17 @@ export async function validateAndInspectFile(filePathOrBuffer, originalFilename,
     (buffer.length >= 4 && buffer.subarray(0, 4).equals(MAGIC_ZIP)) ||
     (buffer.length >= 4 && buffer.subarray(0, 4).equals(MAGIC_ZIP_EMPTY))
   ) {
-    // ZIP container: can be XLSX, bundle, or raw zip
-    detectedType = ext === 'bundle' || ext === 'zip' ? 'bundle' : 'xlsx';
-    mimeType =
-      detectedType === 'bundle'
-        ? 'application/zip'
-        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    // ZIP container: DOCX, bundle/zip, or XLSX
+    if (ext === 'docx') {
+      detectedType = 'docx';
+      mimeType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    } else if (ext === 'bundle' || ext === 'zip') {
+      detectedType = 'bundle';
+      mimeType = 'application/zip';
+    } else {
+      detectedType = 'xlsx';
+      mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
 
     // Run Decompression Bomb defense on ZIP containers (F6)
     const decompSafety = await inspectDecompressionSafety(buffer);
@@ -377,14 +391,37 @@ export async function validateAndInspectFile(filePathOrBuffer, originalFilename,
     detectedType = 'xls';
     mimeType = 'application/vnd.ms-excel';
   } else {
-    // Text-based formats: CSV or JSON
+    // Text-based formats: CSV, TSV, TXT, or JSON
+    const lowerMime = typeof declaredMimeType === 'string' ? declaredMimeType.toLowerCase() : '';
+    const isTsvExtension =
+      ext === 'tsv' ||
+      lowerMime.includes('tab-separated-values') ||
+      lowerMime.includes('text/tsv');
     const isCsvExtension =
       ext === 'csv' ||
-      (typeof declaredMimeType === 'string' &&
-        (declaredMimeType.toLowerCase().includes('text/csv') ||
-          declaredMimeType.toLowerCase().includes('application/csv')));
+      lowerMime.includes('text/csv') ||
+      lowerMime.includes('application/csv');
+    const isTxtExtension = ext === 'txt';
 
-    if (isCsvExtension) {
+    if (isTsvExtension) {
+      const tsvInspection = inspectCsvHeuristics(buffer);
+      if (tsvInspection.valid) {
+        detectedType = 'tsv';
+        mimeType = 'text/tab-separated-values';
+      } else {
+        return {
+          ok: false,
+          detectedType: 'tsv',
+          mimeType: declaredMimeType || 'text/tab-separated-values',
+          isMacroFree: true,
+          safePath: filePath,
+          error: tsvInspection.error,
+          failureReason: tsvInspection.error,
+          failureCode: tsvInspection.failureCode,
+          status: 'rejected',
+        };
+      }
+    } else if (isCsvExtension) {
       // Direct CSV inspection: preserves and propagates specific diagnostic failure codes
       // such as CSV_INSUFFICIENT_ROWS, CSV_NO_DELIMITER, BINARY_DATA_IN_CSV
       const csvInspection = inspectCsvHeuristics(buffer);
@@ -404,12 +441,46 @@ export async function validateAndInspectFile(filePathOrBuffer, originalFilename,
           status: 'rejected',
         };
       }
-    } else if (!buffer.includes(0x00)) {
-      const textSample = buffer.toString('utf8').replace(/^\uFEFF/, '').trimStart();
+    } else if (isTxtExtension) {
+      if (!hasUtf16LeBom(buffer) && buffer.includes(0x00)) {
+        return {
+          ok: false,
+          detectedType: 'txt',
+          mimeType: declaredMimeType || 'text/plain',
+          isMacroFree: true,
+          safePath: filePath,
+          error: 'File rejected: Text document contains illegal binary null bytes.',
+          failureReason: 'File rejected: Text document contains illegal binary null bytes.',
+          failureCode: 'BINARY_DATA_IN_TEXT',
+          status: 'rejected',
+        };
+      }
+      const txtLines = decodeTextBuffer(buffer)
+        .replace(/^\uFEFF/, '')
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (txtLines.length === 0) {
+        return {
+          ok: false,
+          detectedType: 'txt',
+          mimeType: declaredMimeType || 'text/plain',
+          isMacroFree: true,
+          safePath: filePath,
+          error: 'File rejected: Empty text document.',
+          failureReason: 'File rejected: Empty text document.',
+          failureCode: 'EMPTY_FILE',
+          status: 'rejected',
+        };
+      }
+      detectedType = 'txt';
+      mimeType = 'text/plain';
+    } else if (hasUtf16LeBom(buffer) || !buffer.includes(0x00)) {
+      const textSample = decodeTextBuffer(buffer).replace(/^\uFEFF/, '').trimStart();
 
       if (textSample.startsWith('{') || textSample.startsWith('[')) {
         // Attempt JSON question bank inspection
-        const jsonInspection = inspectJsonQuestionBank(buffer);
+        const jsonInspection = inspectJsonQuestionBank(textSample);
         if (jsonInspection.valid) {
           detectedType = 'json';
           mimeType = 'application/json';

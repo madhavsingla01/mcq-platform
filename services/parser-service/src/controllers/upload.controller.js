@@ -9,6 +9,8 @@ import { catchAsync, AppError } from '../middleware/error.middleware.js';
 import { logger } from '../utils/logger.js';
 import { calculateFileHash, findDuplicateQuiz } from '../services/upload/fileHash.service.js';
 import { assertUploadAccess } from '../utils/authorizeUpload.js';
+import ImportJob from '../models/ImportJob.model.js';
+import ImportRow from '../models/ImportRow.model.js';
 
 /**
  * POST /api/upload
@@ -141,8 +143,12 @@ export const deleteUpload = catchAsync(async (req, res, next) => {
 
   assertUploadAccess(upload, req);
 
-  await Upload.findByIdAndDelete(req.params.id);
-  await fs.rm(upload.filePath, { force: true });
+  await Promise.all([
+    ImportRow.deleteMany({ uploadId: upload._id }),
+    ImportJob.deleteMany({ uploadId: upload._id }),
+    Upload.findByIdAndDelete(req.params.id),
+    fs.rm(upload.filePath, { force: true }),
+  ]);
 
   res.json({
     success: true,
@@ -155,17 +161,45 @@ export const deleteUpload = catchAsync(async (req, res, next) => {
  */
 export const getMyUploads = catchAsync(async (req, res) => {
   if (!req.user) {
-    return res.json({ success: true, data: { uploads: [] } });
+    return res.json({ success: true, data: { uploads: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 0 } } });
   }
 
-  const uploads = await Upload.find({ userId: req.user._id })
-    .sort({ createdAt: -1 })
-    .limit(20)
-    .select('-parsedData');
+  const filter = { userId: req.user._id };
+  if (req.query.status && req.query.status !== 'all') {
+    filter.status = String(req.query.status);
+  }
+  if (req.query.fileType && req.query.fileType !== 'all') {
+    filter.fileType = String(req.query.fileType).toLowerCase();
+  }
+  if (req.query.search && String(req.query.search).trim()) {
+    const safeTerm = String(req.query.search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.originalName = { $regex: safeTerm, $options: 'i' };
+  }
+
+  const page = Math.max(1, Number.parseInt(String(req.query.page || '1'), 10) || 1);
+  const limit = Math.min(50, Math.max(1, Number.parseInt(String(req.query.limit || '20'), 10) || 20));
+  const skip = (page - 1) * limit;
+
+  const [uploads, total] = await Promise.all([
+    Upload.find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .select('-parsedData -filePath'),
+    Upload.countDocuments(filter),
+  ]);
 
   res.json({
     success: true,
-    data: { uploads },
+    data: {
+      uploads,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
   });
 });
 

@@ -22,7 +22,7 @@ export class SecurityPipeline {
    * @param {number} [params.timeoutMs=15000] - Processing timeout bound
    * @returns {Promise<{ ok: boolean, status: string, detectedType: string, isMacroFree: boolean, failureReason?: string, failureCode?: string, metadata?: Object }>}
    */
-  static async inspectUpload({ filePath, buffer, filename, declaredMimeType, timeoutMs = 15000 }) {
+  static async inspectUpload({ filePath, buffer, filename, declaredMimeType, timeoutMs = 15000, cleanupOnTimeout = true }) {
     return withTimeout(async () => {
       // Step 1: Execute authoritative format & security inspection
       const target = buffer || filePath;
@@ -50,7 +50,7 @@ export class SecurityPipeline {
         metadata: inspection.metadata || {},
       };
     }, timeoutMs, async () => {
-      if (filePath) {
+      if (filePath && cleanupOnTimeout) {
         await cleanupTempFiles([filePath]);
       }
     });

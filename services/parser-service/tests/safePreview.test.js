@@ -48,7 +48,7 @@ describe('Feature F9: Safe Preview Artifact Generation', () => {
       expect(artifact.previewData.pdf.samplePageCount).toBe(1);
       expect(artifact.previewData.pdf.pages.length).toBe(1);
       expect(artifact.previewData.pdf.pages[0].pageNumber).toBe(1);
-      expect(artifact.previewData.pdf.pages[0].textSnippet).toBe('Single page flyer');
+      expect(artifact.previewData.pdf.pages[0].textSnippet).toBe('Document page preview available after access');
     });
 
     it('F9-2 & F9-B4: Embeds visible watermark string on every sample page', () => {

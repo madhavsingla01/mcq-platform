@@ -4,17 +4,20 @@ import { AppError } from './error.middleware.js';
 import { detectMacrosAndExecutables } from '../services/security/macroDetector.service.js';
 
 const fileTypeFromFile = fileTypePkg.fileTypeFromFile || fileTypePkg.fromFile;
-const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'csv', 'json', 'pdf', 'zip', 'bundle'];
+const ALLOWED_EXTENSIONS = ['xlsx', 'xls', 'csv', 'tsv', 'json', 'txt', 'pdf', 'docx', 'zip', 'bundle'];
 const ALLOWED_SIGNATURES_BY_EXTENSION = {
   xlsx: ['xlsx', 'zip'],
   xls: ['xls', 'cfb'],
   csv: [],
+  tsv: [],
   json: [],
+  txt: [],
   pdf: ['pdf'],
+  docx: ['docx', 'zip'],
   zip: ['zip'],
   bundle: ['zip'],
 };
-const TEXT_EXTENSIONS = new Set(['csv', 'json']);
+const TEXT_EXTENSIONS = new Set(['csv', 'tsv', 'json', 'txt']);
 const DANGEROUS_SIGNATURES = new Set(['exe', 'dll', 'elf', 'macho', 'msi', 'scr', 'com']);
 
 const removeUploadedFile = (filePath) => {
@@ -44,15 +47,21 @@ const readFilePrefix = async (filePath, bytes = 2048) => {
   }
 };
 
+const hasUtf16Bom = (buf) =>
+  Boolean(buf && buf.length >= 2 && ((buf[0] === 0xff && buf[1] === 0xfe) || (buf[0] === 0xfe && buf[1] === 0xff)));
+
 const validateTextImport = async (filePath, ext) => {
   const prefix = await readFilePrefix(filePath);
+  const utf16Bom = hasUtf16Bom(prefix);
 
-  if (prefix.includes(0)) {
+  if (!utf16Bom && prefix.includes(0)) {
     throw new AppError('Security Error: Text import contains binary data', 400);
   }
 
   if (ext === 'json') {
-    const text = prefix.toString('utf8').replace(/^\uFEFF/, '').trimStart();
+    const text = (utf16Bom ? prefix.subarray(2).toString('utf16le') : prefix.toString('utf8'))
+      .replace(/^\uFEFF/, '')
+      .trimStart();
     if (text && !['{', '['].includes(text[0])) {
       throw canImportAnywayError('Security Warning: JSON file does not look like JSON data', {
         expected: 'JSON object or array',

@@ -17,6 +17,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.middleware.js'
 import { csrfProtection } from './middleware/csrf.middleware.js';
 import uploadRoutes from './routes/upload.routes.js';
 import parserRoutes from './routes/parser.routes.js';
+import { recoverStalledImportJobs } from './services/parser/importPipeline.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,9 +46,6 @@ app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(cookieParser());
 app.use(csrfProtection);
-
-// Serve uploads statically
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Health check
 app.get('/', (_req, res) => {
@@ -78,6 +76,7 @@ app.use(errorHandler);
 const start = async () => {
   try {
     await connectDB();
+    recoverStalledImportJobs().catch((err) => logger.warn('Stalled job recovery warning:', err.message));
     app.listen(env.PORT, () => {
       logger.info(`🚀 Parser Service running on port ${env.PORT} [${env.NODE_ENV}]`);
     });
@@ -94,6 +93,6 @@ process.on('uncaughtException', (err) => {
   logger.error('Uncaught Exception:', err);
 });
 
-start();
+if (env.NODE_ENV !== 'test') start();
 
 export default app;

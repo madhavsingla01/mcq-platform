@@ -20,14 +20,17 @@ const ALLOWED_TYPES = {
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
   'application/vnd.ms-excel': 'xls',
   'text/csv': 'csv',
+  'text/tab-separated-values': 'tsv',
+  'text/tsv': 'tsv',
   'application/json': 'json',
-  'text/plain': 'csv',  // Some CSV files are detected as text/plain
+  'text/plain': 'txt',
   'application/pdf': 'pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
   'application/zip': 'zip',
   'application/x-zip-compressed': 'zip',
 };
 
-const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.json', '.pdf', '.zip', '.bundle'];
+const ALLOWED_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.tsv', '.json', '.txt', '.pdf', '.docx', '.zip', '.bundle'];
 
 // Storage configuration
 const storage = multer.diskStorage({

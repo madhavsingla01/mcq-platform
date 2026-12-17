@@ -1,6 +1,7 @@
 import fs from 'fs';
 import zlib from 'zlib';
 import { BaseParserStrategy } from './BaseParserStrategy.js';
+import { parseStructuredTextQuestions } from '../textParser.js';
 
 /**
  * PdfParserStrategy: handles PDF document inspection and parsing (F8 & F9).
@@ -146,15 +147,33 @@ export class PdfParserStrategy extends BaseParserStrategy {
     const isTextSearchable = Boolean(extractedText && /\S/.test(extractedText));
     const textSnippet = extractedText ? extractedText.slice(0, 500) : '';
 
+    const structuredRows = textSnippet ? parseStructuredTextQuestions(textSnippet) : [];
+    const headers =
+      structuredRows.length > 0
+        ? Array.from(
+            structuredRows.reduce((set, row) => {
+              Object.keys(row).forEach((k) => set.add(k));
+              return set;
+            }, new Set())
+          )
+        : ['Page', 'Content'];
+    const rows =
+      structuredRows.length > 0
+        ? structuredRows
+        : textSnippet
+          ? [{ Page: '1', Content: textSnippet }]
+          : [];
+
     return {
-      headers: ['Page', 'Content'],
-      rows: textSnippet ? [{ Page: '1', Content: textSnippet }] : [],
+      headers,
+      rows,
       sheetNames: ['Document'],
       metadata: {
         pageCount,
         format,
         isTextSearchable,
         isEncrypted,
+        structuredQuestionCount: structuredRows.length,
         ...(title ? { title } : {}),
         ...(textSnippet ? { textSnippet } : {}),
       },
