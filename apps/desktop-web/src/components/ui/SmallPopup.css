@@ -4,13 +4,37 @@
   max-height: calc(100% - 2rem);
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-container, 14px);
-  background: var(--color-surface, #121212);
-  color: var(--color-text, #fff);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl, 20px);
+  background: var(--color-surface);
+  color: var(--color-text);
   padding: 1.25rem;
+  z-index: var(--z-modal, 1300);
+  transform-origin: center;
+  animation: qfSmallPopupScaleIn var(--duration-modal, 240ms) var(--ease-out);
 }
-.qf-small-popup::backdrop { background: rgb(0 0 0 / .64); backdrop-filter: blur(4px); }
+
+@keyframes qfSmallPopupScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qf-small-popup {
+    animation: none;
+  }
+}
+
+.qf-small-popup::backdrop {
+  background: var(--color-modal-backdrop);
+  backdrop-filter: blur(4px);
+}
 .qf-small-popup h2 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
 .qf-small-popup p { margin-block: .5rem 0; color: var(--color-text-secondary); line-height: 1.45; }
 .qf-small-popup footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1.25rem; }

@@ -7,6 +7,7 @@
 .app-page-header {
   position: sticky;
   top: 0;
+  /* theme-token-ignore: local stacking */
   z-index: 100;
   height: var(--app-header-height);
   padding-inline: var(--page-padding, 32px);

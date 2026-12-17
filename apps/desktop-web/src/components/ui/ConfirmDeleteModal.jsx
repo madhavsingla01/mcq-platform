@@ -15,7 +15,7 @@ export default function ConfirmDeleteModal({
   return <SmallPopup isOpen={isOpen} onClose={onClose} title={title} description={message} destructive busy={isDeleting}
     actions={<>
       <Button type="button" variant="secondary" autoFocus onClick={onClose} disabled={isDeleting}>{cancelText}</Button>
-      <Button type="button" variant="danger" style={{ background: '#ab262d', boxShadow: 'none' }} onClick={onConfirm} disabled={isDeleting}>
+      <Button type="button" variant="danger" onClick={onConfirm} disabled={isDeleting}>
         {isDeleting && <Spinner size={16} />}
         {isDeleting ? 'Deleting…' : confirmText}
       </Button>

@@ -11,7 +11,7 @@ export default function SmallPopup({ isOpen, title, description, children, actio
     return () => element?.close();
   }, [isOpen]);
   if (!isOpen) return null;
-  return <dialog ref={dialog} role={destructive ? 'alertdialog' : undefined} aria-modal="true"
+  return <dialog ref={dialog} role={destructive ? 'alertdialog' : undefined}
     aria-labelledby={id + '-title'} aria-describedby={description ? id + '-description' : undefined}
     className={`qf-small-popup ${className}`} aria-busy={busy}
     onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>

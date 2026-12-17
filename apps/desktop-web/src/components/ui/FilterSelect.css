@@ -32,7 +32,7 @@
 }
 
 .qf-filter-options[data-placement='above'] { transform-origin: bottom left; }
-.qf-filter-options .g2-select-option.highlighted { background: var(--color-surface-hover, var(--color-border)); }
+.qf-filter-options .g2-select-option.highlighted { background: var(--color-surface-hover); }
 
 @keyframes qf-filter-open {
   from { opacity: 0; transform: scale(.97); }

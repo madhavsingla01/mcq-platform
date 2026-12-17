@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import './index.css';
 import './components/search/SearchField.css';
-import './components/ui/SegmentedControls.css';
+import './design-system/NavigationLayouts.css';
 
 if (import.meta.env.PROD) {
   window.addEventListener('vite:preloadError', (event) => {

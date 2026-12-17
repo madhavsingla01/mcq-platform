@@ -6,10 +6,11 @@ import { useUIStore } from '../../store/uiStore';
 import { useAuthStore } from '../../store/authStore';
 import { useSettingsStore } from '../../store/settingsStore';
 import { Spinner } from '../ui';
+import { WorkspaceSidebar, WorkspaceSidebarProvider, useWorkspaceSidebar, hasWorkspaceControls } from './WorkspaceSidebar';
 import './MainLayout.css';
 
 export default function MainLayout() {
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { isAuthenticated, isLoading, user } = useAuthStore();
   const contentDensity = useUIStore((s) => s.contentDensity);
   const location = useLocation();
   const navigate = useNavigate();
@@ -48,16 +49,33 @@ export default function MainLayout() {
   const isMessages = location.pathname.startsWith('/messages');
   const isChatOpen = /^\/messages\/[^/]+/.test(location.pathname);
   const isSettings = location.pathname.startsWith('/settings');
+  const usesOwnPanels = isMessages || /^\/(?:admin|guide|how-it-works)(?:\/|$)/.test(location.pathname) ||
+    /^\/(?:quiz|quizzes|challenges?|competitions?)\/[^/]+$/.test(location.pathname);
+
+  return <WorkspaceSidebarProvider enabled={!usesOwnPanels} scope={`${user?._id || user?.id || 'account'}:${location.pathname}`}>
+    <WorkspaceLayout isSettings={isSettings} isMessages={isMessages} isChatOpen={isChatOpen} pathname={location.pathname} />
+  </WorkspaceSidebarProvider>;
+}
+
+function WorkspaceLayout({ isSettings, isMessages, isChatOpen, pathname }) {
+  const workspace = useWorkspaceSidebar();
+  const appExpanded = useUIStore(state => state.appSidebarExpanded);
+  const appWidth = useUIStore(state => state.appSidebarWidth);
+  const workspaceWidth = useUIStore(state => state.workspaceSidebarWidth);
+  const showWorkspace = workspace?.enabled && hasWorkspaceControls(pathname, workspace.sections, workspace.scope);
 
   return (
-    <div className={`layout-shell ${isChatOpen ? 'chat-open-shell' : ''}`}>
+    <div style={{ '--app-rail-width': `${appExpanded ? appWidth : 68}px`, '--workspace-panel-width': `${workspaceWidth}px` }} className={`layout-shell ${isChatOpen ? 'chat-open-shell' : ''} ${showWorkspace ? 'has-workspace-sidebar' : ''} ${showWorkspace && workspace?.collapsed ? 'workspace-sidebar-collapsed' : ''}`}>
+      <a href="#workspace-main" className="workspace-skip-link">Skip to main content</a>
       {/* Desktop Sidebar Navigation (Persistent on desktop) */}
       <Sidebar />
 
       {/* Main Content Area */}
       <div className={`layout-main-area ${isSettings ? 'settings-main-area' : ''} ${isMessages ? 'messages-main-area' : ''} ${isChatOpen ? 'chat-open-layout' : ''}`}>
+        <WorkspaceSidebar pathname={pathname} />
         {/* Routed Page Content */}
         <main
+          id="workspace-main" tabIndex={-1} aria-labelledby="app-page-title"
           className={`layout-page-content ${isMessages ? 'messages-content-fill' : ''} ${isChatOpen ? 'chat-open-content' : ''} ${
             isSettings ? 'settings-content-fill' : ''
           }`}

@@ -1,12 +1,12 @@
 .layout-shell {
   min-height: var(--app-screen-height);
   display: flex;
-  background: var(--bg-primary, #000000);
+  background: var(--bg-primary);
 }
 
 .layout-main-area {
   flex: 1;
-  margin-left: 68px; /* Desktop: persistent icon rail when closed */
+  margin-inline-start: var(--app-rail-width, 68px);
   display: flex;
   flex-direction: column;
   min-width: 0;

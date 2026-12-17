@@ -117,7 +117,10 @@ export function CustomSelect({
 
       const style = window.getComputedStyle(dropdown);
       const chrome = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth']
-        .reduce((sum, property) => sum + parseFloat(style[property]), 0);
+        .reduce((sum, property) => {
+          const length = Number.parseFloat(style[property]);
+          return sum + (Number.isFinite(length) ? length : 0);
+        }, 0);
       const desiredHeight = Math.min(240, optionsList.scrollHeight + chrome);
       const gap = 6;
       const spaceBelow = Math.max(0, bottomEdge - triggerRect.bottom - gap);
@@ -249,7 +252,7 @@ export function CustomSelect({
         width: dropdownPosition?.width,
         minWidth: 0,
         maxHeight: dropdownPosition?.maxHeight,
-        zIndex: triggerRef.current?.closest('.settings-menu-panel') ? 1300 : 1100,
+        zIndex: 'var(--z-popover, 1400)',
       } : undefined}
     >
       <div className="g2-select-options-list">

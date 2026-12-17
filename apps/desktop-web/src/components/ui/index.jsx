@@ -1,7 +1,13 @@
-import { forwardRef, useId } from 'react';
+import { forwardRef, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 /* ===== 1. BUTTON COMPONENT ===== */
+/**
+ * @param {import('react').ComponentPropsWithoutRef<'button'> & {
+ * variant?: 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger',
+ * size?: 'sm' | 'md' | 'lg', icon?: import('react').ReactNode, iconRight?: import('react').ReactNode
+ * }} props
+ */
 export function Button({
   children,
   variant = 'primary',
@@ -44,15 +50,15 @@ export function Button({
   const variants = {
     primary: {
       background: 'var(--color-primary, #FF4500)',
-      color: '#000000',
+      color: 'var(--color-primary-foreground, #000000)',
       border: '1px solid transparent',
-      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(255, 69, 0, 0.28)',
+      boxShadow: 'none',
     },
     secondary: {
-      background: 'rgba(255, 255, 255, 0.05)',
+      background: 'var(--color-surface-hover)',
       color: 'var(--color-text, #FFFFFF)',
-      border: '1px solid rgba(255, 255, 255, 0.12)',
-      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.06)',
+      border: '1px solid var(--color-border)',
+      boxShadow: 'none',
     },
     outline: {
       background: 'transparent',
@@ -66,9 +72,9 @@ export function Button({
     },
     danger: {
       background: 'var(--color-danger, #EF4444)',
-      color: '#ffffff',
+      color: 'var(--color-text-inverse, #ffffff)',
       border: '1px solid transparent',
-      boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.25)',
+      boxShadow: 'none',
     },
   };
 
@@ -77,6 +83,7 @@ export function Button({
       onClick={onClick}
       disabled={disabled}
       type={type}
+      className={['interactive-tap', props.className].filter(Boolean).join(' ')}
       style={{ ...base, ...sizes[size], ...variants[variant], ...style }}
       {...props}
     >
@@ -95,8 +102,8 @@ export const Card = forwardRef(function Card({ children, style, className = '', 
       ref={ref}
       onClick={onClick}
       style={{
-        background: 'var(--color-surface, #000000)',
-        border: '1px solid rgba(255, 255, 255, 0.09)',
+        background: 'var(--color-surface)',
+        border: '1px solid var(--color-border)',
         borderRadius: 'var(--radius-container, 14px)',
         cornerShape: 'squircle',
         boxShadow: 'var(--material-card-shadow)',
@@ -126,7 +133,7 @@ export function Spinner({ size = 20, color = 'var(--color-primary, #FF4500)' }) 
         height: size,
         borderRadius: '50%',
         cornerShape: 'round',
-        border: '2px solid rgba(255, 255, 255, 0.12)',
+        border: '2px solid var(--color-border-subtle, var(--color-border))',
         borderTopColor: color,
         boxSizing: 'border-box',
         flexShrink: 0,
@@ -136,30 +143,41 @@ export function Spinner({ size = 20, color = 'var(--color-primary, #FF4500)' }) 
 }
 
 /* ===== 4. BADGE COMPONENT ===== */
+/** @param {{ children?: import('react').ReactNode, variant?: 'default' | 'accent' | 'success' | 'warning' | 'danger' | 'outline' | 'secondary', style?: import('react').CSSProperties, icon?: import('react').ReactNode }} props */
 export function Badge({ children, variant = 'default', style, icon }) {
   const variants = {
     default: {
       background: 'var(--color-primary-light, rgba(255, 69, 0, 0.12))',
       color: 'var(--color-primary, #FF4500)',
-      border: '1px solid rgba(255, 69, 0, 0.35)',
+      border: '1px solid var(--color-primary-light, var(--color-border))',
+    },
+    accent: {
+      background: 'var(--color-primary-light, rgba(255, 69, 0, 0.12))',
+      color: 'var(--color-primary, #FF4500)',
+      border: '1px solid var(--color-primary, #FF4500)',
     },
     success: {
-      background: 'var(--color-success-light, rgba(16, 185, 129, 0.12))',
-      color: 'var(--color-success, #10B981)',
-      border: '1px solid rgba(16, 185, 129, 0.35)',
+      background: 'var(--color-success-light, rgba(34, 197, 94, 0.12))',
+      color: 'var(--color-success, #22C55E)',
+      border: '1px solid var(--color-success-light, var(--color-border))',
     },
     warning: {
-      background: 'rgba(245, 158, 11, 0.12)',
+      background: 'var(--color-warning-light, rgba(245, 158, 11, 0.12))',
       color: 'var(--color-warning, #F59E0B)',
-      border: '1px solid rgba(245, 158, 11, 0.35)',
+      border: '1px solid var(--color-warning-light, var(--color-border))',
     },
     danger: {
       background: 'var(--color-danger-light, rgba(239, 68, 68, 0.12))',
       color: 'var(--color-danger, #EF4444)',
-      border: '1px solid rgba(239, 68, 68, 0.35)',
+      border: '1px solid var(--color-danger-light, var(--color-border))',
+    },
+    outline: {
+      background: 'transparent',
+      color: 'var(--color-text)',
+      border: '1px solid var(--color-border)',
     },
     secondary: {
-      background: 'rgba(255, 255, 255, 0.05)',
+      background: 'var(--color-surface-hover)',
       color: 'var(--color-text-secondary)',
       border: '1px solid var(--color-border)',
     },
@@ -189,6 +207,7 @@ export function Badge({ children, variant = 'default', style, icon }) {
 }
 
 /* ===== 5. PROGRESS BAR COMPONENT ===== */
+/** @param {{ value: number, max?: number, height?: import('react').CSSProperties['height'], color?: string }} props */
 export function ProgressBar({ value, max = 100, height = 6, color }) {
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
   return (
@@ -196,7 +215,7 @@ export function ProgressBar({ value, max = 100, height = 6, color }) {
       style={{
         width: '100%',
         height,
-        background: 'rgba(255, 255, 255, 0.08)',
+        background: 'var(--color-surface-hover, var(--color-border-subtle))',
         borderRadius: 'var(--radius-full, 9999px)',
         overflow: 'hidden',
       }}
@@ -217,6 +236,7 @@ export function ProgressBar({ value, max = 100, height = 6, color }) {
 }
 
 /* ===== 6. INPUT COMPONENT ===== */
+/** @param {import('react').ComponentPropsWithoutRef<'input'> & { label?: import('react').ReactNode, error?: import('react').ReactNode, icon?: import('react').ReactNode, inputStyle?: import('react').CSSProperties, rightElement?: import('react').ReactNode }} props */
 export function Input({
   label,
   error,
@@ -227,8 +247,11 @@ export function Input({
   value,
   id,
   type = 'text',
+  onFocus,
+  onBlur,
   ...props
 }) {
+  const [isFocused, setIsFocused] = useState(false);
   const generatedId = useId();
   const inputId = id ?? generatedId;
   return (
@@ -285,6 +308,14 @@ export function Input({
           aria-describedby={error ? `${inputId}-error` : undefined}
           type={type}
           value={value ?? ''}
+          onFocus={(e) => {
+            setIsFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setIsFocused(false);
+            onBlur?.(e);
+          }}
           style={{
             width: '100%',
             height: 'var(--input-height, 44px)',
@@ -292,9 +323,9 @@ export function Input({
             borderRadius: 'var(--radius-control, 8px)',
             cornerShape: 'squircle',
             fontSize: 16,
-            background: 'rgba(255, 255, 255, 0.04)',
-            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : 'rgba(255, 255, 255, 0.12)'}`,
-            boxShadow: 'inset 0 1px 2px rgba(0, 0, 0, 0.35)',
+            background: 'var(--color-surface)',
+            border: `1px solid ${error ? 'var(--color-danger, #EF4444)' : isFocused ? 'var(--color-border-focus)' : 'var(--color-border)'}`,
+            boxShadow: 'none',
             color: 'var(--color-text, #FFFFFF)',
             outline: 'none',
             fontFamily: 'inherit',
@@ -337,15 +368,17 @@ export function Input({
 }
 
 /* ===== 7. LABEL COMPONENT ===== */
-export function Label({ children, style, ...props }) {
+export function Label({ children, style, disabled, ...props }) {
   return (
     <label
       style={{
         display: 'block',
         fontSize: 13.5,
         fontWeight: 600,
-        color: 'var(--color-text)',
+        color: disabled ? 'var(--color-text-muted)' : 'var(--color-text)',
+        opacity: disabled ? 0.5 : 1,
         marginBottom: 'var(--space-2, 8px)',
+        cursor: disabled ? 'not-allowed' : undefined,
         ...style,
       }}
       {...props}
@@ -375,7 +408,7 @@ export function EmptyState({
         justifyContent: 'center',
         textAlign: 'center',
         padding: 'var(--space-12, 48px) var(--space-6, 24px)',
-        background: 'rgba(255, 255, 255, 0.015)',
+        background: 'var(--color-surface-alt)',
         border: '1px dashed var(--color-border)',
         borderRadius: 'var(--radius-container, 14px)',
         cornerShape: 'squircle',
@@ -391,8 +424,8 @@ export function EmptyState({
             height: 48,
             borderRadius: 'var(--radius-container, 14px)',
             cornerShape: 'squircle',
-            background: 'rgba(255, 69, 0, 0.08)',
-            border: '1px solid rgba(255, 69, 0, 0.28)',
+            background: 'var(--color-primary-light)',
+            border: '1px solid var(--color-primary-light)',
             color: 'var(--color-primary, #FF4500)',
             display: 'flex',
             alignItems: 'center',

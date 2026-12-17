@@ -15,10 +15,11 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
     padding-left: 6px;
     padding-right: 6px;
-    background: rgba(10, 10, 10, 0.88);
+    background: var(--color-modal-backdrop);
     backdrop-filter: blur(24px) saturate(190%);
     -webkit-backdrop-filter: blur(24px) saturate(190%);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid var(--color-border);
+    /* theme-token-ignore: local stacking */
     z-index: 95;
     box-sizing: border-box;
     touch-action: pan-x;
@@ -32,7 +33,7 @@
     justify-content: center;
     gap: 3px;
     text-decoration: none;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--color-surface-hover);
     background: transparent;
     border: none;
     cursor: pointer;
@@ -46,11 +47,11 @@
 
   .mobile-tab-item:active {
     transform: scale(0.97);
-    color: #FFFFFF;
+    color: var(--color-text);
   }
 
   .mobile-tab-item.active {
-    color: var(--color-primary, #FF4500);
+    color: var(--color-primary);
   }
 
   .tab-icon-wrap {
@@ -92,17 +93,18 @@
     height: 38px;
     border-radius: var(--radius-control, 10px);
     corner-shape: squircle;
-    background: linear-gradient(135deg, #FF5500 0%, #E03500 100%);
+    background: linear-gradient(135deg, var(--color-surface) 0%, var(--color-surface) 100%);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 4px 14px rgba(255, 69, 0, 0.45);
     display: flex;
     align-items: center;
     justify-content: center;
     margin-top: -12px;
-    border: 2px solid #000000;
+    border: 2px solid var(--color-bg);
   }
 
   .create-label {
-    color: var(--color-primary, #FF4500);
+    color: var(--color-primary);
     font-weight: 700;
   }
 
@@ -121,8 +123,8 @@
   }
 
   .tab-avatar-placeholder {
-    background: rgba(255, 255, 255, 0.15);
-    color: #FFFFFF;
+    background: var(--color-surface-hover);
+    color: var(--color-text);
     font-size: 10.5px;
     font-weight: 800;
     display: flex;
@@ -137,17 +139,18 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #FF4500;
-    border: 1.5px solid #000000;
+    background: var(--color-primary);
+    border: 1.5px solid var(--color-bg);
   }
 
   /* ── Apple-Style Action Sheet ── */
   .mobile-sheet-backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.65);
+    background: var(--color-modal-backdrop);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    /* theme-token-ignore: local stacking */
     z-index: 110;
     display: flex;
     align-items: flex-end;
@@ -161,11 +164,12 @@
 
   .mobile-sheet-card {
     width: 100%;
-    background: #0D0D0D;
-    border-top: 1px solid rgba(255, 255, 255, 0.12);
-    border-top-left-radius: 20px;
-    border-top-right-radius: 20px;
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    border-top-left-radius: var(--radius-xl);
+    border-top-right-radius: var(--radius-xl);
     padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.85);
     box-sizing: border-box;
     animation: sheetSlideUp 280ms cubic-bezier(0.32, 0.72, 0, 1);
@@ -187,7 +191,7 @@
     width: 36px;
     height: 4px;
     border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.25);
+    background: var(--color-surface-hover);
   }
 
   .mobile-sheet-profile-header {
@@ -195,7 +199,7 @@
     align-items: center;
     gap: 12px;
     padding: 6px 0 16px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--color-border);
     margin-bottom: 12px;
   }
 
@@ -208,8 +212,8 @@
   }
 
   .sheet-avatar-placeholder {
-    background: var(--color-primary, #FF4500);
-    color: #FFFFFF;
+    background: var(--color-primary);
+    color: var(--color-text);
     font-size: 16px;
     font-weight: 750;
     display: flex;
@@ -227,21 +231,21 @@
   .sheet-user-name {
     font-size: 15px;
     font-weight: 700;
-    color: #FFFFFF;
+    color: var(--color-text);
   }
 
   .sheet-user-handle {
     font-size: 12.5px;
-    color: #9CA3AF;
+    color: var(--color-text);
   }
 
   .sheet-close-btn {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
     border: none;
-    color: #9CA3AF;
+    color: var(--color-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -251,7 +255,7 @@
 
   .sheet-close-btn:active {
     transform: scale(0.97);
-    color: #FFFFFF;
+    color: var(--color-text);
   }
 
   /* Sheet Links List */
@@ -269,8 +273,8 @@
     padding: 10px 12px;
     border-radius: var(--radius-control, 10px);
     corner-shape: squircle;
-    background: rgba(255, 255, 255, 0.03);
-    border: 1px solid rgba(255, 255, 255, 0.06);
+    background: var(--color-surface-hover);
+    border: 1px solid var(--color-border);
     text-decoration: none;
     touch-action: manipulation;
     transition: background-color 150ms ease, transform var(--duration-tap, 120ms) var(--ease-out, ease-out);
@@ -278,7 +282,7 @@
 
   .sheet-link-row:active {
     transform: scale(0.97);
-    background: rgba(255, 255, 255, 0.07);
+    background: var(--color-surface-hover);
   }
 
   .sheet-link-icon-box {
@@ -293,16 +297,16 @@
   }
 
   .sheet-link-icon-box.orange {
-    background: rgba(255, 69, 0, 0.15);
-    color: #FF4500;
+    background: var(--color-primary-light);
+    color: var(--color-primary);
   }
   .sheet-link-icon-box.neutral,
   .sheet-link-icon-box.blue,
   .sheet-link-icon-box.purple,
   .sheet-link-icon-box.green {
-    background: rgba(255, 255, 255, 0.06);
-    color: #FFFFFF;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: var(--color-surface-hover);
+    color: var(--color-text);
+    border: 1px solid var(--color-border);
   }
 
   .sheet-link-text {
@@ -315,30 +319,30 @@
   .sheet-link-title {
     font-size: 13.5px;
     font-weight: 650;
-    color: #FFFFFF;
+    color: var(--color-text);
   }
 
   .sheet-link-sub {
     font-size: 11px;
-    color: #8E8E93;
+    color: var(--color-text-muted);
   }
 
   .sheet-link-chevron {
-    color: #6B7280;
+    color: var(--color-text);
   }
 
   .sheet-count-badge {
     font-size: 11px;
     font-weight: 750;
-    color: #FFFFFF;
-    background: #FF3B30;
+    color: var(--color-text);
+    background: var(--color-surface);
     padding: 1px 7px;
     border-radius: 9999px;
   }
 
   /* Sheet Footer */
   .mobile-sheet-footer {
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid var(--color-border);
     padding-top: 12px;
   }
 
@@ -347,9 +351,9 @@
     height: 42px;
     border-radius: var(--radius-control, 10px);
     corner-shape: squircle;
-    background: rgba(255, 59, 48, 0.08);
-    border: 1px solid rgba(255, 59, 48, 0.25);
-    color: #FF453A;
+    background: var(--color-danger-light);
+    border: 1px solid var(--color-danger-light);
+    color: var(--color-danger);
     font-size: 13.5px;
     font-weight: 650;
     display: flex;
@@ -363,6 +367,6 @@
 
   .mobile-sheet-logout-btn:active {
     transform: scale(0.97);
-    background: rgba(255, 59, 48, 0.16);
+    background: var(--color-danger-light);
   }
 }

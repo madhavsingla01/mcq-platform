@@ -14,12 +14,12 @@
           align-items: center;
           justify-content: space-between;
           gap: 10px;
-          background-color: var(--color-surface, #0A0A0C);
-          border: 1px solid var(--color-border, rgba(255, 255, 255, 0.12));
+          background-color: var(--color-surface);
+          border: 1px solid var(--color-border);
           border-radius: var(--radius-control, 8px);
           corner-shape: squircle;
           -webkit-corner-shape: squircle;
-          color: var(--color-text, #FFFFFF);
+          color: var(--color-text);
           cursor: pointer;
           font-family: inherit;
           font-weight: 550;
@@ -54,20 +54,21 @@
 
         @media (hover: hover) and (pointer: fine) {
           .g2-select-trigger:hover:not(:disabled) {
-            border-color: rgba(255, 255, 255, 0.22);
-            background-color: #121215;
+            border-color: var(--color-border-strong);
+            background-color: var(--color-surface-hover);
           }
         }
 
         .g2-select-trigger.open {
-          border-color: var(--color-primary, #FF4500);
-          box-shadow: 0 0 0 2px rgba(255, 69, 0, 0.2);
-          background-color: #121215;
+          border-color: var(--color-primary);
+          box-shadow: 0 0 0 2px var(--color-primary-light);
+          background-color: var(--color-surface-hover);
         }
 
         .g2-select-trigger:focus-visible {
           outline: none;
-          border-color: var(--color-primary, #FF4500);
+          border-color: var(--color-primary);
+          /* theme-token-ignore: shadow elevation */
           box-shadow: 0 0 0 2px rgba(255, 69, 0, 0.25);
         }
 
@@ -91,24 +92,24 @@
         }
 
         .g2-select-label.placeholder {
-          color: var(--color-text-muted, rgba(255, 255, 255, 0.4));
+          color: var(--color-text-muted);
         }
 
         .g2-select-chevron {
-          color: var(--color-text-secondary, rgba(255, 255, 255, 0.65));
+          color: var(--color-text-secondary);
           flex-shrink: 0;
           transition: transform 0.2s var(--ease-out), color 0.15s ease;
         }
 
         @media (hover: hover) and (pointer: fine) {
           .g2-select-trigger:hover .g2-select-chevron {
-            color: var(--color-text, #FFFFFF);
+            color: var(--color-text);
           }
         }
 
         .g2-select-chevron.rotated {
           transform: rotate(180deg);
-          color: var(--color-primary, #FF4500);
+          color: var(--color-primary);
         }
 
         /* Dropdown Popover */
@@ -116,26 +117,28 @@
           position: absolute;
           top: calc(100% + 6px);
           left: 0;
-          z-index: 999;
-          background: #0B0B0E;
-          border: 1px solid rgba(255, 255, 255, 0.14);
+          z-index: var(--z-dropdown, 1000);
+          background: var(--color-surface);
+          border: 1px solid var(--color-border);
           border-radius: var(--radius-container, 14px);
           corner-shape: squircle;
           -webkit-corner-shape: squircle;
-          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.06);
+          /* theme-token-ignore: shadow elevation */
+          box-shadow: 0 16px 36px rgba(0, 0, 0, 0.8), 0 0 0 1px var(--color-border-subtle);
           backdrop-filter: blur(14px);
           -webkit-backdrop-filter: blur(14px);
           padding: 6px;
           min-width: 100%;
           width: max-content;
           max-width: 320px;
+          transform-origin: var(--transform-origin, top);
           animation: g2SelectSlideDown 0.18s var(--ease-out);
         }
 
         @keyframes g2SelectSlideDown {
           from {
             opacity: 0;
-            transform: translateY(-8px) scale(0.97);
+            transform: translateY(-8px) scale(0.95);
           }
           to {
             opacity: 1;
@@ -175,7 +178,7 @@
           border-radius: var(--radius-control, 8px);
           corner-shape: squircle;
           -webkit-corner-shape: squircle;
-          color: var(--color-text-secondary, rgba(255, 255, 255, 0.8));
+          color: var(--color-text-secondary);
           font-size: 13px;
           font-weight: 500;
           cursor: pointer;
@@ -191,14 +194,14 @@
         @media (hover: hover) and (pointer: fine) {
           .g2-select-option:hover,
           .g2-select-option.highlighted {
-            background-color: rgba(255, 255, 255, 0.08);
-            color: #FFFFFF;
+            background-color: var(--color-surface-hover);
+            color: var(--color-text);
           }
         }
 
         .g2-select-option.selected {
-          background-color: rgba(255, 69, 0, 0.12);
-          color: var(--color-primary, #FF4500);
+          background-color: var(--color-primary-light);
+          color: var(--color-primary);
           font-weight: 650;
         }
 
@@ -234,13 +237,13 @@
           padding: 2px 6px;
           border-radius: var(--radius-xs, 4px);
           corner-shape: squircle;
-          background: rgba(255, 255, 255, 0.08);
-          color: var(--color-text-muted, #A1A1AA);
+          background: var(--color-surface-hover);
+          color: var(--color-text-muted);
           text-transform: uppercase;
         }
 
         .g2-select-check {
-          color: var(--color-primary, #FF4500);
+          color: var(--color-primary);
           flex-shrink: 0;
           margin-left: 8px;
         }
@@ -248,6 +251,6 @@
         .g2-select-empty {
           padding: 12px;
           text-align: center;
-          color: var(--color-text-muted, rgba(255, 255, 255, 0.4));
+          color: var(--color-text-muted);
           font-size: 12.5px;
         }

@@ -1,0 +1,19 @@
+/* One horizontal control style for navigation and selection; page content remains in normal flow. */
+html[data-theme-changing] *, html[data-theme-changing] *::before, html[data-theme-changing] *::after { transition-property: transform, opacity !important; }
+.App .qf-navigation-layout { display: flex; flex-direction: column; gap: var(--space-4); min-inline-size: 0; }
+.App .qf-navigation-layout > * { min-inline-size: 0; max-inline-size: 100%; }
+.App .qf-navigation-layout > :is(.explore-filter-bar, .yt-nav-tabs-wrapper) { margin: 0; padding: 0; border: 0; }
+.App .profile-activity-container { display: grid; gap: var(--space-3); min-inline-size: 0; }
+.App .global-search-container > .qf-icon-nav { margin: var(--space-2) var(--space-3); max-inline-size: calc(100% - var(--space-6)); }
+.App .settings-menu-panel > .qf-icon-nav { margin: var(--space-3); max-inline-size: calc(100% - var(--space-6)); }
+.App .challenges-tab-header { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.App .settings-redesign-grid { display: flex; flex-direction: column; gap: var(--space-4); }
+.App .settings-redesign-content { inline-size: 100%; }
+.App .settings-redesign .settings-stacked-sidebar-card.settings-icon-sidebar { display: flex; flex-direction: row; align-items: center; inline-size: 100%; max-inline-size: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; gap: var(--space-3); position: static; }
+.App .settings-icon-profile { display: grid; place-items: center; flex: none; inline-size: var(--space-10); block-size: var(--space-10); border-radius: var(--radius-control); overflow: hidden; color: var(--color-text); background: var(--color-surface); }
+.App .settings-icon-profile img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.App .settings-icon-profile:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.App .marketplace-manage-card > .qf-icon-nav { margin-block-end: var(--space-3); }
+/* Borderless actions retain visible keyboard focus, disabled state, and destructive color. */
+:root :is(button, a[role="button"], .btn-primary, .btn-secondary, .mini-btn-secondary, .settings-activity-action-btn) { border-width: 0 !important; box-shadow: none; }
+:root button:focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 3px; }

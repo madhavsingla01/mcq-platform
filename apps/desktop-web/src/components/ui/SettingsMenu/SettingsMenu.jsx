@@ -1,3 +1,4 @@
+import IconNavigation from '../IconNavigation';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { Settings, X } from 'lucide-react';
 import { SettingsToggle } from '../../../pages/Settings/components/SettingsSection';
@@ -143,21 +144,8 @@ export default function SettingsMenu({
           )}
 
           {type === 'segmented' && (
-            <div className="settings-menu-segmented" role="radiogroup" aria-label={label}>
-              {options.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  className={`settings-menu-segmented-btn ${value === opt.value ? 'is-active' : ''}`}
-                  onClick={() => onChange?.(opt.value)}
-                  disabled={disabled}
-                  role="radio"
-                  aria-checked={value === opt.value}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <IconNavigation label={label} selectedId={value} onSelect={onChange}
+              items={options.map(opt => ({ id: opt.value, label: opt.label, disabled, icon: opt.icon || <Settings /> }))} />
           )}
 
           {type === 'action' && (
@@ -239,23 +227,9 @@ export default function SettingsMenu({
     if (!tabs || tabs.length === 0) return null;
 
     return (
-      <div className="settings-menu-tabs-bar" role="tablist">
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              className={`settings-menu-tab-btn ${isActive ? 'is-active' : ''}`}
-              onClick={() => onTabChange?.(tab.id)}
-            >
-              {tab.icon && <span className="tab-icon">{tab.icon}</span>}
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
+      <div className="settings-menu-tabs-bar">
+        <IconNavigation label="Settings sections" selectedId={activeTab} onSelect={onTabChange}
+          items={tabs.map(tab => ({ id: tab.id, label: tab.label, icon: tab.icon || <Settings /> }))} />
       </div>
     );
   };

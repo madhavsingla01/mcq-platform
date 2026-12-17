@@ -154,6 +154,71 @@
   --material-specular: inset 0 1px 0 rgba(255, 255, 255, 0.14);
   --material-card-shadow: 0 4px 24px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --material-floating-shadow: 0 20px 48px -4px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+
+  /* Standard Z-Index Scale */
+  --z-dropdown: 1000;
+  --z-sticky: 1100;
+  --z-modal-backdrop: 1200;
+  --z-modal: 1300;
+  --z-popover: 1400;
+  --z-tooltip: 1500;
+  --z-toast: 1600;
+}
+
+/* ==========================================================================
+   Universal User Media Preservation Rules (Milestone 1 / R3 & AC)
+   Ensures user photos, avatars, videos, canvas renders, and document previews
+   remain authentic and are NEVER inverted, recolored, or blend-altered in any
+   theme (including High Contrast, Midnight, or OS forced-colors mode).
+   ========================================================================== */
+
+img,
+video,
+canvas,
+picture,
+audio,
+.qf-media-image,
+.qf-media-player,
+.avatar-img,
+.user-avatar,
+.tab-avatar,
+.sheet-avatar,
+.mobile-top-avatar,
+.creator-avatar,
+.contest-avatar,
+.frequent-avatar-img,
+.connection-row-img,
+.settings-sidebar-avatar-img,
+.yt-avatar-img,
+.cover-img-preview,
+.mini-cover-thumb,
+.q-media-img,
+.chat-preview-pdf canvas,
+[data-preserve-media] {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  forced-color-adjust: none !important;
+  color-scheme: normal !important;
+}
+
+/* Explicit high-contrast theme immunity */
+[data-theme="high-contrast"] img,
+[data-theme="high-contrast"] video,
+[data-theme="high-contrast"] canvas,
+[data-theme="high-contrast"] picture,
+[data-theme="high-contrast"] .qf-media-image,
+[data-theme="high-contrast"] .avatar-img,
+[data-theme="high-contrast"] [data-preserve-media],
+html.high-contrast img,
+html.high-contrast video,
+html.high-contrast canvas,
+html.high-contrast picture,
+html.high-contrast .qf-media-image,
+html.high-contrast .avatar-img,
+html.high-contrast [data-preserve-media] {
+  filter: none !important;
+  mix-blend-mode: normal !important;
+  background-color: transparent;
 }
 
 /* Tablet Media Query Overrides */
@@ -295,7 +360,7 @@ html {
 html[data-font-size="sm"] { font-size: 15px; }
 html[data-font-size="lg"] { font-size: 18px; }
 html.focus-mode-active :focus-visible {
-  outline: 3px solid var(--color-primary, #FF4500) !important;
+  outline: 3px solid var(--color-primary) !important;
   outline-offset: 4px;
 }
 html.reduce-motion, html.reduce-motion * { scroll-behavior: auto !important; }
@@ -371,26 +436,26 @@ a {
 
 *::-webkit-scrollbar-track,
 ::-webkit-scrollbar-track {
-  background: var(--bg-primary, #000000);
+  background: var(--bg-primary);
 }
 
 *::-webkit-scrollbar-thumb,
 ::-webkit-scrollbar-thumb {
-  background: var(--border-default, #343536);
+  background: var(--border-default);
   border-radius: var(--radius-full, 9999px);
 }
 
 @media (hover: hover) and (pointer: fine) {
   *::-webkit-scrollbar-thumb:hover,
   ::-webkit-scrollbar-thumb:hover {
-    background: var(--text-secondary, #818181);
+    background: var(--text-secondary);
   }
 }
 
 /* Firefox standard scrollbar */
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--border-default, #343536) var(--bg-primary, #000000);
+  scrollbar-color: var(--border-default) var(--bg-primary);
 }
 
 /* ===== SELECTION ===== */
@@ -515,8 +580,8 @@ small, .caption, .badge, .meta-text {
 }
 
 .apple-card {
-  background: var(--bg-surface, #000000);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: var(--bg-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-container, 14px);
   corner-shape: squircle;
   -webkit-corner-shape: squircle;
@@ -533,28 +598,31 @@ small, .caption, .badge, .meta-text {
 
 @media (hover: hover) and (pointer: fine) {
   .apple-card:hover {
-    border-color: rgba(255, 255, 255, 0.18);
+    border-color: var(--color-border);
     transform: translateY(-2px);
+    /* theme-token-ignore: shadow elevation */
     box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 }
 
 .apple-toolbar {
-  background: rgba(8, 8, 10, 0.80);
+  background: var(--color-modal-backdrop);
   backdrop-filter: var(--material-blur);
   -webkit-backdrop-filter: var(--material-blur);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid var(--color-border);
+  /* theme-token-ignore: shadow elevation */
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.02);
 }
 
 .apple-btn-primary {
-  background: var(--color-primary, #FF4500);
-  color: #000000;
+  background: var(--color-primary);
+  color: var(--color-bg);
   font-weight: 700;
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
   -webkit-corner-shape: squircle;
   border: 1px solid transparent;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(255, 69, 0, 0.3);
   touch-action: manipulation;
   transition: transform var(--duration-tap) var(--ease-out), filter 120ms ease;
@@ -579,7 +647,7 @@ small, .caption, .badge, .meta-text {
 /* Markdown prose overrides */
 .prose pre {
   margin: 1rem 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   padding: 1rem;
 }
 
@@ -587,7 +655,7 @@ small, .caption, .badge, .meta-text {
   color: var(--color-primary);
   background: var(--color-primary-light);
   padding: 0.2em 0.4em;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-weight: 500;
   font-size: 0.875em;
 }
@@ -611,7 +679,10 @@ small, .caption, .badge, .meta-text {
 
   /* Prevent horizontal overflow on mobile viewports */
   body, html {
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+  @supports not (overflow-x: clip) {
+    body, html { overflow-x: hidden; }
   }
 
   /* Responsive spacing */
@@ -738,30 +809,67 @@ input[type="submit"]:not(:disabled):active,
 .stagger-5 { animation-delay: 150ms; }
 
 /* ── Sonner Toast Customization (QuizFocus G2 Squircle Dark Aesthetic) ── */
-[data-sonner-toaster][data-sonner-theme="dark"] {
-  --normal-bg: #08080A !important;
-  --normal-border: rgba(255, 255, 255, 0.12) !important;
-  --normal-text: #FFFFFF !important;
-  --success-bg: #051A10 !important;
-  --success-border: rgba(34, 197, 94, 0.4) !important;
-  --success-text: #22C55E !important;
-  --error-bg: #1A0808 !important;
-  --error-border: rgba(239, 68, 68, 0.4) !important;
-  --error-text: #EF4444 !important;
-  --warning-bg: #1A1205 !important;
-  --warning-border: rgba(245, 158, 11, 0.4) !important;
-  --warning-text: #F59E0B !important;
-  --info-bg: #140A04 !important;
-  --info-border: rgba(255, 69, 0, 0.4) !important;
-  --info-text: #FF4500 !important;
+[data-sonner-toaster] {
+  z-index: var(--z-toast, 1600) !important;
+  font-family: var(--font-sans);
+  --normal-bg: var(--color-surface) !important;
+  --normal-border: var(--color-border) !important;
+  --normal-text: var(--color-text) !important;
+  --success-bg: var(--color-surface) !important;
+  --success-border: var(--color-success) !important;
+  --success-text: var(--color-success) !important;
+  --error-bg: var(--color-surface) !important;
+  --error-border: var(--color-danger) !important;
+  --error-text: var(--color-danger) !important;
+  --warning-bg: var(--color-surface) !important;
+  --warning-border: var(--color-warning) !important;
+  --warning-text: var(--color-warning) !important;
+  --info-bg: var(--color-surface) !important;
+  --info-border: var(--color-primary) !important;
+  --info-text: var(--color-primary) !important;
 }
 
-[data-sonner-toaster] { font-family: var(--font-sans); }
+[data-sonner-toaster][data-sonner-theme="dark"] {
+  --normal-bg: var(--color-surface) !important;
+  --normal-border: var(--color-border) !important;
+  --normal-text: var(--color-text) !important;
+  --success-bg: var(--color-surface) !important;
+  --success-border: var(--color-success) !important;
+  --success-text: var(--color-success) !important;
+  --error-bg: var(--color-surface) !important;
+  --error-border: var(--color-danger) !important;
+  --error-text: var(--color-danger) !important;
+  --warning-bg: var(--color-surface) !important;
+  --warning-border: var(--color-warning) !important;
+  --warning-text: var(--color-warning) !important;
+  --info-bg: var(--color-surface) !important;
+  --info-border: var(--color-primary) !important;
+  --info-text: var(--color-primary) !important;
+}
+
+[data-sonner-toaster][data-sonner-theme="light"] {
+  --normal-bg: var(--color-surface) !important;
+  --normal-border: var(--color-border) !important;
+  --normal-text: var(--color-text) !important;
+  --success-bg: var(--color-surface) !important;
+  --success-border: var(--color-success) !important;
+  --success-text: var(--color-success) !important;
+  --error-bg: var(--color-surface) !important;
+  --error-border: var(--color-danger) !important;
+  --error-text: var(--color-danger) !important;
+  --warning-bg: var(--color-surface) !important;
+  --warning-border: var(--color-warning) !important;
+  --warning-text: var(--color-warning) !important;
+  --info-bg: var(--color-surface) !important;
+  --info-border: var(--color-primary) !important;
+  --info-text: var(--color-primary) !important;
+}
 
 [data-sonner-toast] {
   border-radius: var(--radius-container, 14px) !important;
   corner-shape: squircle !important;
   -webkit-corner-shape: squircle !important;
+  /* theme-token-ignore: shadow elevation */
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6), 0 0 1px rgba(255, 255, 255, 0.12) !important;
 }
 

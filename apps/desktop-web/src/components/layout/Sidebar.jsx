@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
 import {
-  FileQuestion,
   Compass,
   PlusCircle,
   LayoutDashboard,
@@ -13,12 +12,23 @@ import {
   X,
   ShieldCheck,
   Store,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
+import SidebarResizeHandle from './SidebarResizeHandle';
 import { useAuthStore } from '../../store/authStore';
 import { useUIStore } from '../../store/uiStore';
 import api from '../../api/axios';
 import { messageService } from '../../services/message.service';
 import './Sidebar.css';
+
+const phoneQuery = '(max-width: 768px)';
+const subscribePhone = notify => {
+  const media = window.matchMedia(phoneQuery);
+  media.addEventListener('change', notify);
+  return () => media.removeEventListener('change', notify);
+};
+const phoneSnapshot = () => typeof window !== 'undefined' && window.matchMedia(phoneQuery).matches;
 
 export default function Sidebar() {
   const { user, logout, isAuthenticated } = useAuthStore();
@@ -27,27 +37,20 @@ export default function Sidebar() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [messageCount, setUnreadMessages] = useState(0);
   const unreadMessages = user?.preferences?.notifications?.directMessages === false ? 0 : messageCount;
-  const [isExpanded, setIsExpanded] = useState(false);
-  const collapseUntilMouseLeaveRef = useRef(false);
-  const handlePointerEnter = (event) => {
-    if (event.pointerType === 'touch') return;
-    if (collapseUntilMouseLeaveRef.current) return;
-    setIsExpanded(true);
-  };
-
-  const handlePointerLeave = () => {
-    collapseUntilMouseLeaveRef.current = false;
-    setIsExpanded(false);
-  };
-
+  const phone = useSyncExternalStore(subscribePhone, phoneSnapshot, () => false);
+  const desktopExpanded = useUIStore(state => state.appSidebarExpanded);
+  const setDesktopExpanded = useUIStore(state => state.setAppSidebarExpanded);
+  const phoneOpen = useUIStore(state => state.sidebarOpen);
+  const setPhoneOpen = useUIStore(state => state.setSidebarOpen);
+  const isExpanded = phone ? phoneOpen : desktopExpanded;
+  const setIsExpanded = phone ? setPhoneOpen : setDesktopExpanded;
+  const width = useUIStore(state => state.appSidebarWidth);
+  const setWidth = useUIStore(state => state.setAppSidebarWidth);
+  const toggleRef = useRef(null);
   const handleNavClick = () => {
-    collapseUntilMouseLeaveRef.current = true;
-    setIsExpanded(false);
+    if (window.matchMedia('(max-width: 768px)').matches) setIsExpanded(false);
   };
-
-  useEffect(() => {
-    setIsExpanded(false);
-  }, [location.pathname, location.search]);
+  useEffect(() => { setPhoneOpen(false); }, [location.pathname, setPhoneOpen]);
 
   // Synchronize unread notifications and messages badges
   useEffect(() => {
@@ -97,13 +100,14 @@ export default function Sidebar() {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        collapseUntilMouseLeaveRef.current = true;
+        if (e.defaultPrevented) return;
         setIsExpanded(false);
+        if (document.activeElement?.closest('.app-sidebar')) toggleRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [setIsExpanded]);
 
   const handleLogout = async () => {
     handleNavClick();
@@ -119,27 +123,18 @@ export default function Sidebar() {
 
       <aside
         className={`app-sidebar ${isExpanded ? 'open' : 'collapsed'}`}
-        aria-label="Sidebar navigation"
-        onPointerEnter={handlePointerEnter}
-        onPointerLeave={handlePointerLeave}
+        aria-label="Sidebar navigation" id="app-navigation-sidebar"
       >
-        {/* Top: Brand Header (No collapse or menu button needed) */}
-        <div className="sidebar-brand-row">
-          <Link
-            to="/explore"
-            className="sidebar-brand"
-            onClick={handleNavClick}
-            title="QuizFocus"
-          >
-            <div className="sidebar-brand-mark apple-squircle">
-              <FileQuestion size={20} strokeWidth={2.4} color="#ffffff" />
-            </div>
-            <span className="sidebar-brand-title">QuizFocus</span>
-          </Link>
-        </div>
+        <button ref={toggleRef} type="button" className="app-sidebar-toggle" onClick={() => setIsExpanded(!isExpanded)}
+          aria-expanded={isExpanded} aria-controls="app-sidebar-navigation"
+          aria-label={isExpanded ? 'Collapse app sidebar' : 'Expand app sidebar'}
+          title={isExpanded ? 'Collapse app sidebar' : 'Expand app sidebar'}>
+          {isExpanded ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
+          {isExpanded && <span>Collapse sidebar</span>}
+        </button>
 
         {/* Main Navigation Items (Always visible as icon rail when closed) */}
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" id="app-sidebar-navigation">
           {/* 1. Dashboard */}
           <NavLink
             to="/dashboard"
@@ -327,6 +322,8 @@ export default function Sidebar() {
             </button>
           </div>
         </div>
+        {isExpanded && <SidebarResizeHandle label="App sidebar width" controls="app-navigation-sidebar"
+          width={width} min={200} max={320} defaultWidth={216} onResize={setWidth} />}
       </aside>
     </>
   );

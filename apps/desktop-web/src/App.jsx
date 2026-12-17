@@ -6,12 +6,13 @@ import { useSettingsStore } from './store/settingsStore';
 import ErrorBoundary from './components/ui/ErrorBoundary';
 import { CustomDialogContainer } from './components/ui';
 import UploadPanel from './components/upload/UploadPanel';
+import { ThemeProvider, useTheme } from './design-system/context/ThemeContext';
 
 import { Toaster } from 'sonner';
 
-function App() {
+function AppContent() {
   const checkAuth = useAuthStore((state) => state.checkAuth);
-  const theme = useSettingsStore((state) => state.theme);
+  const { isDark, theme } = useTheme();
   const reducedMotion = useSettingsStore((state) => state.reducedMotion);
   const focusMode = useSettingsStore((state) => state.focusMode);
   const density = useSettingsStore((state) => state.density);
@@ -34,21 +35,29 @@ function App() {
   }, [checkAuth]);
 
   return (
+    <div className="App">
+      <AppRouter />
+      <UploadPanel />
+      <CustomDialogContainer />
+      <Toaster
+        position="bottom-right"
+        theme={isDark ? 'dark' : 'light'}
+        richColors
+        closeButton
+        duration={3500}
+        offset="24px"
+        mobileOffset="16px"
+      />
+    </div>
+  );
+}
+
+function App() {
+  return (
     <ErrorBoundary fullPage>
-      <div className="App">
-        <AppRouter />
-        <UploadPanel />
-        <CustomDialogContainer />
-        <Toaster
-          position="bottom-right"
-          theme={theme === 'light' ? 'light' : 'dark'}
-          richColors
-          closeButton
-          duration={3500}
-          offset="24px"
-          mobileOffset="16px"
-        />
-      </div>
+      <ThemeProvider>
+        <AppContent />
+      </ThemeProvider>
     </ErrorBoundary>
   );
 }

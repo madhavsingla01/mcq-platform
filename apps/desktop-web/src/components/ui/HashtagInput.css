@@ -6,8 +6,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  background-color: #000000;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-control, 8px);
   corner-shape: squircle;
   padding: 10px 12px;
@@ -16,8 +16,8 @@
 }
 
 .qf-hashtag-input-container:focus-within {
-  border-color: var(--color-primary, #FF4500);
-  box-shadow: 0 0 0 1px rgba(255, 69, 0, 0.25);
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary-light);
 }
 
 .qf-hashtag-chips-wrap {
@@ -32,21 +32,21 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(255, 69, 0, 0.10);
-  border: 1px solid rgba(255, 69, 0, 0.35);
+  background: var(--color-primary-light);
+  border: 1px solid var(--color-primary-light);
   border-radius: var(--radius-sm, 6px);
   corner-shape: squircle;
   padding: 3px 8px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-primary, #FF4500);
+  color: var(--color-primary);
   animation: chipAppear 0.12s ease-out;
 }
 
 @keyframes chipAppear {
   from {
     opacity: 0;
-    transform: scale(0.97);
+    transform: scale(0.95);
   }
   to {
     opacity: 1;
@@ -60,7 +60,7 @@
 }
 
 .qf-chip-text {
-  color: #FFFFFF;
+  color: var(--color-text);
 }
 
 .qf-chip-remove {
@@ -69,7 +69,7 @@
   justify-content: center;
   background: transparent;
   border: none;
-  color: var(--color-primary, #FF4500);
+  color: var(--color-primary);
   cursor: pointer;
   padding: 1px;
   margin-left: 2px;
@@ -85,8 +85,8 @@
 
 @media (hover: hover) and (pointer: fine) {
   .qf-chip-remove:hover {
-    background: rgba(255, 69, 0, 0.25);
-    color: #FFFFFF;
+    background: var(--color-primary-light);
+    color: var(--color-text);
   }
 }
 
@@ -99,7 +99,7 @@
 }
 
 .qf-hashtag-field-icon {
-  color: #6B7280;
+  color: var(--color-text-muted);
   flex-shrink: 0;
 }
 
@@ -108,15 +108,15 @@
   background: transparent;
   border: none;
   outline: none;
-  color: #FFFFFF;
+  color: var(--color-text);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 16px;
   padding: 0;
 }
 
 .qf-hashtag-field-input::placeholder {
-  color: rgba(255, 255, 255, 0.35);
-  font-size: 13px;
+  color: var(--color-text-muted);
+  font-size: 14px;
 }
 
 .qf-hashtag-hint {
@@ -124,8 +124,8 @@
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  color: #6B7280;
+  color: var(--color-text-muted);
   padding-top: 4px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-top: 1px solid var(--color-border-subtle);
   user-select: none;
 }

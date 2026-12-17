@@ -14,6 +14,97 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
     <title>QuizFocus — Turn Spreadsheets into Quizzes</title>
+    <!-- Anti-Flash Theme Hydration Script (Zero-Dependency) -->
+    <script>
+      (function() {
+        var colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+        try {
+          var STORAGE_PREFIX = 'mcq.settings.preferences.v2:';
+          var theme = null;
+          var preferredKey = null;
+          var hasSession = false;
+          try {
+            hasSession = localStorage.getItem('mcq.auth.has-session.v2') === 'true' || Boolean(localStorage.getItem('token'));
+          } catch (e) {}
+
+          if (hasSession) {
+            for (var i = 0; i < localStorage.length; i++) {
+              var k = localStorage.key(i);
+              if (k && k.indexOf(STORAGE_PREFIX) === 0 && k.indexOf(':pending') === -1 && k !== STORAGE_PREFIX + 'guest') {
+                preferredKey = k;
+                break;
+              }
+            }
+          }
+          if (!preferredKey) {
+            preferredKey = STORAGE_PREFIX + 'guest';
+          }
+
+          var raw = localStorage.getItem(preferredKey);
+          if (!raw && preferredKey !== STORAGE_PREFIX + 'guest') {
+            raw = localStorage.getItem(STORAGE_PREFIX + 'guest');
+          }
+          if (!raw) {
+            raw = localStorage.getItem('theme') || localStorage.getItem('mcq.ui.preferences.v1');
+          }
+
+          if (raw) {
+            if (raw.charAt(0) === '{') {
+              var parsed = JSON.parse(raw);
+              theme = parsed.theme;
+            } else {
+              theme = raw;
+            }
+          }
+
+          if (theme === 'dark' || theme === 'oled') {
+            theme = 'black';
+          }
+
+          var validThemes = ['black', 'light', 'midnight', 'high-contrast', 'system'];
+          if (!theme || validThemes.indexOf(theme) === -1) {
+            theme = 'black';
+          }
+
+          var resolvedTheme = theme;
+          if (theme === 'system') {
+            var mql = window.matchMedia('(prefers-color-scheme: dark)');
+            resolvedTheme = mql.matches ? 'black' : 'light';
+          }
+
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.setAttribute('data-resolved-theme', resolvedTheme);
+          var colorScheme = theme === 'system' ? 'light dark' : resolvedTheme === 'light' ? 'light' : 'dark';
+          colorSchemeMeta.setAttribute('content', colorScheme);
+          root.style.colorScheme = colorScheme;
+
+          root.classList.remove('theme-black', 'theme-light', 'theme-midnight', 'theme-high-contrast', 'dark', 'light', 'high-contrast');
+          root.classList.add('theme-' + resolvedTheme);
+
+          if (resolvedTheme === 'light') {
+            root.classList.add('light');
+          } else {
+            root.classList.add('dark');
+          }
+          if (resolvedTheme === 'high-contrast') {
+            root.classList.add('high-contrast');
+          }
+
+          var meta = document.querySelector('meta[name="theme-color"]:not([media])') || document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            var colorMap = { black: '#000000', light: '#ffffff', midnight: '#0b0f19', 'high-contrast': '#000000' };
+            meta.setAttribute('content', colorMap[resolvedTheme] || '#000000');
+          }
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'black');
+          document.documentElement.setAttribute('data-resolved-theme', 'black');
+          document.documentElement.classList.add('theme-black', 'dark');
+          document.documentElement.style.colorScheme = 'dark';
+          colorSchemeMeta.setAttribute('content', 'dark');
+        }
+      })();
+    </script>
   </head>
   <body>
     <!-- Universal G2 Curvature Continuity Squircle SVG Clip Definition -->

@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { Hash, X } from 'lucide-react';
+import { useImeConfirmation } from '../../hooks/useImeConfirmation';
 import './HashtagInput.css';
 
 /**
@@ -15,6 +16,7 @@ export default function HashtagInput({
 }) {
   const [inputValue, setInputValue] = useState('');
   const inputRef = useRef(null);
+  const { onCompositionEnd, isImeConfirmation } = useImeConfirmation();
 
   const cleanTag = (raw) => {
     return String(raw || '')
@@ -44,6 +46,7 @@ export default function HashtagInput({
   };
 
   const handleKeyDown = (e) => {
+    if (e.nativeEvent.isComposing || isImeConfirmation(e)) return;
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
       addTag(inputValue);
@@ -94,6 +97,7 @@ export default function HashtagInput({
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
+              onCompositionEnd={onCompositionEnd}
               onKeyDown={handleKeyDown}
               onBlur={handleBlur}
               placeholder={tags.length === 0 ? placeholder : 'Add more...'}
