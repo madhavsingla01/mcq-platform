@@ -24,7 +24,8 @@ export function createAttemptRelay({ origin, timeoutMs = 15000, fetchImpl = fetc
       return next(error);
     }
     const headers: Record<string, string> = { 'content-type': 'application/json' };
-    for (const name of ['cookie', 'authorization', 'x-csrf-token', 'x-request-id', 'x-client-session-id', 'x-quiz-session-id']) {
+    for (const name of ['cookie', 'authorization', 'x-csrf-token', 'x-request-id', 'x-client-session-id', 'x-quiz-session-id',
+      'user-agent', 'sec-ch-ua-mobile']) {
       const value = req.headers[name];
       if (typeof value === 'string') headers[name] = value;
     }

@@ -19,6 +19,7 @@ import attemptCompatibilityRoutes from './routes/attemptCompatibility.routes.js'
 import quizzesRoutes from './routes/quizzes.routes.js';
 import searchRoutes from './routes/search.routes.js';
 import { startCleanupWorker } from './jobs/cleanup.worker.js';
+import { startOutboxWorker } from './services/outbox/outbox.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -73,6 +74,7 @@ const start = async () => {
   try {
     await connectDB();
     startCleanupWorker();
+    startOutboxWorker();
     app.listen(env.PORT, () => {
       logger.info(`🚀 Quiz Service running on port ${env.PORT} [${env.NODE_ENV}]`);
     });

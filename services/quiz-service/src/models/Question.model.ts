@@ -29,6 +29,14 @@ const optionSchema = new mongoose.Schema(
 const questionSchema = new mongoose.Schema(
   {
     accessibilityMedia: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    explanationMedia: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    sectionId: { type: String, trim: true, default: null },
+    tags: { type: [String], default: [] },
+    sourceBankQuestionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'QuestionBank',
+      default: null,
+    },
     quizId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Quiz',

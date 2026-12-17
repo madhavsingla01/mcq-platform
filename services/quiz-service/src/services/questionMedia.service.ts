@@ -1,8 +1,10 @@
 import type { IncomingHttpHeaders } from 'node:http';
+import { createHash } from 'node:crypto';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { AppError } from '../middleware/error.middleware.js';
 import env from '../config/env.js';
-import { isRecord, normalizeMediaClips, stableOptionId, mediaIssues, type ReferencedAsset } from './questionMediaPolicy.js';
+import { isRecord, normalizeMediaClips, stableOptionId, mediaIssues, type NormalizedClip, type ReferencedAsset } from './questionMediaPolicy.js';
 
 export { normalizeMediaClips, stableOptionId, mediaIssues } from './questionMediaPolicy.js';
 
@@ -19,13 +21,24 @@ const referenceResponse = z.object({
 });
 const errorResponse = z.object({ message: z.string().optional() });
 
+type MediaOption = string | (Record<string, unknown> & {
+  optionId: string;
+  accessibilityMedia: NormalizedClip[];
+});
+
+interface MediaQuestion extends Record<string, unknown> {
+  options: MediaOption[];
+  accessibilityMedia: NormalizedClip[];
+  explanationMedia: NormalizedClip[];
+}
+
 export async function validateQuestionMedia(
   input: unknown,
-  req: { headers: IncomingHttpHeaders },
+  req: { headers: IncomingHttpHeaders; integrationActorId?: string },
   { draft = false } = {},
 ) {
   if (input != null && !Array.isArray(input)) throw new AppError('questions array is required', 400);
-  const questions = (input ?? []).map((question: unknown, index: number) => {
+  const questions = (input ?? []).map((question: unknown, index: number): MediaQuestion => {
     if (!isRecord(question) || (question.options != null && !Array.isArray(question.options))) {
       throw new AppError(`Question ${index + 1} must include a valid prompt and options array`, 400);
     }
@@ -34,7 +47,7 @@ export async function validateQuestionMedia(
       throw new AppError(`Question ${index + 1}: upload audio and video through Media Service and attach the returned asset ID`, 400);
     }
 
-    const options = (question.options ?? []).map((option: unknown) => {
+    const options = (question.options ?? []).map((option: unknown): MediaOption => {
       if (typeof option === 'string') return option;
       if (!isRecord(option)) throw new AppError(`Question ${index + 1} has an invalid option`, 400);
       return {
@@ -45,11 +58,19 @@ export async function validateQuestionMedia(
     });
     const optionIds = options.flatMap(option => typeof option === 'string' ? [] : [option.optionId]);
     if (new Set(optionIds).size !== optionIds.length) throw new AppError(`Question ${index + 1} has duplicate option IDs`, 400);
-    return { ...question, options, accessibilityMedia: normalizeMediaClips(question.accessibilityMedia) };
+    return {
+      ...question,
+      options,
+      accessibilityMedia: normalizeMediaClips(question.accessibilityMedia),
+      explanationMedia: normalizeMediaClips(question.explanationMedia),
+    };
   });
 
-  const clips = questions.flatMap(question => [question, ...question.options]
-    .flatMap(item => typeof item === 'string' ? [] : item.accessibilityMedia));
+  const clips = questions.flatMap(question => [
+    question.accessibilityMedia,
+    question.explanationMedia,
+    ...question.options.map(item => typeof item === 'string' ? [] : item.accessibilityMedia),
+  ].flat());
   const ids = [...new Set(clips.flatMap(clip => [
     clip.assetId, clip.pendingAssetId, clip.captionAssetId, clip.describedAssetId, clip.describedCaptionAssetId,
   ].filter(id => id !== null)))];
@@ -68,11 +89,25 @@ export async function validateQuestionMedia(
       if (typeof value === 'string') headers[key] = value;
     }
 
+    const bodyJson = JSON.stringify({ assetIds: ids });
+    if (req.integrationActorId) {
+      const secret = process.env.MEDIA_REFERENCE_DELEGATION_SECRET;
+      if (!secret || Buffer.byteLength(secret) < 32 || secret === env.JWT_SECRET ||
+          secret === process.env.INTEGRATION_DELEGATION_SECRET) {
+        throw new AppError('Integration media validation is unavailable', 503);
+      }
+      headers['x-internal-media-reference'] = jwt.sign({
+        digest: createHash('sha256').update(bodyJson).digest('hex'),
+      }, secret, {
+        algorithm: 'HS256', expiresIn: 20, issuer: 'quizfocus-quiz-core',
+        audience: 'quizfocus-media-reference', subject: req.integrationActorId,
+      });
+    }
     let response: Response;
     try {
       response = await fetch(new URL('/api/v1/media/clips/validate-references', origin), {
         method: 'POST', headers, redirect: 'error',
-        signal: AbortSignal.timeout(10000), body: JSON.stringify({ assetIds: ids }),
+        signal: AbortSignal.timeout(10000), body: bodyJson,
       });
     } catch {
       throw new AppError('Media verification is temporarily unavailable. Your draft can be retried', 503);

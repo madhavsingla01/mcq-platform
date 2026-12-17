@@ -77,7 +77,7 @@ export const parseJson = (filePath, options = {}) => {
     return { headers, rows };
   } catch (error) {
     logger.error('JSON parsing error:', error.message);
-    throw new Error(`Failed to parse JSON file: ${error.message}`);
+    throw new Error(`Failed to parse JSON file: ${error.message}`, { cause: error });
   }
 };
 

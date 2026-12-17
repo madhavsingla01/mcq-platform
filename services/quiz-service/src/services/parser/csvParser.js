@@ -54,7 +54,7 @@ export const parseCsv = (filePath, options = {}) => {
     return { headers, rows };
   } catch (error) {
     logger.error('CSV parsing error:', error.message);
-    throw new Error(`Failed to parse CSV file: ${error.message}`);
+    throw new Error(`Failed to parse CSV file: ${error.message}`, { cause: error });
   }
 };
 

@@ -100,4 +100,32 @@ describe('quiz duplicate privacy and generation scope', () => {
     expect(otherOwner.quiz).toBe(otherOwnerQuiz);
     expect(otherOwner.isDuplicate).toBe(false);
   });
+
+  it('coalesces retries when an in-flight generation fails', async () => {
+    findOne.mockImplementation(() => queryFor(null));
+    const scope = { uploaderId: 'owner-1' };
+    const { promise: started, resolve: markStarted } = Promise.withResolvers();
+    const { promise: gate, resolve: release } = Promise.withResolvers();
+    const first = withGenerationLock('same-file', async () => {
+      markStarted();
+      await gate;
+      throw new Error('generation failed');
+    }, scope);
+    const failed = expect(first).rejects.toThrow('generation failed');
+    await started;
+
+    const quiz = { _id: 'retry-quiz', questionCount: 1 };
+    const retry = jest.fn(async () => ({ quiz, questionCount: 1 }));
+    const waiters = [
+      withGenerationLock('same-file', retry, scope),
+      withGenerationLock('same-file', retry, scope),
+    ];
+    release();
+    const results = await Promise.all(waiters);
+    await failed;
+
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(results.map(result => result.quiz)).toEqual([quiz, quiz]);
+    expect(results.map(result => result.isDuplicate)).toEqual([false, true]);
+  });
 });

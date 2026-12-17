@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import { AppError } from '../middleware/error.middleware.js';
+import { isRecord } from '../utils/requestValues.js';
+export { isRecord };
 const uuid = /^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 const clipKinds = ['audio', 'video', 'image'] as const;
 const purposes = ['speech', 'signed-language', 'gesture', 'demonstration'] as const;
@@ -9,10 +11,6 @@ const assetFields = ['assetId', 'captionAssetId', 'describedAssetId', 'described
 
 function isChoice<T extends string>(choices: readonly T[], value: unknown): value is T {
   return choices.some(choice => choice === value);
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function assetId(value: unknown): string | null {
@@ -92,6 +90,8 @@ interface MediaItem {
 
 interface MediaQuestion extends MediaItem {
   questionText?: unknown;
+  explanation?: unknown;
+  explanationMedia?: readonly NormalizedClip[];
   options?: readonly (string | MediaItem)[];
 }
 
@@ -105,12 +105,20 @@ export interface ReferencedAsset {
 export function mediaIssues(questions: readonly MediaQuestion[], assets: ReadonlyMap<string, ReferencedAsset> = new Map()) {
   const errors: { path: string; message: string }[] = [];
   for(const [index,question] of questions.entries()) {
-    const items=[{...question,location:`Question ${index+1}`,text:question.questionText ?? question.text ?? ''},
+    const items: (MediaItem & { location: string })[] = [
+      {...question,location:`Question ${index+1}`,text:question.questionText ?? question.text ?? ''},
       ...(question.options ?? []).map((option, i) => ({
         ...(typeof option === 'string' ? {} : option),
         location: `Question ${index+1}, option ${String.fromCharCode(65+i)}`,
         text: typeof option === 'string' ? option : option.text ?? '',
-      }))];
+      })),
+      ...(Array.isArray(question.explanationMedia) && question.explanationMedia.length
+        ? [{
+            accessibilityMedia: question.explanationMedia,
+            location: `Question ${index+1}, explanation`,
+            text: question.explanation ?? '',
+          }]
+        : [])];
     for(const item of items) for(const clip of item.accessibilityMedia || []) {
       const at=`${item.location}, ${clip.kind}`;
       const issue=(message: string)=>errors.push({path:at,message});

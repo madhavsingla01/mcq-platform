@@ -27,7 +27,7 @@ describe('Excel import row limits', () => {
     ]);
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, worksheet, 'Questions');
-    XLSX.writeFile(workbook, filePath);
+    await fs.writeFile(filePath, XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }));
 
     const result = parseExcel(filePath, { maxRows: 2 });
     expect(result.headers).toEqual(['Question', 'Answer']);

@@ -4,6 +4,7 @@
  */
 
 import XLSX from 'xlsx';
+import { readFileSync } from 'node:fs';
 import { cleanCellValue, isEmptyRow } from '../../utils/parserHelpers.js';
 import { logger } from '../../utils/logger.js';
 import env from '../../config/env.js';
@@ -18,8 +19,8 @@ export const parseExcel = (filePath, options = {}) => {
   const { sheetIndex = 0, maxRows = env.MAX_IMPORT_ROWS } = options;
 
   try {
-    const workbook = XLSX.readFile(filePath, {
-      type: 'file',
+    const workbook = XLSX.read(readFileSync(filePath), {
+      type: 'buffer',
       cellText: true,
       cellDates: true,
       sheetRows: maxRows + 1,
@@ -62,7 +63,7 @@ export const parseExcel = (filePath, options = {}) => {
     };
   } catch (error) {
     logger.error('Excel parsing error:', error.message);
-    throw new Error(`Failed to parse Excel file: ${error.message}`);
+    throw new Error(`Failed to parse Excel file: ${error.message}`, { cause: error });
   }
 };
 
