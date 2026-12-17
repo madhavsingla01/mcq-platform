@@ -78,4 +78,25 @@ describe('Analytics Service — Environment Configuration Validation', () => {
       /MONGO_URI is required/
     );
   });
+
+  it('keeps the default Analytics database separate and verifies producer keys are distinct', () => {
+    const config = validateEnv({ ...validConfig, MONGO_URI: undefined });
+    assert.equal(config.MONGO_URI, 'mongodb://127.0.0.1:27018/quizfocus_analytics?directConnection=true');
+    const key = 'a'.repeat(32);
+    assert.throws(() => validateEnv({
+      ...validConfig, ANALYTICS_ATTEMPT_INGEST_KEY: key, ANALYTICS_MARKETPLACE_INGEST_KEY: key,
+    }), /must use a distinct credential/);
+    assert.throws(() => validateEnv({
+      ...validConfig, ANALYTICS_ATTEMPT_INGEST_KEY: 'short',
+    }), /URL-safe characters/);
+  });
+
+  it('accepts a separate Auth lifecycle producer credential', () => {
+    const config = validateEnv({
+      ...validConfig,
+      ANALYTICS_AUTH_INGEST_KEY: 'auth-event-key-unique-and-long-enough-123456',
+    });
+    const auth = config.producerCredentials.find(item => item.producer === 'auth-service');
+    assert.deepEqual(auth.events, ['user.registered.v1', 'user.email_verified.v1']);
+  });
 });

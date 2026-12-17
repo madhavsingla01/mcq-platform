@@ -22,6 +22,7 @@ export interface IDailyCreatorMetric extends Document {
   totalEarningsCents: number;
   activeChallenges: number;
   challengeParticipants: number;
+  totalSubmissions: number;
   newFollowers: number;
   unfollowers: number;
   createdAt: Date;
@@ -51,6 +52,7 @@ const DailyCreatorMetricSchema = new Schema<IDailyCreatorMetric>(
     totalEarningsCents: { type: Number, default: 0 },
     activeChallenges: { type: Number, default: 0 },
     challengeParticipants: { type: Number, default: 0 },
+    totalSubmissions: { type: Number, default: 0 },
     newFollowers: { type: Number, default: 0 },
     unfollowers: { type: Number, default: 0 },
   },

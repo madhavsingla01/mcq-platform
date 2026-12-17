@@ -6,8 +6,11 @@
   "scripts": {
     "start": "node dist/server.js",
     "dev": "nodemon --watch src --ext ts,json --exec \"npm run build && npm start\"",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.js\"",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "reconcile": "node dist/maintenance/reconcile-ledger-cli.js",
+    "replay": "node dist/maintenance/replay-ledger-cli.js",
+    "backfill:attempts": "node dist/maintenance/backfill-attempts-cli.js",
     "build": "tsc -p tsconfig.json",
     "pretest": "npm run build"
   },

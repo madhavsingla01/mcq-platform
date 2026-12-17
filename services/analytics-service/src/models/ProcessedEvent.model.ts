@@ -5,6 +5,7 @@ export interface IProcessedEvent extends Document {
   eventType: string;
   producer: string;
   traceId?: string;
+  fingerprint?: string;
   processedAt: Date;
   status: 'processed' | 'duplicate' | 'failed';
   createdAt: Date;
@@ -36,6 +37,7 @@ const ProcessedEventSchema = new Schema<IProcessedEvent>(
       required: false,
       trim: true,
     },
+    fingerprint: { type: String },
     processedAt: {
       type: Date,
       default: Date.now,

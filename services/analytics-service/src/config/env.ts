@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { readProducerCredentials } from './producers.js';
 
 dotenv.config();
 
@@ -14,6 +15,19 @@ export interface EnvSource {
   CLIENT_URL?: string | readonly unknown[] | undefined;
   JWT_SECRET?: string | undefined;
   MONGO_URI?: string | undefined;
+  AUTH_SERVICE_URL?: string | undefined;
+  MARKETPLACE_SERVICE_URL?: string | undefined;
+  QUIZ_SERVICE_URL?: string | undefined;
+  ATTEMPT_SERVICE_URL?: string | undefined;
+}
+
+function serviceOrigin(value: string, setting: string) {
+  const url = new URL(value);
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+      url.pathname !== '/' || url.search || url.hash) {
+    throw new Error(`${setting} must be an HTTP or HTTPS origin`);
+  }
+  return url.origin;
 }
 
 export function validateEnv(source: EnvSource = process.env) {
@@ -29,7 +43,7 @@ export function validateEnv(source: EnvSource = process.env) {
   }
 
   const clientUrlRaw = source.CLIENT_URL || '';
-  const CLIENT_URL = (typeof clientUrlRaw === 'string' ? clientUrlRaw.split(',') : (clientUrlRaw as string[] || []))
+  const CLIENT_URL = (typeof clientUrlRaw === 'string' ? clientUrlRaw.split(',') : clientUrlRaw)
     .map((origin) => (typeof origin === 'string' ? origin.trim() : ''))
     .filter(Boolean);
   if (!CLIENT_URL.length) {
@@ -54,28 +68,8 @@ export function validateEnv(source: EnvSource = process.env) {
     throw new Error('JWT_SECRET must be a configured, non-placeholder secret in production');
   }
 
-  let mongoUri = typeof source.MONGO_URI === 'string' ? source.MONGO_URI : undefined;
-  if (mongoUri === undefined) {
-    if (isProd && process.env.NODE_ENV === 'production') {
-      mongoUri = process.env.MONGO_URI;
-      if (!mongoUri) {
-        throw new Error('MONGO_URI is required in production');
-      }
-    } else {
-      mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/mcq-platform';
-    }
-  }
-
-  if (source.MONGO_URI === '') {
-    throw new Error('MONGO_URI is required');
-  }
-
-  if (!mongoUri) {
-    if (isProd) {
-      throw new Error('MONGO_URI is required');
-    }
-    mongoUri = 'mongodb://127.0.0.1:27017/mcq-platform';
-  }
+  const mongoUri = source.MONGO_URI ?? (isProd ? '' : 'mongodb://127.0.0.1:27018/quizfocus_analytics?directConnection=true');
+  if (!mongoUri) throw new Error('MONGO_URI is required');
 
   if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
     throw new Error('MONGO_URI must be a valid MongoDB connection string');
@@ -87,6 +81,11 @@ export function validateEnv(source: EnvSource = process.env) {
     CLIENT_URL,
     JWT_SECRET: jwtSecret,
     MONGO_URI: mongoUri,
+    AUTH_SERVICE_URL: serviceOrigin(source.AUTH_SERVICE_URL || 'http://127.0.0.1:5001', 'AUTH_SERVICE_URL'),
+    MARKETPLACE_SERVICE_URL: serviceOrigin(source.MARKETPLACE_SERVICE_URL || 'http://127.0.0.1:5013', 'MARKETPLACE_SERVICE_URL'),
+    QUIZ_SERVICE_URL: serviceOrigin(source.QUIZ_SERVICE_URL || 'http://127.0.0.1:5002', 'QUIZ_SERVICE_URL'),
+    ATTEMPT_SERVICE_URL: serviceOrigin(source.ATTEMPT_SERVICE_URL || 'http://127.0.0.1:5004', 'ATTEMPT_SERVICE_URL'),
+    producerCredentials: readProducerCredentials(source, jwtSecret),
     isDev,
     isProd,
   };

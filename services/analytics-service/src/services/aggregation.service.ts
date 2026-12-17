@@ -1,4 +1,10 @@
 import {
+  QuizStartedProjectionSchema, QuizCompletedProjectionSchema, QuizAbandonedProjectionSchema, QuestionAnsweredProjectionSchema, ChallengeCreatedProjectionSchema, ChallengeParticipatedProjectionSchema, ChallengeSubmittedProjectionSchema, ListingViewedProjectionSchema, ListingPurchasedProjectionSchema, RefundProjectionSchema, FollowProjectionSchema, DiscoveryProjectionSchema
+} from '../validators/projection-input.validator.js';
+import type { ZodType, output } from 'zod';
+import { AppError } from '../middleware/error.middleware.js';
+import type { ClientSession } from 'mongoose';
+import {
   DailyQuizMetric,
   DailyCreatorMetric,
   DailyMarketplaceMetric,
@@ -10,6 +16,12 @@ import {
 } from '../models/index.js';
 import type { IngestionEnvelope } from '../validators/events.validator.js';
 import logger from '../utils/logger.js';
+
+function readProjection<T extends ZodType>(schema: T, value: unknown): output<T> {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new AppError('Invalid analytics projection data', 400);
+  return parsed.data;
+}
 
 function extractDate(timestamp: string): string {
   if (!timestamp) return new Date().toISOString().slice(0, 10);
@@ -37,64 +49,71 @@ function computeScoreDistribution(scores: { percentage: number }[]): IScoreDistr
 }
 
 export class AggregationService {
-  public async processEvent(event: IngestionEnvelope): Promise<void> {
+  public async processEvent(event: IngestionEnvelope, session: ClientSession): Promise<void> {
     const { eventType, timestamp, data } = event;
-    const date = extractDate(timestamp);
+    const date = extractDate(new Date(timestamp).toISOString());
 
     switch (eventType) {
       case 'quiz.started.v1':
       case 'quiz.attempt.started.v1':
-        await this.handleQuizStarted(date, data);
+        await this.handleQuizStarted(date, readProjection(QuizStartedProjectionSchema, data), session);
         break;
 
       case 'quiz.completed.v1':
       case 'quiz.attempt.completed.v1':
-        await this.handleQuizCompleted(date, data);
+        await this.handleQuizCompleted(date, readProjection(QuizCompletedProjectionSchema, data), session);
         break;
 
       case 'quiz.abandoned.v1':
       case 'quiz.attempt.abandoned.v1':
-        await this.handleQuizAbandoned(date, data);
+        await this.handleQuizAbandoned(date, readProjection(QuizAbandonedProjectionSchema, data), session);
         break;
 
       case 'quiz.question_answered.v1':
-        await this.handleQuizQuestionAnswered(date, data);
+        await this.handleQuizQuestionAnswered(date, readProjection(QuestionAnsweredProjectionSchema, data), session);
         break;
 
       case 'challenge.created.v1':
-        await this.handleChallengeCreated(date, data);
+        await this.handleChallengeCreated(date, readProjection(ChallengeCreatedProjectionSchema, data), session);
         break;
 
       case 'challenge.participated.v1':
-        await this.handleChallengeParticipated(date, data);
+        await this.handleChallengeParticipated(date, readProjection(ChallengeParticipatedProjectionSchema, data), session);
         break;
 
       case 'challenge.submitted.v1':
-        await this.handleChallengeSubmitted(date, data);
+        await this.handleChallengeSubmitted(date, readProjection(ChallengeSubmittedProjectionSchema, data), session);
         break;
 
       case 'marketplace.listing_viewed.v1':
-        await this.handleMarketplaceListingViewed(date, data);
+        await this.handleMarketplaceListingViewed(date, readProjection(ListingViewedProjectionSchema, data), session);
         break;
 
       case 'marketplace.listing_purchased.v1':
       case 'marketplace.purchase.completed.v1':
-        await this.handleMarketplaceListingPurchased(date, data);
+        await this.handleMarketplaceListingPurchased(date, readProjection(ListingPurchasedProjectionSchema, data), session);
         break;
 
       case 'marketplace.refund_processed.v1':
       case 'marketplace.refund.processed.v1':
-        await this.handleMarketplaceRefundProcessed(date, data);
+        await this.handleMarketplaceRefundProcessed(date, readProjection(RefundProjectionSchema, data), session);
         break;
 
       case 'audience.user_followed.v1':
       case 'creator.followed.v1':
-        await this.handleAudienceUserFollowed(date, data);
+        await this.handleAudienceUserFollowed(date, readProjection(FollowProjectionSchema, data), session);
         break;
 
       case 'audience.discovery_source_logged.v1':
       case 'search.query.executed.v1':
-        await this.handleAudienceDiscoverySourceLogged(date, data);
+        await this.handleAudienceDiscoverySourceLogged(date, readProjection(DiscoveryProjectionSchema, data), session);
+        break;
+      case 'quiz.discovery.impression.v1':
+      case 'quiz.discovery.opened.v1':
+      case 'quiz.social_engagement.v1':
+      case 'quiz.search.topic-demand.v1':
+      case 'quiz.search.result-opened.v1':
+        // Studio counts these directly from verified events.
         break;
 
       default:
@@ -103,7 +122,7 @@ export class AggregationService {
     }
   }
 
-  private async handleQuizStarted(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleQuizStarted(date: string, data: output<typeof QuizStartedProjectionSchema>, session: ClientSession): Promise<void> {
     const quizId = String(data.quizId || '');
     const creatorId = String(data.creatorId || '');
     const userId = data.userId ? String(data.userId) : null;
@@ -112,7 +131,7 @@ export class AggregationService {
     if (!quizId || !creatorId) return;
 
     // DailyQuizMetric
-    let metric = await DailyQuizMetric.findOne({ date, quizId });
+    let metric = await DailyQuizMetric.findOne({ date, quizId }).session(session);
     if (!metric) {
       const initialStats: IQuestionStat[] = [];
       for (let i = 1; i <= totalQuestions; i++) {
@@ -128,13 +147,13 @@ export class AggregationService {
           totalTimeMs: 0,
         });
       }
-      metric = await DailyQuizMetric.create({
+      metric = new DailyQuizMetric({
         date,
         quizId,
         creatorId,
-        title: (data.quizTitle as string) || (data.title as string) || '',
-        category: (data.category as string) || 'General',
-        difficulty: (data.difficulty as string) || 'Intermediate',
+        title: data.quizTitle || data.title || '',
+        category: data.category || 'General',
+        difficulty: data.difficulty || 'Intermediate',
         starts: 1,
         completions: 0,
         abandonments: 0,
@@ -143,7 +162,7 @@ export class AggregationService {
         uniqueLearners: userId ? [userId] : [],
       });
       this.updateDropOffCounts(metric);
-      await metric.save();
+      await metric.save({ session });
     } else {
       metric.starts += 1;
       if (userId && !metric.uniqueLearners.includes(userId)) {
@@ -170,11 +189,11 @@ export class AggregationService {
           (s) => s.questionIndex === 1 || s.questionNumber === 1
         ) || metric.questionStats[0];
         if (firstStat) {
-          firstStat.reachedCount += 1;
+          firstStat.reachedCount = Math.max(firstStat.reachedCount, metric.starts);
         }
       }
       this.updateDropOffCounts(metric);
-      await metric.save();
+      await metric.save({ session });
     }
 
     // DailyCreatorMetric
@@ -184,23 +203,24 @@ export class AggregationService {
         $inc: { totalStarts: 1, totalAttempts: 1 },
         ...(userId ? { $addToSet: { uniqueLearners: userId } } : {}),
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleQuizCompleted(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleQuizCompleted(date: string, data: output<typeof QuizCompletedProjectionSchema>, session: ClientSession): Promise<void> {
     const quizId = String(data.quizId || '');
     const creatorId = String(data.creatorId || '');
     const userId = data.userId ? String(data.userId) : null;
     const score = Number(data.score) || 0;
-    const maxScore = Number(data.maxScore || data.totalMarks) || 100;
+    const storedMaxScore = Number(data.maxScore ?? data.totalMarks ?? 100);
+    const maxScore = data.countsOnly === true ? 0 : Number.isFinite(storedMaxScore) ? storedMaxScore : 100;
     const totalQuestions = Number(data.totalQuestions) || 5;
     const answeredCount = Number(data.answeredCount || data.questionsAnswered || 0);
-    const answers = Array.isArray(data.answers) ? data.answers : [];
+    const answers = data.answers ?? [];
     const correctCount = Number(
       data.correctCount !== undefined
         ? data.correctCount
-        : answers.filter((a: any) => a.correct === true || a.isCorrect === true).length
+        : answers.filter(a => a.correct === true || a.isCorrect === true).length
     );
     const timeSeconds = Number(
       data.totalTimeSeconds !== undefined
@@ -212,16 +232,16 @@ export class AggregationService {
 
     if (!quizId || !creatorId) return;
 
-    let metric = await DailyQuizMetric.findOne({ date, quizId });
+    let metric = await DailyQuizMetric.findOne({ date, quizId }).session(session);
     if (!metric) {
       metric = new DailyQuizMetric({
         date,
         quizId,
         creatorId,
-        title: (data.quizTitle as string) || (data.title as string) || '',
-        category: (data.category as string) || 'General',
-        difficulty: (data.difficulty as string) || 'Intermediate',
-        starts: 1,
+        title: data.quizTitle || data.title || '',
+        category: data.category || 'General',
+        difficulty: data.difficulty || 'Intermediate',
+        starts: 0,
         completions: 1,
         abandonments: 0,
         totalScore: score,
@@ -256,7 +276,7 @@ export class AggregationService {
             questionNumber: i,
             questionIndex: i,
             questionText: `Question ${i}`,
-            reachedCount: i === 1 ? Math.max(metric.starts, 1) : 0,
+            reachedCount: i === 1 ? metric.starts : 0,
             dropOffCount: 0,
             correctCount: 0,
             totalAnswered: 0,
@@ -265,9 +285,9 @@ export class AggregationService {
         }
       }
 
-      answers.forEach((ans: any, idx: number) => {
+      for (const [idx, ans] of answers.entries()) {
         const qIndex = Number(ans.questionIndex || ans.questionNumber || idx + 1);
-        let stat = metric!.questionStats.find(
+        let stat = metric.questionStats.find(
           (s) => s.questionIndex === qIndex || s.questionId === ans.questionId
         );
         if (!stat) {
@@ -276,13 +296,13 @@ export class AggregationService {
             questionNumber: qIndex,
             questionIndex: qIndex,
             questionText: `Question ${qIndex}`,
-            reachedCount: qIndex === 1 ? Math.max(metric!.starts, 1) : 0,
+            reachedCount: qIndex === 1 ? metric.starts : 0,
             dropOffCount: 0,
             correctCount: 0,
             totalAnswered: 0,
             totalTimeMs: 0,
           };
-          metric!.questionStats.push(stat);
+          metric.questionStats.push(stat);
         }
 
         // Only increment reachedCount for Question k > 1.
@@ -296,11 +316,11 @@ export class AggregationService {
         }
         const timeMs = Number(ans.timeSpentMs || (ans.timeSpentSeconds ? ans.timeSpentSeconds * 1000 : 0));
         stat.totalTimeMs += timeMs;
-      });
+      }
     }
 
     this.updateDropOffCounts(metric);
-    await metric.save();
+    await metric.save({ session });
 
     // Update DailyCreatorMetric
     await DailyCreatorMetric.findOneAndUpdate(
@@ -315,22 +335,29 @@ export class AggregationService {
         },
         ...(userId ? { $addToSet: { uniqueLearners: userId } } : {}),
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleQuizAbandoned(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleQuizAbandoned(date: string, data: output<typeof QuizAbandonedProjectionSchema>, session: ClientSession): Promise<void> {
     const quizId = String(data.quizId || '');
     const creatorId = String(data.creatorId || '');
-    const answers = Array.isArray(data.answers) ? data.answers : [];
+    const answers = data.answers ?? [];
     const lastQuestionNumber = Number(
       data.lastQuestionNumber || data.lastQuestionIndex || data.questionsAnswered || answers.length || 0
     );
 
     if (!quizId || !creatorId) return;
 
-    let metric = await DailyQuizMetric.findOne({ date, quizId });
-    if (metric) {
+    const restart = data.reason === 'restart';
+    const metric = restart ? null : await DailyQuizMetric.findOne({ date, quizId }).session(session);
+    if (restart) {
+      await DailyQuizMetric.updateOne(
+        { date, quizId },
+        { $inc: { abandonments: 1 }, $setOnInsert: { creatorId } },
+        { upsert: true, setDefaultsOnInsert: true, session },
+      );
+    } else if (metric) {
       metric.abandonments += 1;
 
       // Ensure questionStats exists if needed
@@ -355,10 +382,10 @@ export class AggregationService {
 
       // If answers are provided, update reach counts
       if (answers.length > 0) {
-        answers.forEach((ans: any, idx: number) => {
+        for (const [idx, ans] of answers.entries()) {
           const qIndex = Number(ans.questionIndex || ans.questionNumber || idx + 1);
           answeredIndices.add(qIndex);
-          const stat = metric!.questionStats.find(
+          const stat = metric.questionStats.find(
             (s) => s.questionIndex === qIndex || s.questionId === ans.questionId
           );
           if (stat) {
@@ -372,7 +399,7 @@ export class AggregationService {
               stat.correctCount += 1;
             }
           }
-        });
+        }
       }
 
       // If lastQuestionNumber indicates progress beyond answered questions, update reach for unattempted reached questions
@@ -390,17 +417,17 @@ export class AggregationService {
       }
 
       this.updateDropOffCounts(metric);
-      await metric.save();
+      await metric.save({ session });
     }
 
     await DailyCreatorMetric.findOneAndUpdate(
       { date, creatorId },
       { $inc: { totalAbandonments: 1 } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleQuizQuestionAnswered(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleQuizQuestionAnswered(date: string, data: output<typeof QuestionAnsweredProjectionSchema>, session: ClientSession): Promise<void> {
     const quizId = String(data.quizId || '');
     const questionId = String(data.questionId || '');
     const isCorrect = Boolean(data.isCorrect || data.correct);
@@ -409,7 +436,7 @@ export class AggregationService {
 
     if (!quizId) return;
 
-    const metric = await DailyQuizMetric.findOne({ date, quizId });
+    const metric = await DailyQuizMetric.findOne({ date, quizId }).session(session);
     if (metric) {
       metric.totalAnswersGiven += 1;
       if (isCorrect) metric.totalCorrectAnswers += 1;
@@ -440,7 +467,7 @@ export class AggregationService {
       }
 
       this.updateDropOffCounts(metric);
-      await metric.save();
+      await metric.save({ session });
     }
   }
 
@@ -474,7 +501,7 @@ export class AggregationService {
     }
   }
 
-  private async handleChallengeCreated(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleChallengeCreated(date: string, data: output<typeof ChallengeCreatedProjectionSchema>, session: ClientSession): Promise<void> {
     const challengeId = String(data.challengeId || '');
     const creatorId = String(data.creatorId || '');
     if (!challengeId || !creatorId) return;
@@ -482,59 +509,61 @@ export class AggregationService {
     await DailyChallengeMetric.findOneAndUpdate(
       { challengeId },
       {
-        $setOnInsert: {
+        $set: {
           creatorId,
-          title: (data.title as string) || '',
-          category: (data.category as string) || 'General',
-          difficulty: (data.difficulty as string) || 'Intermediate',
-          status: (data.status as string) || 'active',
-          deadlineAt: data.deadlineAt ? new Date(data.deadlineAt as string) : undefined,
+          title: data.title || '',
+          category: data.category || 'General',
+          difficulty: data.difficulty || 'Intermediate',
+          status: data.status || 'active',
+          deadlineAt: data.deadlineAt ? new Date(data.deadlineAt) : undefined,
           durationMinutes: Number(data.durationMinutes) || 60,
           totalQuestions: Number(data.totalQuestions) || 5,
-          totalParticipants: 0,
-          totalSubmissions: 0,
-          participantCount: 0,
-          submissionCount: 0,
-          averageScore: 0,
-          scores: [],
-          scoreDistribution: [],
-          submissionTimeline: [],
           date,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
 
     await DailyCreatorMetric.findOneAndUpdate(
       { date, creatorId },
       { $inc: { activeChallenges: 1 } },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleChallengeParticipated(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleChallengeParticipated(date: string, data: output<typeof ChallengeParticipatedProjectionSchema>, session: ClientSession): Promise<void> {
     const challengeId = String(data.challengeId || '');
     const creatorId = String(data.creatorId || '');
-    if (!challengeId) return;
+    if (!challengeId || !creatorId) return;
 
     await DailyChallengeMetric.findOneAndUpdate(
       { challengeId },
-      { $inc: { totalParticipants: 1, participantCount: 1 } },
-      { upsert: true, new: true }
+      { $setOnInsert: { creatorId, date }, $inc: { totalParticipants: 1, participantCount: 1 } },
+      { upsert: true, new: true, session }
     );
 
-    if (creatorId) {
-      await DailyCreatorMetric.findOneAndUpdate(
-        { date, creatorId },
-        { $inc: { challengeParticipants: 1 } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
-    }
+    await DailyCreatorMetric.findOneAndUpdate(
+      { date, creatorId },
+      { $inc: { challengeParticipants: 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
+    );
   }
 
-  private async handleChallengeSubmitted(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleChallengeSubmitted(date: string, data: output<typeof ChallengeSubmittedProjectionSchema>, session: ClientSession): Promise<void> {
     const challengeId = String(data.challengeId || '');
     const creatorId = String(data.creatorId || '');
+    if (!challengeId || !creatorId) return;
+
+    if (data.countsOnly === true) {
+      await DailyChallengeMetric.findOneAndUpdate(
+        { challengeId },
+        { $setOnInsert: { creatorId, date }, $inc: { totalSubmissions: 1, submissionCount: 1 } },
+        { upsert: true, session }
+      );
+      await this.countCreatorChallengeSubmission(date, creatorId, session);
+      return;
+    }
+
     const userId = String(data.userId || '');
     const score = Number(data.score) || 0;
     const maxScore = Number(data.maxScore || data.totalMarks) || 100;
@@ -548,21 +577,17 @@ export class AggregationService {
     const totalTimeMs = Number(
       data.totalTimeMs || (data.timeTakenSeconds ? Number(data.timeTakenSeconds) * 1000 : 0)
     );
-    const submittedAt = data.submittedAt ? new Date(data.submittedAt as string) : new Date();
+    const submittedAt = data.submittedAt ? new Date(data.submittedAt) : new Date();
 
-    if (!challengeId) return;
-
-    let challenge = await DailyChallengeMetric.findOne({ challengeId });
+    let challenge = await DailyChallengeMetric.findOne({ challengeId }).session(session);
     if (!challenge) {
       challenge = new DailyChallengeMetric({
         challengeId,
         creatorId,
-        title: (data.title as string) || '',
-        category: (data.category as string) || 'General',
-        difficulty: (data.difficulty as string) || 'Intermediate',
+        title: data.title || '',
+        category: data.category || 'General',
+        difficulty: data.difficulty || 'Intermediate',
         status: 'active',
-        totalParticipants: 1,
-        participantCount: 1,
         totalSubmissions: 1,
         submissionCount: 1,
         averageScore: score,
@@ -572,6 +597,8 @@ export class AggregationService {
         date,
       });
     } else {
+      if (!challenge.creatorId) challenge.creatorId = creatorId;
+      if (!challenge.date) challenge.date = date;
       challenge.totalSubmissions += 1;
       challenge.submissionCount += 1;
       challenge.scores.push({ userId, score, percentage, totalTimeMs, submittedAt });
@@ -581,18 +608,19 @@ export class AggregationService {
       challenge.submissionTimeline.push({ timestamp: submittedAt.toISOString(), submissionsCount: 1 });
     }
 
-    await challenge.save();
-
-    if (creatorId) {
-      await DailyCreatorMetric.findOneAndUpdate(
-        { date, creatorId },
-        { $inc: { totalSubmissions: 1 } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
-      );
-    }
+    await challenge.save({ session });
+    await this.countCreatorChallengeSubmission(date, creatorId, session);
   }
 
-  private async handleMarketplaceListingViewed(date: string, data: Record<string, unknown>): Promise<void> {
+  private async countCreatorChallengeSubmission(date: string, creatorId: string, session: ClientSession): Promise<void> {
+    await DailyCreatorMetric.findOneAndUpdate(
+      { date, creatorId },
+      { $inc: { totalSubmissions: 1 } },
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
+    );
+  }
+
+  private async handleMarketplaceListingViewed(date: string, data: output<typeof ListingViewedProjectionSchema>, session: ClientSession): Promise<void> {
     const listingId = String(data.listingId || '');
     const creatorId = String(data.sellerId || data.creatorId || '');
     const listingTitle = String(data.listingTitle || data.title || '');
@@ -605,11 +633,11 @@ export class AggregationService {
         $setOnInsert: { creatorId, listingTitle, currency: 'USD' },
         $inc: { views: 1 },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleMarketplaceListingPurchased(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleMarketplaceListingPurchased(date: string, data: output<typeof ListingPurchasedProjectionSchema>, session: ClientSession): Promise<void> {
     const listingId = String(data.listingId || '');
     const creatorId = String(data.sellerId || data.creatorId || '');
     const buyerId = data.buyerId ? String(data.buyerId) : null;
@@ -638,7 +666,7 @@ export class AggregationService {
           netEarningsCents: netCents,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
 
     await DailyCreatorMetric.findOneAndUpdate(
@@ -653,11 +681,11 @@ export class AggregationService {
         },
         ...(buyerId ? { $addToSet: { uniqueLearners: buyerId } } : {}),
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleMarketplaceRefundProcessed(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleMarketplaceRefundProcessed(date: string, data: output<typeof RefundProjectionSchema>, session: ClientSession): Promise<void> {
     const listingId = String(data.listingId || '');
     const creatorId = String(data.sellerId || data.creatorId || '');
     const amount = Number(data.amount) || 0;
@@ -683,7 +711,7 @@ export class AggregationService {
           netEarningsCents: -netDeductionCents,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
 
     await DailyCreatorMetric.findOneAndUpdate(
@@ -696,11 +724,11 @@ export class AggregationService {
           totalEarningsCents: -netDeductionCents,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleAudienceUserFollowed(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleAudienceUserFollowed(date: string, data: output<typeof FollowProjectionSchema>, session: ClientSession): Promise<void> {
     const creatorId = String(data.creatorId || '');
     const action = String(data.action || 'follow');
     const isFollow = action === 'follow' || action === 'followed';
@@ -716,7 +744,7 @@ export class AggregationService {
           netFollowers: isFollow ? 1 : -1,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
 
     await DailyCreatorMetric.findOneAndUpdate(
@@ -727,11 +755,11 @@ export class AggregationService {
           unfollowers: !isFollow ? 1 : 0,
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, new: true, setDefaultsOnInsert: true, session }
     );
   }
 
-  private async handleAudienceDiscoverySourceLogged(date: string, data: Record<string, unknown>): Promise<void> {
+  private async handleAudienceDiscoverySourceLogged(date: string, data: output<typeof DiscoveryProjectionSchema>, session: ClientSession): Promise<void> {
     const creatorId = String(data.creatorId || '');
     const query = String(data.searchQuery || data.searchTerm || '').trim();
     const source = String(data.source || data.referrer || data.referrerUrl || data.sourceType || 'direct').trim();
@@ -740,7 +768,7 @@ export class AggregationService {
 
     if (!creatorId) return;
 
-    let audience = await DailyAudienceMetric.findOne({ date, creatorId });
+    let audience = await DailyAudienceMetric.findOne({ date, creatorId }).session(session);
     if (!audience) {
       audience = new DailyAudienceMetric({
         date,
@@ -783,7 +811,7 @@ export class AggregationService {
       }
     }
 
-    await audience.save();
+    await audience.save({ session });
   }
 }
 

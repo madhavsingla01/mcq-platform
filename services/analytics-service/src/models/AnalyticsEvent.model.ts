@@ -86,6 +86,9 @@ const AnalyticsEventSchema = new Schema<IAnalyticsEvent>(
 
 AnalyticsEventSchema.index({ creatorId: 1, timestamp: -1 });
 AnalyticsEventSchema.index({ eventType: 1, timestamp: -1 });
+AnalyticsEventSchema.index({ 'data.cohortKey': 1, timestamp: 1 }, {
+  partialFilterExpression: { eventType: 'quiz.search.topic-demand.v1' },
+});
 AnalyticsEventSchema.index({ timestamp: -1 });
 
 export const AnalyticsEvent: Model<IAnalyticsEvent> =
