@@ -4,38 +4,42 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import fileTypePackage from 'file-type';
-import sharp from 'sharp';
+import sharp, { type SharpOptions } from 'sharp';
 import env from '../config/env.js';
 import MediaAsset from '../models/MediaAsset.model.js';
+import type { MediaAssetRecord } from '../models/MediaAsset.model.js';
 import { AppError } from '../middleware/error.middleware.js';
 import { questionAssetFilter, sanitizeWebVtt } from './clipPolicy.js';
 import { clipIsReferenced } from './clipAccess.service.js';
+import { asRecord, errorMessage, isRecord, type UploadFile } from '../utils/requestValues.js';
 
 const detect = fileTypePackage.fromFile;
 const root = path.resolve(env.MEDIA_STORAGE_PATH);
-const jobs = new Map();
-const queue = [];
+const jobs = new Map<string, AbortController>();
+const queue: string[] = [];
 let running = false;
-let capabilityCheck;
+let capabilityCheck: Promise<boolean> | undefined;
 let capabilityCheckedAt = 0;
-export function clipDirectory(id) {
+export function clipDirectory(id: string) {
   if (!/^[a-f\d-]{36}$/i.test(id)) throw new AppError('Invalid asset ID', 400);
   const directory = path.resolve(root, id);
   if (path.dirname(directory) !== root) throw new AppError('Invalid storage path', 400);
   return directory;
 }
 
-export function runMediaTool(binary, args, { timeoutMs = env.MEDIA_PROCESS_TIMEOUT_MS, signal } = {}) {
-  return new Promise((resolve, reject) => {
+interface ToolOptions { timeoutMs?: number; signal?: AbortSignal | undefined }
+
+export function runMediaTool(binary: string, args: string[], { timeoutMs = env.MEDIA_PROCESS_TIMEOUT_MS, signal }: ToolOptions = {}) {
+  return new Promise<{ stdout: string; stderr: string }>((resolve, reject) => {
     const child = spawn(binary, args, { windowsHide: true, shell: false, stdio: ['ignore','pipe','pipe'], signal });
     let stdout = '', stderr = '', ended = false;
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
-    const finish = (error) => {
+    const finish = (error: Error | null) => {
       if (ended) return; ended = true; clearTimeout(timer);
       if (error) reject(error); else resolve({ stdout, stderr });
     };
-    child.stdout.on('data', data => { stdout += data; if (stdout.length > 262144) child.kill('SIGKILL'); });
-    child.stderr.on('data', data => { stderr = (stderr + data).slice(-16384); });
+    child.stdout.setEncoding('utf8').on('data', (data: string) => { stdout += data; if (stdout.length > 262144) child.kill('SIGKILL'); });
+    child.stderr.setEncoding('utf8').on('data', (data: string) => { stderr = (stderr + data).slice(-16384); });
     child.once('error', () => finish(new AppError('Media processor unavailable. Check FFmpeg and FFprobe configuration', 503)));
     child.once('close', code => finish(code === 0 ? null : new AppError('Media could not be safely processed. Check its format, codec and duration', 422)));
   });
@@ -52,35 +56,42 @@ export function processorAvailable() {
   return capabilityCheck;
 }
 
-export async function inspectClip(file, kind, signal) {
+export async function inspectClip(file: Pick<UploadFile, 'path'>, kind: 'audio' | 'video', signal?: AbortSignal) {
   const detected = await detect(file.path);
   const formats = new Map([
     ['audio/mpeg','mp3'],['audio/wav','wav'],['audio/x-wav','wav'],['audio/vnd.wave','wav'],['audio/ogg','ogg'],['audio/opus','ogg'],
     ['audio/mp4','mov'],['video/mp4','mov'],['video/webm','matroska'],['audio/webm','matroska'],
   ]);
-  const format = formats.get(detected?.mime);
-  if (!format) throw new AppError('Supported clips are MP3, WAV, Ogg, M4A, MP4 and WebM', 415);
+  const format = detected && formats.get(detected.mime);
+  if (!detected || !format) throw new AppError('Supported clips are MP3, WAV, Ogg, M4A, MP4 and WebM', 415);
   const result = await runMediaTool(env.MEDIA_FFPROBE_PATH,[
     '-v','error','-protocol_whitelist','file,pipe','-f',format,'-show_streams','-show_format','-of','json',file.path,
   ],{timeoutMs:15000,signal});
-  let metadata;
+  let metadata: unknown;
   try { metadata = JSON.parse(result.stdout); } catch { throw new AppError('Invalid media stream information',422); }
-  const streams = metadata.streams || [];
-  const video = streams.find(stream => stream.codec_type === 'video' && !stream.disposition?.attached_pic);
+  if (!isRecord(metadata) || !Array.isArray(metadata.streams) || !metadata.streams.every(isRecord)) {
+    throw new AppError('Invalid media stream information', 422);
+  }
+  const streams = metadata.streams;
+  const video = streams.find(stream => stream.codec_type === 'video' && !asRecord(stream.disposition).attached_pic);
   const audio = streams.find(stream => stream.codec_type === 'audio');
-  const duration = Number(metadata.format?.duration);
+  const rawDuration = asRecord(metadata.format).duration;
+  const duration = typeof rawDuration === 'string' || typeof rawDuration === 'number' ? Number(rawDuration) : NaN;
+  const width = typeof video?.width === 'number' ? video.width : 0;
+  const height = typeof video?.height === 'number' ? video.height : 0;
   const audioCodecs = ['aac','mp3','pcm_s16le','pcm_s24le','pcm_f32le','opus','vorbis'];
   const videoCodecs = ['h264','hevc','vp8','vp9','av1'];
   if (!Number.isFinite(duration) || duration <= 0 || duration > env.MEDIA_CLIP_MAX_DURATION_SECONDS) throw new AppError(`Clips must be between 0 and ${env.MEDIA_CLIP_MAX_DURATION_SECONDS} seconds`,400);
   if (kind === 'audio' && (!audio || video) || kind === 'video' && !video ||
-    audio && !audioCodecs.includes(audio.codec_name) || video && !videoCodecs.includes(video.codec_name) ||
-    video && (video.width > 3840 || video.height > 2160) || streams.length > 8) throw new AppError('Unsupported clip tracks, codec or dimensions',415);
-  return { format, mime: detected.mime, duration, hasAudio: Boolean(audio), width: video?.width || 0, height: video?.height || 0 };
+    audio && (typeof audio.codec_name !== 'string' || !audioCodecs.includes(audio.codec_name)) ||
+    video && (typeof video.codec_name !== 'string' || !videoCodecs.includes(video.codec_name)) ||
+    width > 3840 || height > 2160 || streams.length > 8) throw new AppError('Unsupported clip tracks, codec or dimensions',415);
+  return { format, mime: detected.mime, duration, hasAudio: Boolean(audio), width, height };
 }
 
-export const withoutLease = (field, now) => ({$or:[{[field]:{$lte:now}},{[field]:{$exists:false}}]});
+export const withoutLease = (field: 'referenceLeaseUntil' | 'removalLeaseUntil', now: Date) => ({$or:[{[field]:{$lte:now}},{[field]:{$exists:false}}]});
 
-const availableJobs = now => ({
+const availableJobs = (now: Date) => ({
   kind: { $in: ['audio','video'] },
   deletedAt: null,
   $and: [withoutLease('removalLeaseUntil',now)],
@@ -88,7 +99,7 @@ const availableJobs = now => ({
     { status: 'processing', processingLeaseUntil: { $exists: false } }],
 });
 
-async function processAsset(id) {
+async function processAsset(id: string) {
   const now = new Date();
   const token = randomUUID();
   const lease = { _id: id, processingLeaseToken: token, deletedAt: null, status: 'processing' };
@@ -101,8 +112,10 @@ async function processAsset(id) {
   const output = path.join(clipDirectory(id), token + (asset.kind === 'audio' ? '.m4a' : '.mp4'));
   try {
     if (asset.processingAttempts > 3) throw new AppError('Processing attempt limit reached',409);
-    const info = await inspectClip({path:asset.sourcePath},asset.kind,controller.signal);
-    const input = ['-hide_banner','-loglevel','error','-nostdin','-y','-protocol_whitelist','file,pipe','-f',info.format,'-i',asset.sourcePath];
+    const { sourcePath, kind } = asset;
+    if (!sourcePath || (kind !== 'audio' && kind !== 'video')) throw new AppError('Clip source is unavailable', 404);
+    const info = await inspectClip({ path: sourcePath }, kind, controller.signal);
+    const input = ['-hide_banner','-loglevel','error','-nostdin','-y','-protocol_whitelist','file,pipe','-f',info.format,'-i',sourcePath];
     const encoding = asset.kind === 'audio'
       ? ['-map','0:a:0','-vn','-c:a','aac','-b:a','128k']
       : ['-map','0:v:0','-map','0:a:0?','-c:v','libx264','-preset','fast','-crf','23','-pix_fmt','yuv420p','-vf',"scale=w='min(1280,iw)':h=-2",'-r','30','-c:a','aac','-b:a','128k'];
@@ -112,7 +125,7 @@ async function processAsset(id) {
       $set:{status:'ready',failureCode:'',sanitized:true,content:{filePath:output,mimeType:asset.kind==='audio'?'audio/mp4':'video/mp4',fileSize:stat.size,duration:info.duration,width:info.width,height:info.height,hasAudio:info.hasAudio}},
       $unset:{processingLeaseUntil:1,processingLeaseToken:1},
     });
-    const unusedFile = result.modifiedCount ? asset.sourcePath : output;
+    const unusedFile = result.modifiedCount ? sourcePath : output;
     await fs.rm(unusedFile,{force:true}).catch(() => console.error('Unable to remove an unused clip file'));
   } catch {
     const failed=await MediaAsset.updateOne(lease,{
@@ -126,16 +139,20 @@ async function processAsset(id) {
 async function drain() {
   if (running) return;
   running = true;
-  try { while (queue.length) await processAsset(queue.shift()); }
+  try {
+    let id: string | undefined;
+    while ((id = queue.shift()) !== undefined) await processAsset(id);
+  }
   finally { running = false; }
 }
-export function enqueueClip(id) {
+export function enqueueClip(id: string) {
   if (!queue.includes(id) && !jobs.has(id)) queue.push(id);
   drain().catch(() => console.error(JSON.stringify({service:'media-service',operation:'clip-queue',category:'processing-failed'})));
 }
 
-async function encodeQuestionImage(file) {
-  const options = { failOn: 'error', limitInputPixels: 40000000 };
+async function encodeQuestionImage(file: UploadFile) {
+  const maxPixels = 40000000;
+  const options: SharpOptions = { failOn: 'error', limitInputPixels: maxPixels };
   try {
     const input = await fs.readFile(file.path);
     const metadata = await sharp(input, options).metadata();
@@ -144,7 +161,7 @@ async function encodeQuestionImage(file) {
     }
     const pages = metadata.pages || 1;
     const pixels = metadata.width * (metadata.pageHeight || metadata.height) * pages;
-    if (pages > 120 || pixels > options.limitInputPixels) {
+    if (pages > 120 || pixels > maxPixels) {
       throw new AppError('Image exceeds the decoded size limit or the 120-frame animation limit', 413);
     }
     const animated = pages > 1;
@@ -162,11 +179,13 @@ async function encodeQuestionImage(file) {
   }
 }
 
-export async function acceptClip(file, kind, ownerId, requestKey, chatConversationId) {
-  if (!file || !['audio','video','image','captions'].includes(kind)) throw new AppError('Choose one audio, video, image, or WebVTT file',400);
-  const limit = { captions: env.MEDIA_CAPTION_MAX_FILE_SIZE, image: env.MEDIA_MAX_FILE_SIZE }[kind] ?? env.MEDIA_CLIP_MAX_FILE_SIZE;
+export async function acceptClip(file: UploadFile | undefined, kind: unknown, ownerId: string, requestKey?: unknown, chatConversationId?: string) {
+  if (!file || (kind !== 'audio' && kind !== 'video' && kind !== 'image' && kind !== 'captions')) {
+    throw new AppError('Choose one audio, video, image, or WebVTT file',400);
+  }
+  const limit = kind === 'captions' ? env.MEDIA_CAPTION_MAX_FILE_SIZE : kind === 'image' ? env.MEDIA_MAX_FILE_SIZE : env.MEDIA_CLIP_MAX_FILE_SIZE;
   if (file.size < 1 || file.size > limit) throw new AppError('Media exceeds its configured upload limit or is empty',413);
-  if (requestKey && !/^[a-z\d_-]{8,100}$/i.test(requestKey)) throw new AppError('Invalid upload request ID',400);
+  if (requestKey && (typeof requestKey !== 'string' || !/^[a-z\d_-]{8,100}$/i.test(requestKey))) throw new AppError('Invalid upload request ID',400);
   // A caller can retry an interrupted response with the same opaque upload ID.
   if (requestKey) {
     const existing = await MediaAsset.findOne({ownerId,'uploadRequestId':requestKey,deletedAt:null});
@@ -179,6 +198,8 @@ export async function acceptClip(file, kind, ownerId, requestKey, chatConversati
   if (kind === 'captions') captions = sanitizeWebVtt(await fs.readFile(file.path),env.MEDIA_CLIP_MAX_DURATION_SECONDS);
   else if (kind === 'image') image = await encodeQuestionImage(file);
   else info = await inspectClip(file,kind);
+  const sourceMimeType = captions ? 'text/vtt' : image?.sourceMime || info?.mime;
+  if (!sourceMimeType) throw new AppError('Media type could not be determined', 415);
   const ready = Boolean(captions || image);
   const id = randomUUID(), directory = clipDirectory(id);
   const hash = createHash('sha256');
@@ -200,13 +221,13 @@ export async function acceptClip(file, kind, ownerId, requestKey, chatConversati
     }
     const asset = await MediaAsset.create({_id:id,ownerId,kind,purpose:chatConversationId?'chat-attachment':'quiz-clip',
       conversationId:chatConversationId,status:ready?'ready':'queued',sourcePath:ready?undefined:sourcePath,
-      uploadRequestId:requestKey || undefined,originalName:path.basename(file.originalname || 'clip').slice(0,255),sourceMimeType:captions?'text/vtt':image?.sourceMime || info.mime,
+      uploadRequestId:requestKey || undefined,originalName:path.basename(file.originalname || 'clip').slice(0,255),sourceMimeType,
       sourceSize:file.size,fileHash:hash.digest('hex'),sanitized:ready,content});
     if (!ready) enqueueClip(id);
     return asset;
   } catch (error) {
     await fs.rm(directory,{recursive:true,force:true});
-    if (error.code === 11000 && requestKey) {
+    if (asRecord(error).code === 11000 && requestKey) {
       const existing = await MediaAsset.findOne({ ownerId, uploadRequestId: requestKey, deletedAt: null });
       if (existing?.kind === kind && (existing.conversationId || undefined) === chatConversationId) return existing;
       throw new AppError('Upload request ID is no longer available. Choose the file again',409);
@@ -215,7 +236,7 @@ export async function acceptClip(file, kind, ownerId, requestKey, chatConversati
   }
 }
 
-export async function removeUnusedClip(asset, cancelPending = false) {
+export async function removeUnusedClip(asset: Pick<MediaAssetRecord, '_id'>, cancelPending = false) {
   const now = new Date();
   const token = randomUUID();
   const claim=await MediaAsset.findOneAndUpdate({
@@ -260,12 +281,12 @@ export async function cleanupAbandonedClips() {
         failureReason: 'Upload session timed out',
       },
     }
-  ).catch((err) => console.error('[Cleanup] Failed to expire stale initiated assets:', err.message));
+  ).catch((err: unknown) => console.error('[Cleanup] Failed to expire stale initiated assets:', errorMessage(err)));
   const rows = MediaAsset.find({...questionAssetFilter,createdAt:{$lt:before},deletedAt:null}).select('_id').cursor();
   for await (const asset of rows) {
     if (jobs.has(String(asset._id))) continue;
     try { await removeUnusedClip(asset); }
-    catch (error) { if (error.statusCode !== 409) throw error; }
+    catch (error) { if (!(error instanceof AppError) || error.statusCode !== 409) throw error; }
   }
   const removed = await MediaAsset.find({...questionAssetFilter,status:'cancelled',deletedAt:{$lt:before}}).limit(100).select('_id');
   for (const asset of removed) {
@@ -274,14 +295,14 @@ export async function cleanupAbandonedClips() {
     await MediaAsset.deleteOne({_id:asset._id,status:'cancelled'});
   }
   const incoming = path.join(root,'.incoming');
-  const entries = await fs.readdir(incoming).catch(error => {
-    if (error.code === 'ENOENT') return [];
+  const entries = await fs.readdir(incoming).catch((error: unknown) => {
+    if (asRecord(error).code === 'ENOENT') return [];
     throw error;
   });
   for (const entry of entries.filter(name => /^[a-f\d-]{36}\.upload$/i.test(name))) {
     const file = path.join(incoming,entry);
-    const stat = await fs.lstat(file).catch(error => {
-      if (error.code !== 'ENOENT') throw error;
+    const stat = await fs.lstat(file).catch((error: unknown) => {
+      if (asRecord(error).code !== 'ENOENT') throw error;
     });
     if (stat?.isFile() && stat.mtime < before) await fs.rm(file,{force:true});
   }

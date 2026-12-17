@@ -11,13 +11,14 @@ import env from '../config/env.js';
 import { getContentDb } from '../config/db.js';
 import { AppError } from '../middleware/error.middleware.js';
 import MediaAsset from '../models/MediaAsset.model.js';
+import type { MediaAssetRecord } from '../models/MediaAsset.model.js';
 import { acceptClip, clipDirectory } from '../services/clipProcessing.service.js';
 import { assetIdPattern, parseRange } from '../services/clipPolicy.js';
+import { asRecord, endpoint, requireViewer, type MediaRequest, type UploadFile } from '../utils/requestValues.js';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const purpose = 'chat-attachment';
-const chatKinds = ['image', 'audio', 'video', 'document'];
-const objectId = value => {
+const objectId = (value: unknown) => {
   if (typeof value !== 'string' || !/^[a-f\d]{24}$/i.test(value)) throw new AppError('Invalid conversation or message ID', 400);
   return new mongoose.Types.ObjectId(value);
 };
@@ -26,11 +27,10 @@ const database = () => {
   if (!db) throw new AppError('Chat media is temporarily unavailable', 503);
   return db;
 };
-const endpoint = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-async function verifyConversation(req) {
+async function verifyConversation(req: MediaRequest) {
   const id = objectId(req.params.conversationId);
   if (!await database().collection('conversations').findOne({
-    _id: id, participants: objectId(req.mediaViewer.id),
+    _id: id, participants: objectId(requireViewer(req.mediaViewer).id),
   }, { projection: { _id: 1 } })) throw new AppError('Conversation not found', 404);
   return String(id);
 }
@@ -38,7 +38,8 @@ async function verifyConversation(req) {
 const incoming = path.join(path.resolve(env.MEDIA_STORAGE_PATH), '.incoming');
 const receive = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, done) => fsp.mkdir(incoming, { recursive: true }).then(() => done(null, incoming), done),
+    destination: (_req, _file, done) => fsp.mkdir(incoming, { recursive: true })
+      .then(() => done(null, incoming), (error: unknown) => done(error instanceof Error ? error : new Error('Unable to prepare upload'), incoming)),
     filename: (_req, _file, done) => done(null, randomUUID() + '.upload'),
   }),
   limits: { fileSize: MAX_BYTES, files: 1, fields: 1, fieldSize: 24 },
@@ -47,13 +48,13 @@ const receive = multer({
 export const prepareChatUpload = endpoint(async (req, res, next) => {
   req.chatConversationId = await verifyConversation(req);
   const count = await MediaAsset.countDocuments({
-    ownerId: req.mediaViewer.id, purpose, createdAt: { $gte: new Date(Date.now() - 86_400_000) },
+    ownerId: requireViewer(req.mediaViewer).id, purpose, createdAt: { $gte: new Date(Date.now() - 86_400_000) },
   });
   if (count >= 30) throw new AppError('Daily chat upload limit reached', 429);
   receive(req, res, next);
 });
 
-async function acceptDocument(file, ownerId, conversationId) {
+async function acceptDocument(file: UploadFile, ownerId: string, conversationId: string) {
   const content = await fsp.readFile(file.path);
   const extension = path.extname(file.originalname).toLowerCase();
   let mimeType;
@@ -90,14 +91,14 @@ async function acceptDocument(file, ownerId, conversationId) {
   }
 }
 
-function attachmentMetadata(asset) {
+function attachmentMetadata(asset: MediaAssetRecord) {
   return {
     id: String(asset._id), kind: asset.kind, status: asset.status, fileName: asset.originalName,
     fileSize: asset.content?.fileSize || asset.sourceSize, mimeType: asset.content?.mimeType || asset.sourceMimeType,
   };
 }
 
-function binding(asset) {
+function binding(asset: MediaAssetRecord) {
   return jwt.sign({
     ...attachmentMetadata(asset), ownerId: asset.ownerId, conversationId: asset.conversationId,
   }, env.JWT_SECRET, { algorithm: 'HS256', issuer: 'quizfocus-media-service', audience: 'quizfocus-chat-attachment', expiresIn: '10m' });
@@ -105,11 +106,16 @@ function binding(asset) {
 
 export const uploadChatAttachment = endpoint(async (req, res) => {
   try {
-    const kind = req.body.kind;
-    if (!req.file?.size || !chatKinds.includes(kind)) throw new AppError('Choose an image, audio, video or document to attach', 400);
+    const { kind } = asRecord(req.body);
+    if (!req.file?.size || (kind !== 'image' && kind !== 'audio' && kind !== 'video' && kind !== 'document')) {
+      throw new AppError('Choose an image, audio, video or document to attach', 400);
+    }
+    const { id: ownerId } = requireViewer(req.mediaViewer);
+    const { chatConversationId: conversationId } = req;
+    if (!conversationId) throw new AppError('Conversation not found', 404);
     const asset = kind === 'document'
-      ? await acceptDocument(req.file, req.mediaViewer.id, req.chatConversationId)
-      : await acceptClip(req.file, kind, req.mediaViewer.id, undefined, req.chatConversationId);
+      ? await acceptDocument(req.file, ownerId, conversationId)
+      : await acceptClip(req.file, kind, ownerId, undefined, conversationId);
     res.set('Cache-Control', 'no-store').status(asset.status === 'ready' ? 201 : 202).json({
       success: true, data: attachmentMetadata(asset),
     });
@@ -120,8 +126,8 @@ export const uploadChatAttachment = endpoint(async (req, res) => {
 
 export const getChatAttachmentStatus = endpoint(async (req, res) => {
   const conversationId = await verifyConversation(req);
-  if (!assetIdPattern.test(req.params.assetId)) throw new AppError('Invalid attachment ID', 400);
-  const asset = await MediaAsset.findOne({ _id: req.params.assetId, purpose, conversationId, ownerId: req.mediaViewer.id, deletedAt: null });
+  if (!req.params.assetId || !assetIdPattern.test(req.params.assetId)) throw new AppError('Invalid attachment ID', 400);
+  const asset = await MediaAsset.findOne({ _id: req.params.assetId, purpose, conversationId, ownerId: requireViewer(req.mediaViewer).id, deletedAt: null });
   if (!asset || Date.now() - asset.createdAt.getTime() > 86_400_000) throw new AppError('Attachment not found or expired', 404);
   res.set('Cache-Control', 'no-store').json({
     success: true, data: { ...attachmentMetadata(asset), ...(asset.status === 'ready' ? { proof: binding(asset) } : {}) },
@@ -130,17 +136,19 @@ export const getChatAttachmentStatus = endpoint(async (req, res) => {
 
 export const streamChatAttachment = endpoint(async (req, res) => {
   const conversationId = await verifyConversation(req);
-  if (!assetIdPattern.test(req.params.assetId)) throw new AppError('Invalid attachment ID', 400);
-  const message = await database().collection('messages').findOne({
-    _id: objectId(req.params.messageId), conversation: objectId(conversationId), 'media.assetId': req.params.assetId,
-    isDeleted: { $ne: true }, deletedFor: { $ne: objectId(req.mediaViewer.id) },
+  const { assetId } = req.params;
+  if (!assetId || !assetIdPattern.test(assetId)) throw new AppError('Invalid attachment ID', 400);
+  const message = await database().collection<{ sender: mongoose.Types.ObjectId }>('messages').findOne({
+    _id: objectId(req.params.messageId), conversation: objectId(conversationId), 'media.assetId': assetId,
+    isDeleted: { $ne: true }, deletedFor: { $ne: objectId(requireViewer(req.mediaViewer).id) },
   }, { projection: { sender: 1 } });
   if (!message) throw new AppError('Attachment not found', 404);
   const asset = await MediaAsset.findOne({
-    _id: req.params.assetId, purpose, conversationId, ownerId: String(message.sender), status: 'ready', deletedAt: null,
+    _id: assetId, purpose, conversationId, ownerId: String(message.sender), status: 'ready', deletedAt: null,
   }).select('+content.filePath');
   const file = asset?.content?.filePath;
-  if (!file || path.dirname(path.resolve(file)) !== clipDirectory(req.params.assetId)) throw new AppError('Attachment not found', 404);
+  const mimeType = asset?.content?.mimeType;
+  if (!asset || !file || !mimeType || path.dirname(path.resolve(file)) !== clipDirectory(assetId)) throw new AppError('Attachment not found', 404);
   const stat = await fsp.stat(file).catch(() => null);
   if (!stat) throw new AppError('Attachment no longer available', 404);
   let range;
@@ -149,7 +157,7 @@ export const streamChatAttachment = endpoint(async (req, res) => {
   const safeName = asset.originalName.replace(/[^a-z\d._ -]/gi, '_').trim() || 'attachment';
   const disposition = asset.kind === 'document' ? `attachment; filename="${safeName}"` : 'inline';
   res.set({
-    'Content-Type': asset.content.mimeType,
+    'Content-Type': mimeType,
     'Content-Disposition': disposition, 'Content-Security-Policy': 'sandbox',
     'Cache-Control': 'private, no-store', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff',
   });

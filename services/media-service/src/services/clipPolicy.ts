@@ -1,5 +1,6 @@
 import type { MediaAssetRecord } from '../models/MediaAsset.model.js';
 import { AppError } from '../middleware/error.middleware.js';
+import { isRecord } from '../utils/requestValues.js';
 
 export const assetIdPattern = /^[a-f\d]{8}-[a-f\d]{4}-[1-8][a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/i;
 export function assetIds(value: unknown, max = 512): string[] {
@@ -61,21 +62,21 @@ export const questionAssetFilter = {
 };
 
 const assetFields = ['assetId', 'captionAssetId', 'describedAssetId', 'describedCaptionAssetId'] as const;
-type AssetReference = Partial<Record<typeof assetFields[number] | 'pendingAssetId', string | null>>;
-interface MediaItem {
-  accessibilityMedia?: readonly AssetReference[];
-}
-interface MediaQuestion extends MediaItem {
-  options?: readonly MediaItem[];
-}
-
-export function referencedAssets(questions: readonly MediaQuestion[] | null | undefined, includePending = false) {
+export function referencedAssets(questions: readonly unknown[] | null | undefined, includePending = false) {
   const ids = new Set<string>();
   const fields = includePending ? [...assetFields, 'pendingAssetId' as const] : assetFields;
-  for (const question of questions || []) for (const item of [question, ...(question.options || [])]) {
-    for (const clip of item.accessibilityMedia || []) for (const field of fields) {
-      const id = clip[field];
-      if (typeof id === 'string' && assetIdPattern.test(id)) ids.add(id);
+  for (const question of questions || []) {
+    if (!isRecord(question)) continue;
+    const options: unknown[] = Array.isArray(question.options) ? question.options : [];
+    for (const item of [question, ...options]) {
+      if (!isRecord(item) || !Array.isArray(item.accessibilityMedia)) continue;
+      for (const clip of item.accessibilityMedia) {
+        if (!isRecord(clip)) continue;
+        for (const field of fields) {
+          const id = clip[field];
+          if (typeof id === 'string' && assetIdPattern.test(id)) ids.add(id);
+        }
+      }
     }
   }
   return ids;

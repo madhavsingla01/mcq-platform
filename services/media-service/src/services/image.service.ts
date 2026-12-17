@@ -4,27 +4,29 @@ import fs from 'fs/promises';
 import path from 'path';
 import sharp from 'sharp';
 import MediaAsset from '../models/MediaAsset.model.js';
+import type { MediaAssetRecord } from '../models/MediaAsset.model.js';
 import env from '../config/env.js';
 import { AppError } from '../middleware/error.middleware.js';
+import { asRecord, errorMessage, type UploadFile } from '../utils/requestValues.js';
 
 const MAX_PIXELS = 40000000;
 const MAX_IMAGE_WIDTH = 2560;
 const THUMBNAIL_WIDTH = 480;
 const ALLOWED_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'svg', 'avif', 'tiff']);
-const ALLOWED_PURPOSES = new Set(['quiz-cover', 'challenge-cover', 'profile-avatar', 'profile-banner', 'question-media']);
+const ALLOWED_PURPOSES = new Set(['quiz-cover', 'challenge-cover', 'profile-avatar', 'profile-banner', 'question-media', 'marketplace-cover']);
 const storageRoot = path.resolve(env.MEDIA_STORAGE_PATH);
 
-const safeUnlink = async (filePath) => {
+const safeUnlink = async (filePath: string) => {
   try {
     await fs.unlink(filePath);
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (asRecord(error).code !== 'ENOENT') throw error;
   }
 };
 
-const normalizeName = (name) => path.basename(String(name || 'image')).slice(0, 255);
+const normalizeName = (name: string) => path.basename(name || 'image').slice(0, 255);
 
-const makeVariant = async (inputBuffer, outputPath, width, quality) => {
+const makeVariant = async (inputBuffer: Buffer, outputPath: string, width: number, quality: number) => {
   const result = await sharp(inputBuffer, { failOn: 'error', limitInputPixels: MAX_PIXELS })
     .rotate()
     .resize({ width, height: width, fit: 'inside', withoutEnlargement: true })
@@ -41,9 +43,9 @@ const makeVariant = async (inputBuffer, outputPath, width, quality) => {
   };
 };
 
-export const processImageUpload = async (file, ownerId, purpose) => {
+export const processImageUpload = async (file: UploadFile | undefined, ownerId: string, purpose: unknown) => {
   if (!file) throw new AppError('Image file is required', 400);
-  if (!ALLOWED_PURPOSES.has(purpose)) throw new AppError('Unsupported media purpose', 400);
+  if (typeof purpose !== 'string' || !ALLOWED_PURPOSES.has(purpose)) throw new AppError('Unsupported media purpose', 400);
   if (!file.size || file.size > env.MEDIA_MAX_FILE_SIZE) {
     throw new AppError('Image is empty or exceeds the 12MB upload limit', 413);
   }
@@ -56,7 +58,7 @@ export const processImageUpload = async (file, ownerId, purpose) => {
   } catch (error) {
     throw new AppError('Image could not be safely decoded', 400, {
       code: 'IMAGE_DECODE_FAILED',
-      reason: error.message,
+      reason: errorMessage(error),
     });
   }
 
@@ -92,7 +94,7 @@ export const processImageUpload = async (file, ownerId, purpose) => {
     await fs.rm(stagingDirectory, { recursive: true, force: true });
     throw new AppError('Image could not be safely processed', 400, {
       code: 'IMAGE_PROCESSING_FAILED',
-      reason: error.message,
+      reason: errorMessage(error),
     });
   } finally {
     await safeUnlink(file.path);
@@ -127,7 +129,7 @@ export const processImageUpload = async (file, ownerId, purpose) => {
   return asset;
 };
 
-export const getOwnedAsset = async (assetId, ownerId) => {
+export const getOwnedAsset = async (assetId: string, ownerId: string) => {
   const asset = await MediaAsset.findById(assetId)
     .select('+variants.image.filePath +variants.thumbnail.filePath');
   if (!asset) throw new AppError('Media asset not found', 404);
@@ -135,7 +137,7 @@ export const getOwnedAsset = async (assetId, ownerId) => {
   return asset;
 };
 
-export const validateImageUrl = (value) => {
+export const validateImageUrl = (value: unknown) => {
   if (typeof value !== 'string' || value.length > 2048) {
     throw new AppError('A valid image URL is required', 400);
   }
@@ -182,10 +184,17 @@ export const validateImageUrl = (value) => {
   };
 };
 
-export const resolveVariant = async (asset, variant, requestedWidth) => {
-  const source = variant === 'thumbnail' ? asset.variants.thumbnail : asset.variants.image;
-  const width = requestedWidth
-    ? Math.min(Math.max(Number.parseInt(requestedWidth, 10) || MAX_IMAGE_WIDTH, 64), MAX_IMAGE_WIDTH)
+export function getImageVariant(asset: Pick<MediaAssetRecord, 'variants'>, variant: 'image' | 'thumbnail') {
+  const source = asset.variants?.[variant];
+  if (!source) throw new AppError('Media asset not found', 404);
+  return source;
+}
+
+export const resolveVariant = async (asset: Pick<MediaAssetRecord, 'variants'>, variant: 'image' | 'thumbnail', requestedWidth?: unknown) => {
+  const source = getImageVariant(asset, variant);
+  if (!source.filePath) throw new AppError('Media asset not found', 404);
+  const width = requestedWidth && (typeof requestedWidth === 'string' || typeof requestedWidth === 'number')
+    ? Math.min(Math.max(Number.parseInt(String(requestedWidth), 10) || MAX_IMAGE_WIDTH, 64), MAX_IMAGE_WIDTH)
     : source.width;
 
   if (width >= source.width) return source;
@@ -200,7 +209,7 @@ export const resolveVariant = async (asset, variant, requestedWidth) => {
       fileSize: stats.size,
     };
   } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
+    if (asRecord(error).code !== 'ENOENT') throw error;
   }
 
   const temporaryPath = `${variantPath}.${crypto.randomUUID()}.tmp`;
@@ -221,21 +230,25 @@ export const resolveVariant = async (asset, variant, requestedWidth) => {
   }
 };
 
-export const publicAsset = (asset) => ({
+export const publicAsset = (asset: MediaAssetRecord) => {
+  const image = getImageVariant(asset, 'image');
+  const thumbnail = getImageVariant(asset, 'thumbnail');
+  return {
   id: String(asset._id),
   purpose: asset.purpose,
   originalName: asset.originalName,
-  mimeType: asset.variants.image.mimeType,
+  mimeType: image.mimeType,
   sourceMimeType: asset.sourceMimeType,
   sourceSize: asset.sourceSize,
-  optimizedSize: asset.variants.image.fileSize,
-  thumbnailSize: asset.variants.thumbnail.fileSize,
-  width: asset.variants.image.width,
-  height: asset.variants.image.height,
+  optimizedSize: image.fileSize,
+  thumbnailSize: thumbnail.fileSize,
+  width: image.width,
+  height: image.height,
   sanitized: asset.sanitized,
   url: `/media/assets/${asset._id}/image`,
   thumbnailUrl: `/media/assets/${asset._id}/thumbnail`,
   createdAt: asset.createdAt,
-});
+  };
+};
 
 export const mediaStorageRoot = storageRoot;

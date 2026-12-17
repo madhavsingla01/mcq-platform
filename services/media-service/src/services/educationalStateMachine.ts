@@ -62,10 +62,10 @@ export function canTransition(currentStatus: unknown, targetStatus: unknown, pro
   return ALLOWED_TRANSITIONS[currentStatus].has(targetStatus);
 }
 
-export function validateTransition(currentStatus: string, targetStatus: string, processingAttempts = 0) {
+export function validateTransition(currentStatus: unknown, targetStatus: unknown, processingAttempts = 0): asserts targetStatus is LifecycleState {
   if (!canTransition(currentStatus, targetStatus, processingAttempts)) {
     throw new AppError(
-      `Invalid lifecycle state transition from '${currentStatus}' to '${targetStatus}'`,
+      `Invalid lifecycle state transition from '${String(currentStatus)}' to '${String(targetStatus)}'`,
       409,
       { currentStatus, targetStatus, processingAttempts }
     );

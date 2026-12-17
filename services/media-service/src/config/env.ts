@@ -21,6 +21,8 @@ const env = {
   MEDIA_CREATOR_MAX_STORAGE_BYTES: Number(process.env.MEDIA_CREATOR_MAX_STORAGE_BYTES || 1073741824),
   MEDIA_CREATOR_MAX_ASSET_COUNT: Number(process.env.MEDIA_CREATOR_MAX_ASSET_COUNT || 100),
   MEDIA_EDUCATIONAL_MAX_FILE_SIZE: Number(process.env.MEDIA_EDUCATIONAL_MAX_FILE_SIZE || 52428800),
+  MEDIA_RELEASE_MAX_STORAGE_BYTES: Number(process.env.MEDIA_RELEASE_MAX_STORAGE_BYTES || 1073741824),
+  MEDIA_RELEASE_MAX_COUNT: Number(process.env.MEDIA_RELEASE_MAX_COUNT || 1000),
 };
 
 if (!Number.isInteger(env.PORT) || env.PORT < 1 || env.PORT > 65535) throw new Error('PORT must be an integer from 1 to 65535');
@@ -36,11 +38,16 @@ for (const key of [
   'MEDIA_CREATOR_MAX_STORAGE_BYTES',
   'MEDIA_CREATOR_MAX_ASSET_COUNT',
   'MEDIA_EDUCATIONAL_MAX_FILE_SIZE',
+  'MEDIA_RELEASE_MAX_STORAGE_BYTES',
+  'MEDIA_RELEASE_MAX_COUNT',
 ] as const) {
   if (!Number.isInteger(env[key]) || env[key] < 1) throw new Error(`${key} must be a positive integer`);
 }
 
 const jwtSecret = env.JWT_SECRET;
+for (const value of [env.MEDIA_RELEASE_MAX_STORAGE_BYTES, env.MEDIA_RELEASE_MAX_COUNT]) {
+  if (!Number.isSafeInteger(value)) throw new Error('Resource preservation limits must be safe integers');
+}
 if (!jwtSecret || Buffer.byteLength(jwtSecret) < 32 || /default-jwt-secret|mcq-platform-jwt-secret-change-in-production|quizfocus-local-development-secret|replace-with-/i.test(jwtSecret)) {
   throw new Error('JWT_SECRET must be a configured, non-placeholder secret of at least 32 bytes');
 }

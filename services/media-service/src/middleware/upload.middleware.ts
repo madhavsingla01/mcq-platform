@@ -6,9 +6,10 @@ import path from 'path';
 import fileTypePackage from 'file-type';
 import { AppError } from './error.middleware.js';
 import env from '../config/env.js';
+import { asRecord, errorMessage, type MediaHandler } from '../utils/requestValues.js';
 
 const quarantineDirectory = path.join(os.tmpdir(), 'quizfocus-media-quarantine');
-const fileTypeFromFile = fileTypePackage.fileTypeFromFile || fileTypePackage.fromFile;
+const fileTypeFromFile = fileTypePackage.fromFile;
 const acceptedMimeTypes = new Set([
   'image/jpeg',
   'image/png',
@@ -38,8 +39,8 @@ const uploader = multer({
   },
 });
 
-export const receiveImage = (req, res, next) => {
-  uploader.single('image')(req, res, (error) => {
+export const receiveImage: MediaHandler = (req, res, next) => {
+  uploader.single('image')(req, res, (error: unknown) => {
     if (error) {
       if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
         return next(new AppError('Image exceeds the 12MB upload limit', 413));
@@ -52,35 +53,36 @@ export const receiveImage = (req, res, next) => {
   });
 };
 
-export const verifyImageSignature = async (req, res, next) => {
+export const verifyImageSignature: MediaHandler = async (req, _res, next) => {
+  const { file } = req;
+  if (!file) return next(new AppError('Image file is required', 400));
   try {
-    const detected = await fileTypeFromFile(req.file.path);
-    const extension = path.extname(req.file.originalname).toLowerCase();
+    const detected = await fileTypeFromFile(file.path);
+    const extension = path.extname(file.originalname).toLowerCase();
     const accepted = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.tif', '.tiff', '.svg']);
 
     if (!accepted.has(extension)) {
-      await fs.promises.unlink(req.file.path);
+      await fs.promises.unlink(file.path);
       return next(new AppError('Image file extension is not supported', 415));
     }
 
     if (detected && !acceptedMimeTypes.has(detected.mime)) {
-      await fs.promises.unlink(req.file.path);
+      await fs.promises.unlink(file.path);
       return next(new AppError('File contents do not match a supported image', 415));
     }
 
-    req.file.detectedMimeType = detected?.mime || req.file.mimetype;
     next();
   } catch (error) {
     try {
-      await fs.promises.unlink(req.file.path);
+      await fs.promises.unlink(file.path);
     } catch (cleanupError) {
-      if (cleanupError.code !== 'ENOENT') {
+      if (asRecord(cleanupError).code !== 'ENOENT') {
         return next(new AppError('Image verification failed and quarantine cleanup failed', 500, {
-          verificationError: error.message,
-          cleanupError: cleanupError.message,
+          verificationError: errorMessage(error),
+          cleanupError: errorMessage(cleanupError),
         }));
       }
     }
-    next(new AppError('Image verification failed', 400, { reason: error.message }));
+    next(new AppError('Image verification failed', 400, { reason: errorMessage(error) }));
   }
 };

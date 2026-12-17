@@ -12,6 +12,8 @@ import mediaRoutes from './routes/media.routes.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import { recoverClipJobs, cleanupAbandonedClips } from './services/clipProcessing.service.js';
 import { cleanChatAttachments } from './controllers/chatAttachment.controller.js';
+import { cleanupAbandonedEducationalAssets } from './services/educationalAsset.service.js';
+import { initializeResourceReleases, recoverResourceReleaseCaptures } from './services/resourceRelease.service.js';
 
 const app = express();
 
@@ -22,6 +24,7 @@ app.disable('x-powered-by');
 app.use(cors({
   origin: env.CLIENT_URL,
   credentials: true,
+  exposedHeaders: ['X-Resource-Capture-Id'],
 }));
 app.use(helmet({
   crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -58,12 +61,19 @@ const start = async () => {
   if (!env.JWT_SECRET) throw new Error('JWT_SECRET is required by the media service');
   await fs.mkdir(storageRoot, { recursive: true });
   await connectDB();
+  await initializeResourceReleases();
   await recoverClipJobs();
+  await recoverResourceReleaseCaptures().catch(() => console.error('Resource release recovery deferred'));
   const recover = setInterval(() => recoverClipJobs().catch(() => console.error('Clip job recovery failed')),30000);
   recover.unref();
+  const recoverReleases = setInterval(() => {
+    void recoverResourceReleaseCaptures().catch(() => console.error('Resource release recovery deferred'));
+  }, 30000);
+  recoverReleases.unref();
   const cleanup = setInterval(() => {
     void cleanupAbandonedClips().catch(() => console.error('Abandoned media cleanup failed'));
     void cleanChatAttachments().catch(() => console.error('Chat attachment cleanup failed'));
+    void cleanupAbandonedEducationalAssets().catch(() => console.error('Educational asset cleanup failed'));
   }, 3600000);
   cleanup.unref();
   server = app.listen(env.PORT, () => {
