@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import type { InferSchemaType } from 'mongoose';
 
 const attemptFlagSchema = new mongoose.Schema(
   {
@@ -408,6 +409,7 @@ attemptSchema.index({ 'progress.currentQuestionId': 1 });
 attemptSchema.index({ createdAt: -1 });
 attemptSchema.index({ completedAt: -1 });
 
-const Attempt = mongoose.model('Attempt', attemptSchema);
+export type AttemptFields = InferSchemaType<typeof attemptSchema>;
+const Attempt = mongoose.model<AttemptFields>('Attempt', attemptSchema);
 
 export default Attempt;

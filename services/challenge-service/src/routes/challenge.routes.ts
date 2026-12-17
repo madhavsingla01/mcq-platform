@@ -14,7 +14,7 @@ import { getChallengeLeaderboard } from '../controllers/leaderboard.controller.j
 const router = Router();
 
 // Microservice health check
-router.get('/health', (req, res) => {
+router.get('/health', (_req, res) => {
   res.json({
     service: 'challenge-service',
     status: 'healthy',
@@ -37,7 +37,7 @@ router.get('/:idOrCode', optionalAuth, getChallengeByIdOrCode);
 // Protected Management Endpoints
 router.post('/', protect, createChallenge);
 router.post('/drafts/:id/validate', protect, (req, res, next) => {
-  if (!/^[a-f\d]{24}$/i.test(req.params.id)) {
+  if (!req.params.id || !/^[a-f\d]{24}$/i.test(req.params.id)) {
     return res.status(404).json({ success: false, message: 'Challenge draft not found.' });
   }
   next();

@@ -2,7 +2,7 @@ import type { Types } from 'mongoose';
 
 type Id = string | Types.ObjectId;
 
-interface RankingUser {
+export interface RankingUser {
   _id?: Id;
   name?: string;
   username?: string;

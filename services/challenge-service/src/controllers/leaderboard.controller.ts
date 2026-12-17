@@ -2,12 +2,14 @@ import mongoose from 'mongoose';
 import Challenge from '../models/Challenge.model.js';
 import Attempt from '../models/Attempt.model.js';
 import { RankingService } from '../services/ranking.service.js';
+import type { RankingUser } from '../services/ranking.service.js';
 import memoryCache from '../services/cache.service.js';
 import { AppError, catchAsync } from '../middleware/error.middleware.js';
 import env from '../config/env.js';
 
 export const getChallengeLeaderboard = catchAsync(async (req, res) => {
   const { idOrCode } = req.params;
+  if (!idOrCode) throw new AppError('Challenge not found', 404);
   const isObjectId = mongoose.Types.ObjectId.isValid(idOrCode);
 
   const query = isObjectId
@@ -95,7 +97,7 @@ export const getChallengeLeaderboard = catchAsync(async (req, res) => {
     status: 'completed',
   })
     .select('userId score totalMarks percentage totalTime totalTimeMs completedAt')
-    .populate('userId', 'name username avatar preferences.showOnLeaderboard preferences.challenges.showOnLeaderboards')
+    .populate<{ userId: RankingUser | null }>('userId', 'name username avatar preferences.showOnLeaderboard preferences.challenges.showOnLeaderboards')
     .lean();
 
   const rankedLeaderboard = RankingService.calculateRankings(attempts, 'competition');

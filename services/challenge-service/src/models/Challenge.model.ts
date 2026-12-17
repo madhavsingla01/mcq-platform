@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
-import { randomInt } from 'crypto';
+import type { HydratedDocument, InferSchemaType } from 'mongoose';
+import { randomInt } from 'node:crypto';
 
 const CODE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
@@ -14,17 +15,17 @@ export const generateChallengeCode = () => {
 const challengeQuestionSchema = new mongoose.Schema(
   {
     accessibilityMedia: { type: [mongoose.Schema.Types.Mixed], default: [] },
-    questionText: { type: String, required: function () { return !this.accessibilityMedia?.length; }, trim: true },
+    questionText: { type: String, required: function (this: { accessibilityMedia?: unknown[] }) { return !this.accessibilityMedia?.length; }, trim: true },
     questionType: { type: String, enum: ['multiple_choice', 'dropdown', 'checkboxes', 'short_answer'], default: 'multiple_choice' },
     options: {
       type: [mongoose.Schema.Types.Mixed],
       required: true,
       validate: [
-        function validateOptions(val) { return this.questionType === 'short_answer' ? val.length === 0 : val.length >= 2; },
+        function validateOptions(this: { questionType: string }, val: unknown[]) { return this.questionType === 'short_answer' ? val.length === 0 : val.length >= 2; },
         'Each challenge question requires at least 2 options.',
       ],
     },
-    correctOption: { type: Number, required: function requireCorrectOption() { return !['checkboxes', 'short_answer'].includes(this.questionType); }, min: 0 },
+    correctOption: { type: Number, required: function requireCorrectOption(this: { questionType: string }) { return !['checkboxes', 'short_answer'].includes(this.questionType); }, min: 0 },
     correctAnswer: { type: mongoose.Schema.Types.Mixed },
     explanation: { type: String, default: '', trim: true },
     marks: { type: Number, default: 1, min: 0 },
@@ -96,13 +97,13 @@ const challengeSchema = new mongoose.Schema(
     },
     durationMinutes: {
       type: Number,
-      required: function requireDuration() { return this.challengeStatus !== 'draft'; },
+      required: function requireDuration(this: { challengeStatus?: string }) { return this.challengeStatus !== 'draft'; },
       min: [1, 'Duration must be at least 1 minute'],
       max: [180, 'Duration cannot exceed 180 minutes'],
     },
     deadlineAt: {
       type: Date,
-      required: function requireDeadline() { return this.challengeStatus !== 'draft'; },
+      required: function requireDeadline(this: { challengeStatus?: string }) { return this.challengeStatus !== 'draft'; },
       index: true,
     },
     draftData: {
@@ -111,6 +112,8 @@ const challengeSchema = new mongoose.Schema(
       select: false,
     },
     metadata: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    sourceReleaseFence: { type: Number, select: false },
+    publishedAt: Date,
     accessType: {
       type: String,
       enum: ['public', 'invite_only'],
@@ -143,7 +146,7 @@ const challengeSchema = new mongoose.Schema(
       type: [challengeQuestionSchema],
       default: [],
       validate: [
-        (val) => val.length <= 10,
+        (val: unknown[]) => val.length <= 10,
         'Competitive challenges are restricted to a maximum of 10 questions.',
       ],
     },
@@ -228,13 +231,17 @@ challengeSchema.index({ isChallenge: 1, visibility: 1, isRestricted: 1 });
 
 challengeSchema.pre('validate', function (next) {
   this.isChallenge = true;
-  this.totalQuestions = Array.isArray(this.questions) ? this.questions.length : (this.questionCount || 0);
-  this.questionCount = this.totalQuestions;
-  if (!this.settings) this.settings = {};
-  this.settings.timerMode = 'strict';
-  this.settings.timeLimit = this.durationMinutes;
-  this.settings.instantFeedback = false;
-  this.settings.allowReview = false;
+  if (this.isNew || this.isModified('questions')) {
+    this.totalQuestions = Array.isArray(this.questions) ? this.questions.length : (this.questionCount || 0);
+    this.questionCount = this.totalQuestions;
+  } else {
+    // Quiz Core can append canonical shared Questions without changing the legacy embedded copy.
+    this.totalQuestions = this.questionCount || 0;
+  }
+  this.set('settings.timerMode', 'strict');
+  this.set('settings.timeLimit', this.durationMinutes);
+  this.set('settings.instantFeedback', false);
+  this.set('settings.allowReview', false);
 
   if (!this.challengeCode) {
     this.challengeCode = generateChallengeCode();
@@ -245,5 +252,10 @@ challengeSchema.pre('validate', function (next) {
   next();
 });
 
-const Challenge = mongoose.model('Challenge', challengeSchema);
+export type ChallengeFields = Omit<InferSchemaType<typeof challengeSchema>, 'draftData' | 'metadata'> & {
+  draftData?: unknown;
+  metadata?: unknown;
+};
+export type ChallengeDocument = HydratedDocument<ChallengeFields>;
+const Challenge = mongoose.model<ChallengeFields>('Challenge', challengeSchema);
 export default Challenge;

@@ -3,7 +3,8 @@
  */
 
 import mongoose from 'mongoose';
-import crypto from 'crypto';
+import type { HydratedDocument, InferSchemaType } from 'mongoose';
+import crypto from 'node:crypto';
 
 const userSchema = new mongoose.Schema(
   {
@@ -142,6 +143,8 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    isSuspended: { type: Boolean, default: false },
+    suspensionReason: { type: String, default: '' },
     isProfilePublic: { type: Boolean, default: true, index: true },
     isPrivate: { type: Boolean, default: false, index: true },
     quizCount: {
@@ -198,7 +201,7 @@ userSchema.pre('save', async function (next) {
     let attempts = 0;
     while (exists && attempts < 10) {
       code = 'USR-' + crypto.randomBytes(4).toString('hex').toUpperCase();
-      exists = await mongoose.models.User.findOne({ userCode: code });
+      exists = Boolean(await User.exists({ userCode: code }));
       attempts++;
     }
     this.userCode = code || ('USR-' + Date.now().toString(36).toUpperCase());
@@ -209,13 +212,13 @@ userSchema.pre('save', async function (next) {
 
 
 // Check if account is locked due to too many failed attempts
-userSchema.methods.isLocked = function () {
-  return Boolean(this.lockUntil && this.lockUntil > Date.now());
+userSchema.methods.isLocked = function (this: UserDocument) {
+  return Boolean(this.lockUntil && this.lockUntil.getTime() > Date.now());
 };
 
 // Increment failed attempts and trigger lockout if limit reached
-userSchema.methods.incrementLoginAttempts = async function () {
-  if (this.lockUntil && this.lockUntil < Date.now()) {
+userSchema.methods.incrementLoginAttempts = async function (this: UserDocument) {
+  if (this.lockUntil && this.lockUntil.getTime() < Date.now()) {
     this.failedLoginAttempts = 1;
     this.lockUntil = null;
     return this.save({ validateBeforeSave: false });
@@ -228,8 +231,8 @@ userSchema.methods.incrementLoginAttempts = async function () {
 };
 
 // Reset failed attempts on successful login
-userSchema.methods.resetLoginAttempts = async function () {
-  if (this.failedLoginAttempts > 0 || this.lockUntil) {
+userSchema.methods.resetLoginAttempts = async function (this: UserDocument) {
+  if ((this.failedLoginAttempts ?? 0) > 0 || this.lockUntil) {
     this.failedLoginAttempts = 0;
     this.lockUntil = null;
     return this.save({ validateBeforeSave: false });
@@ -237,13 +240,12 @@ userSchema.methods.resetLoginAttempts = async function () {
 };
 
 // Remove sensitive fields from JSON
-userSchema.methods.toJSON = function () {
-  const obj = this.toObject();
-  delete obj.password;
-  delete obj.refreshToken;
-  delete obj.__v;
-  return obj;
+userSchema.methods.toJSON = function (this: UserDocument) {
+  const { password: _password, refreshToken: _refreshToken, __v: _version, ...account } = this.toObject();
+  return account;
 };
 
-const User = mongoose.model('User', userSchema);
+type UserFields = InferSchemaType<typeof userSchema>;
+export type UserDocument = HydratedDocument<UserFields>;
+const User = mongoose.model<UserFields>('User', userSchema);
 export default User;

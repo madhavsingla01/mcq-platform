@@ -2,6 +2,11 @@ import Challenge from '../models/Challenge.model.js';
 import Attempt from '../models/Attempt.model.js';
 import User from '../models/User.model.js';
 import { catchAsync } from '../middleware/error.middleware.js';
+import { sanitizeQuestionsForContest } from '../services/contestVisibility.js';
+
+function publicContest<T extends { questions: readonly unknown[] }>(challenge: T) {
+  return { ...challenge, avgScore: 0, questions: sanitizeQuestionsForContest(challenge.questions) };
+}
 
 export const getChallengesOverview = catchAsync(async (req, res) => {
   const userId = req.user?._id;
@@ -78,8 +83,8 @@ export const getChallengesOverview = catchAsync(async (req, res) => {
   ]);
 
   const validActiveAttempts = (activeAttempts || []).filter((attempt) => attempt.quizId);
-  const validCompletedAttempts = (completedAttempts || []).filter((attempt) => attempt.quizId && attempt.completedAt);
-  const activeDays = new Set(validCompletedAttempts.map((attempt) => new Date(attempt.completedAt).toISOString().slice(0, 10)));
+  const completedDates = completedAttempts.flatMap(attempt => attempt.quizId && attempt.completedAt ? [attempt.completedAt] : []);
+  const activeDays = new Set(completedDates.map(date => new Date(date).toISOString().slice(0, 10)));
   const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   if (!activeDays.has(cursor.toISOString().slice(0, 10))) cursor.setUTCDate(cursor.getUTCDate() - 1);
 
@@ -94,12 +99,12 @@ export const getChallengesOverview = catchAsync(async (req, res) => {
     data: {
       stats: {
         dayStreak,
-        quizzesDone: validCompletedAttempts.length,
+        quizzesDone: completedDates.length,
         globalRank: null,
       },
-      featuredChallenge: featuredChallenge || null,
+      featuredChallenge: featuredChallenge ? publicContest(featuredChallenge) : null,
       activeAttempts: validActiveAttempts,
-      trendingChallenges: trendingChallenges || [],
+      trendingChallenges: trendingChallenges.map(publicContest),
       topCreators: topCreators || [],
       suggestedCreators: topCreators || [],
     },

@@ -4,6 +4,7 @@
  */
 
 import mongoose from 'mongoose';
+import type { InferSchemaType } from 'mongoose';
 
 const optionSchema = new mongoose.Schema(
   {
@@ -15,7 +16,7 @@ const optionSchema = new mongoose.Schema(
     },
     text: {
       type: String,
-      required: function () { return !this.accessibilityMedia?.length; },
+      required: function (this: { accessibilityMedia?: unknown[] }) { return !this.accessibilityMedia?.length; },
     },
     isCorrect: {
       type: Boolean,
@@ -41,7 +42,7 @@ const questionSchema = new mongoose.Schema(
     },
     questionText: {
       type: String,
-      required: function () { return !this.accessibilityMedia?.length; },
+      required: function (this: { accessibilityMedia?: unknown[] }) { return !this.accessibilityMedia?.length; },
       trim: true,
     },
     questionType: {
@@ -52,7 +53,7 @@ const questionSchema = new mongoose.Schema(
     options: {
       type: [optionSchema],
       validate: {
-        validator: function (v) {
+        validator: function (this: { questionType: string }, v: unknown[]) {
           if (['multiple_choice', 'checkboxes', 'dropdown'].includes(this.questionType)) {
             return v && v.length >= 2;
           }
@@ -120,5 +121,6 @@ questionSchema.index({ quizId: 1, questionNumber: 1 });
 questionSchema.index({ quizId: 1, orderIndex: 1 });
 questionSchema.index({ createdAt: -1 });
 
-const Question = mongoose.model('Question', questionSchema);
+export type QuestionFields = InferSchemaType<typeof questionSchema>;
+const Question = mongoose.model<QuestionFields>('Question', questionSchema);
 export default Question;

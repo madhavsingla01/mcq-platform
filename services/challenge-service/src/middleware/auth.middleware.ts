@@ -2,25 +2,43 @@ import { delegatedAccount } from './integrationDelegation.js';
 import { verifySessionToken, isCurrentSession } from '../utils/sessionToken.js';
 import env from '../config/env.js';
 import User from '../models/User.model.js';
+import type { UserDocument } from '../models/User.model.js';
+import type { Request, RequestHandler } from 'express';
+import type { ParamsDictionary } from 'express-serve-static-core';
 import { AppError } from './error.middleware.js';
+import { cookiesFrom } from '../utils/requestValues.js';
 
-export const protect = async (req, res, next) => {
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: UserDocument;
+    authSessionId?: string;
+    integrationActorId?: string;
+  }
+}
+
+type ChallengeMiddleware = RequestHandler<ParamsDictionary, unknown, unknown>;
+
+function accessToken(req: Request) {
+  const token = cookiesFrom(req).accessToken;
+  if (token) return token;
+  const authorization = req.get('authorization');
+  return authorization?.startsWith('Bearer ') ? authorization.split(' ')[1] : undefined;
+}
+
+export const protect: ChallengeMiddleware = async (req, _res, next) => {
   try {
     const delegatedUserId = delegatedAccount(req);
     if (delegatedUserId !== undefined) {
-      const actor = delegatedUserId
-        ? await User.findById(delegatedUserId).select('-password -refreshToken') : null;
+      if (!delegatedUserId) return next(new AppError('Invalid integration authorization', 401));
+      const actor = await User.findById(delegatedUserId).select('-password -refreshToken');
       if (!actor || actor.isDeleted || actor.isActive === false || actor.isSuspended) {
         return next(new AppError('Invalid integration authorization', 401));
       }
       req.user = actor;
+      req.integrationActorId = delegatedUserId;
       return next();
     }
-    let token = req.cookies?.accessToken;
-    if (!token && req.headers?.authorization?.startsWith('Bearer ')) {
-      token = req.headers.authorization.split(' ')[1];
-    }
-
+    const token = accessToken(req);
     if (!token) {
       return next(new AppError('Authentication required. Please log in.', 401));
     }
@@ -40,28 +58,24 @@ export const protect = async (req, res, next) => {
       return next(new AppError('Session has been revoked. Please log in again.', 401));
     }
 
-    req.authSessionId = decoded.sid;
-    user.sessions = undefined;
+    if (decoded.sid !== undefined) req.authSessionId = decoded.sid;
+    user.set('sessions', undefined);
     req.user = user;
     next();
-  } catch (error) {
+  } catch {
     return next(new AppError('Invalid or expired authentication session.', 401));
   }
 };
 
-export const optionalAuth = async (req, res, next) => {
+export const optionalAuth: ChallengeMiddleware = async (req, _res, next) => {
   try {
-    let token = req.cookies?.accessToken;
-    if (!token && req.headers?.authorization?.startsWith('Bearer ')) {
-      token = req.headers.authorization.split(' ')[1];
-    }
-
+    const token = accessToken(req);
     if (token) {
       const decoded = verifySessionToken(token, env.JWT_SECRET);
       const user = await User.findById(decoded.id).select('-password -refreshToken +sessions');
       if (user && !user.isDeleted && user.isActive !== false && !user.isSuspended &&
           isCurrentSession(user, decoded)) {
-        user.sessions = undefined;
+        user.set('sessions', undefined);
         req.user = user;
       }
     }

@@ -15,7 +15,7 @@ export const connectDB = async () => {
     console.log(`✅ Challenge Service connected to MongoDB: ${conn.connection.host}/${conn.connection.name}`);
     return conn;
   } catch (error) {
-    console.error('❌ Challenge Service MongoDB connection failed:', error.message);
+    console.error('❌ Challenge Service MongoDB connection failed:', error instanceof Error ? error.message : error);
     throw error;
   }
 };
