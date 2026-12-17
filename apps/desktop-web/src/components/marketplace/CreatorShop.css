@@ -1,0 +1,14 @@
+.creator-shop { padding-block: 24px; min-inline-size: 0; }
+.creator-shop-heading, .creator-shop-heading > div { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.creator-shop-heading { margin-block-end: 22px; }
+.creator-shop-heading h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 19px; }
+.creator-shop-heading h2 > svg { color: var(--color-primary); }
+.creator-shop-heading a { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; color: var(--color-text-primary); text-decoration: none; padding: 9px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.creator-shop-heading a.creator-shop-add { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-text); }
+.creator-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 20px; }
+.creator-shop-empty { padding: 40px 16px; color: var(--color-text-secondary); border: 1px dashed var(--color-border); border-radius: var(--radius-control); text-align: center; }
+.creator-shop nav { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin-block-start: 22px; }
+.creator-shop button { padding: 9px 12px; border: 1px solid var(--color-border); background: transparent; color: inherit; border-radius: var(--radius-control); font: inherit; cursor: pointer; }
+.creator-shop button:disabled { cursor: not-allowed; opacity: .5; }
+.creator-shop :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (pointer: coarse) { .creator-shop :is(a, button) { min-block-size: 48px; } }

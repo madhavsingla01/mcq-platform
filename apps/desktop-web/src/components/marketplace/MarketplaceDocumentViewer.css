@@ -1,0 +1,22 @@
+.marketplace-document-viewer { container-type: inline-size; border: 1px solid var(--color-border); border-radius: var(--radius-container, 14px); padding: 1rem; background: var(--bg-card); color: var(--color-text-primary); }
+.marketplace-document-controls { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: 1rem; }
+.marketplace-document-controls button { min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--color-border); border-radius: .var(--radius-2xl); color: inherit; background: var(--color-surface); cursor: pointer; }
+.marketplace-document-controls button:disabled { opacity: .5; cursor: default; }
+.marketplace-document-controls button:focus-visible { outline: 3px solid var(--accent-primary); outline-offset: 2px; }
+.marketplace-document-controls output { min-width: 3.5rem; text-align: center; }
+.marketplace-document-scroll { overflow: auto; max-height: 70dvh; background: var(--color-surface); padding: clamp(.5rem, 2cqi, 1.5rem); }
+/* theme-token-ignore: document paper */
+.marketplace-pdf-page { position: relative; box-sizing: border-box; max-width: 45rem; min-height: 30rem; margin: auto; padding: 2rem; background: var(--color-text); /* theme-token-ignore: document paper */ color: #171717; overflow-wrap: anywhere; line-height: 1.55; }
+.marketplace-pdf-page-number { font-size: .8em; /* theme-token-ignore: document paper */ color: #555; }
+.marketplace-pdf-page-text { white-space: pre-wrap; }
+.marketplace-pdf-watermark { position: absolute; inset-inline: 1rem; bottom: 1rem; /* theme-token-ignore: document paper */ color: #9a4e3b; font-weight: 700; text-align: center; opacity: .75; }
+.marketplace-sheet-scroll { max-width: 100%; overflow: auto; }
+.marketplace-sheet-scroll table { border-collapse: collapse; min-width: 100%; }
+.marketplace-sheet-scroll caption { text-align: left; padding: .5rem 0; }
+.marketplace-sheet-scroll th, .marketplace-sheet-scroll td { border: 1px solid var(--color-border); padding: .5rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.marketplace-preview-questions { display: grid; gap: 1rem; padding-inline-start: 1.5rem; }
+.marketplace-preview-questions li { overflow-wrap: anywhere; }
+.marketplace-preview-note { color: var(--color-text-secondary); font-size: .9rem; }
+@container (max-width: 28rem) { .marketplace-document-controls button { flex: 1 1 auto; } /* theme-token-ignore: document paper */
+.marketplace-pdf-page { padding: 1rem; min-height: 22rem; } }
+@media (pointer: coarse) { .marketplace-document-controls button { min-height: 3rem; } }

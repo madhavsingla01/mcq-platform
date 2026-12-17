@@ -1,343 +1,99 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Store, BookOpen, Sparkles, RefreshCw } from 'lucide-react';
+import { Store, PackageOpen, Plus } from 'lucide-react';
 import MarketplaceCard from '../../components/marketplace/MarketplaceCard';
+import MarketplaceNavigation from '../../components/marketplace/MarketplaceNavigation.jsx';
 import CategoryTabs from '../../components/marketplace/CategoryTabs';
 import MarketplaceFilter from '../../components/marketplace/MarketplaceFilter';
 import MarketplaceSkeleton from '../../components/marketplace/MarketplaceSkeleton';
-import marketplaceService from '../../services/marketplace.service';
+import marketplace from '../../services/marketplace.service';
+import './MarketplaceCatalogPage.css';
 
 export default function MarketplaceCatalogPage() {
-  const [selectedCategory, setSelectedCategory] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sortBy, setSortBy] = useState('latest');
+  const [contentType, setContentType] = useState('');
+  const [priceType, setPriceType] = useState('');
+  const [difficulty, setDifficulty] = useState('');
+  const [subject, setSubject] = useState('');
+  const [debouncedSubject, setDebouncedSubject] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [listings, setListings] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isTransitional, setIsTransitional] = useState(false);
-  const [error, setError] = useState(null);
-  const [refreshCount, setRefreshCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
 
-  // Debounce search input
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedSearch(searchTerm);
+      setDebouncedSubject(subject);
     }, 250);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, subject]);
 
   useEffect(() => {
     const controller = new AbortController();
-    const { signal } = controller;
-    setIsLoading(true);
-    setError(null);
-    marketplaceService.fetchCatalog({
-      q: debouncedSearch || undefined,
-      category: selectedCategory !== 'All' ? selectedCategory : undefined,
-      sortBy,
-    }, { signal }).then(result => {
-      if (signal.aborted) return;
-      setIsTransitional(Boolean(result?.isTransitional));
-      setListings(result?.isTransitional ? [] : result?.data?.items || []);
-    }).catch(err => {
-      if (!signal.aborted) setError(err.message || 'Failed to load marketplace catalog');
-    }).finally(() => {
-      if (!signal.aborted) setIsLoading(false);
-    });
+    setLoading(true);
+    setError('');
+    marketplace.fetchCatalog({ q: debouncedSearch || undefined, sortBy, contentType,
+      priceType, difficulty, subject: debouncedSubject, page }, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return;
+        setListings(result?.data?.items || []);
+        setPagination(result?.data?.pagination || null);
+      }).catch(cause => {
+        if (!controller.signal.aborted) setError(cause.message || 'The marketplace could not load. Try again.');
+      }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [selectedCategory, debouncedSearch, sortBy, refreshCount]);
+  }, [debouncedSearch, sortBy, contentType, priceType, difficulty, debouncedSubject, page, refresh]);
 
-  const refreshCatalog = () => setRefreshCount(count => count + 1);
+  const hasFilters = Boolean(searchTerm || contentType || priceType || difficulty || subject);
+  const reset = () => {
+    setSearchTerm(''); setContentType(''); setPriceType(''); setDifficulty(''); setSubject(''); setPage(1);
+  };
+  const update = setter => value => { setter(value); setPage(1); };
 
-  return (
-    <div
-      className="marketplace-catalog-page"
-      style={{
-        maxWidth: '1200px',
-        margin: '0 auto',
-        padding: '24px 20px 60px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '24px',
-      }}
-    >
-      {/* Catalog Header */}
-      <div
-        className="marketplace-header"
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div
-              style={{
-                width: '40px',
-                height: '40px',
-                borderRadius: 'var(--radius-container, 14px)',
-                backgroundColor: 'rgba(255, 69, 0, 0.15)',
-                color: 'var(--accent-primary, #FF4500)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Store size={22} strokeWidth={2.2} />
-            </div>
-            <div>
-              <h1
-                style={{
-                  margin: 0,
-                  fontSize: '24px',
-                  fontWeight: 700,
-                  color: '#ffffff',
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                QuizFocus Marketplace
-              </h1>
-              <p style={{ margin: 0, fontSize: '14px', color: 'var(--color-text-secondary, #a1a1aa)' }}>
-                Discover, share, and acquire high-quality community quizzes and study decks
-              </p>
-            </div>
-          </div>
-
-          {/* Quick links to Library and Seller Studio */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Link
-              to="/marketplace/library"
-              className="interactive-tap"
-              style={{
-                padding: '8px 14px',
-                borderRadius: 'var(--radius-control, 8px)',
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                color: '#f4f4f5',
-                fontSize: '13px',
-                fontWeight: 500,
-                textDecoration: 'none',
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                touchAction: 'manipulation',
-              }}
-            >
-              <BookOpen size={15} />
-              <span>My Library</span>
-            </Link>
-            <Link
-              to="/marketplace/manage"
-              className="interactive-tap"
-              style={{
-                padding: '8px 14px',
-                borderRadius: 'var(--radius-control, 8px)',
-                backgroundColor: 'var(--accent-primary, #FF4500)',
-                color: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 600,
-                textDecoration: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                touchAction: 'manipulation',
-              }}
-            >
-              <Sparkles size={15} />
-              <span>Seller Dashboard</span>
-            </Link>
-          </div>
-        </div>
+  return <div className="marketplace-catalog-page">
+    <aside className="marketplace-catalog-rail" aria-label="Marketplace controls">
+      <MarketplaceNavigation />
+      <CategoryTabs selectedCategory={contentType} onSelectCategory={update(setContentType)} />
+    </aside>
+    <div className="marketplace-catalog-content">
+    <header className="marketplace-catalog-header">
+      <div className="marketplace-catalog-brand">
+        <div className="marketplace-catalog-icon"><Store size={23} aria-hidden="true" /></div>
+        <div><h1>Study resources</h1><p>Find quizzes, documents and resources for your next study session.</p></div>
       </div>
-
-      {/* Filter and Category Controls */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <CategoryTabs
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-        />
-        <MarketplaceFilter
-          searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-        />
-      </div>
-
-      {/* Transitional Launch State */}
-      {isTransitional && (
-        <div
-          className="marketplace-transitional-banner"
-          style={{
-            padding: '32px 24px',
-            borderRadius: 'var(--radius-card, 20px)',
-            backgroundColor: 'rgba(18, 18, 20, 0.75)',
-            border: '1px solid rgba(255, 69, 0, 0.3)',
-            boxShadow: 'var(--material-card-shadow)',
-            backdropFilter: 'var(--material-blur)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            textAlign: 'center',
-            gap: '14px',
-          }}
-        >
-          <div
-            style={{
-              width: '52px',
-              height: '52px',
-              borderRadius: 'var(--radius-container, 14px)',
-              backgroundColor: 'rgba(255, 69, 0, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--accent-primary, #FF4500)',
-            }}
-          >
-            <Store size={26} />
-          </div>
-          <div>
-            <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#f4f4f5' }}>
-              Marketplace Catalog is Preparing for Launch
-            </h3>
-            <p style={{ margin: '8px 0 0', fontSize: '14px', color: '#a1a1aa', maxWidth: '460px', lineHeight: '1.5' }}>
-              Published community quizzes will appear here upon Phase 2 activation. Browse the community catalog or check back shortly.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={refreshCatalog}
-            className="interactive-tap"
-            style={{
-              marginTop: '4px',
-              padding: '10px 20px',
-              borderRadius: 'var(--radius-control, 8px)',
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              color: '#ffffff',
-              fontSize: '13px',
-              fontWeight: 500,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              touchAction: 'manipulation',
-            }}
-          >
-            <RefreshCw size={15} />
-            <span>Check Catalog Status</span>
-          </button>
-        </div>
-      )}
-
-      {/* Error state */}
-      {error && !isTransitional && (
-        <div
-          style={{
-            padding: '16px 20px',
-            borderRadius: 'var(--radius-container, 14px)',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#ef4444',
-            fontSize: '14px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={refreshCatalog}
-            style={{ color: '#ef4444', fontWeight: 600, fontSize: '13px', background: 'none', border: 'none', cursor: 'pointer' }}
-          >
-            Retry
-          </button>
-        </div>
-      )}
-
-      {/* Catalog Grid */}
-      {isLoading ? (
-        <MarketplaceSkeleton count={8} />
-      ) : !isTransitional && listings.length > 0 ? (
-        <div
-          className="marketplace-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: '24px',
-          }}
-        >
-          {listings.map((item) => (
-            <MarketplaceCard key={item.listingId || item._id || item.id} listing={item} />
-          ))}
-        </div>
-      ) : !isTransitional ? (
-        /* Empty State */
-        <div
-          className="marketplace-empty-state"
-          style={{
-            padding: '60px 20px',
-            textAlign: 'center',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            backgroundColor: 'rgba(18, 18, 20, 0.75)',
-            borderRadius: 'var(--radius-card, 20px)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            boxShadow: 'var(--material-card-shadow)',
-          }}
-        >
-          <div
-            style={{
-              width: '48px',
-              height: '48px',
-              borderRadius: '50%',
-              backgroundColor: 'rgba(255, 255, 255, 0.05)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#71717a',
-            }}
-          >
-            <Store size={24} />
-          </div>
-          <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#f4f4f5' }}>
-            No quizzes found
-          </h3>
-          <p style={{ margin: 0, fontSize: '14px', color: '#a1a1aa', maxWidth: '380px' }}>
-            {searchTerm
-              ? `No quizzes matched "${searchTerm}". Try a different search term or category filter.`
-              : 'There are currently no listings in this category. Check back soon!'}
-          </p>
-          {(searchTerm || selectedCategory !== 'All') && (
-            <button
-              onClick={() => {
-                setSearchTerm('');
-                setSelectedCategory('All');
-              }}
-              className="interactive-tap"
-              style={{
-                marginTop: '8px',
-                padding: '8px 16px',
-                borderRadius: 'var(--radius-control, 8px)',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                color: '#ffffff',
-                fontSize: '13px',
-                fontWeight: 500,
-                border: 'none',
-                cursor: 'pointer',
-                touchAction: 'manipulation',
-              }}
-            >
-              Reset Filters
-            </button>
-          )}
-        </div>
-      ) : null}
+    </header>
+    <div className="marketplace-catalog-controls">
+      <MarketplaceFilter searchTerm={searchTerm} onSearchChange={update(setSearchTerm)}
+        sortBy={sortBy} onSortChange={update(setSortBy)} priceType={priceType} onPriceTypeChange={update(setPriceType)}
+        difficulty={difficulty} onDifficultyChange={update(setDifficulty)} subject={subject} onSubjectChange={update(setSubject)} />
     </div>
-  );
+    <section className="marketplace-catalog-results" aria-labelledby="marketplace-resources-title" aria-busy={loading}>
+      <div className="marketplace-catalog-results-heading"><h2 id="marketplace-resources-title">Resources</h2>
+        {hasFilters && <button type="button" onClick={reset}>Clear filters</button>}
+      </div>
+      {error ? <div className="marketplace-catalog-error" role="alert"><p>{error}</p>
+        <button type="button" onClick={() => setRefresh(value => value + 1)}>Try again</button></div>
+        : loading ? <><span role="status" className="marketplace-catalog-sr-only">Loading resources…</span><MarketplaceSkeleton count={8} /></>
+          : listings.length ? <div className="marketplace-catalog-grid">{listings.map(listing =>
+            <MarketplaceCard key={listing.listingId || listing._id || listing.id} listing={listing} />)}</div>
+            : <div className="marketplace-catalog-empty">
+              <div><PackageOpen size={27} aria-hidden="true" /></div>
+              <h3>{hasFilters ? 'No matching resources' : 'No listings yet'}</h3>
+              <p>{hasFilters ? 'Try another search or clear your filters.' : 'Published marketplace resources will appear here.'}</p>
+              {hasFilters ? <button type="button" onClick={reset}>Clear filters</button> :
+                <Link to="/marketplace/manage/new"><Plus size={16} aria-hidden="true" /> Create first listing</Link>}
+            </div>}
+      {!loading && !error && pagination && pagination.totalPages > 1 && <nav className="marketplace-catalog-pagination" aria-label="Marketplace pages">
+        <button type="button" disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button>
+        <span role="status">Page {page} of {pagination.totalPages}</span>
+        <button type="button" disabled={!pagination.hasNext} onClick={() => setPage(value => value + 1)}>Next</button>
+      </nav>}
+    </section>
+    </div>
+  </div>;
 }

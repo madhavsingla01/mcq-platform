@@ -1,0 +1,21 @@
+.marketplace-access-panel, .marketplace-content-section { padding: 1.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-container, 14px); background: var(--bg-card); color: var(--color-text); }
+.marketplace-access-panel { display: grid; gap: .65rem; }
+.marketplace-access-panel p { margin: 0; color: var(--color-text-secondary); }
+.marketplace-access-heading { display: flex; align-items: center; gap: .5rem; font-weight: 700; text-transform: capitalize; }
+.marketplace-access-panel button, .marketplace-content-section button { justify-self: start; min-height: 2.75rem; padding: .55rem .9rem; border: 1px solid var(--color-border); border-radius: var(--radius-control, 8px); background: var(--accent-primary); color: var(--color-text); cursor: pointer; }
+.marketplace-access-panel button:disabled, .marketplace-content-section button:disabled { opacity: .65; cursor: default; }
+.marketplace-access-panel :is(button,a):focus-visible, .marketplace-content-section :is(button,a):focus-visible { outline: 3px solid var(--color-text); outline-offset: 3px; }
+.marketplace-content-section { display: grid; gap: 1rem; }
+.marketplace-content-section h2 { margin: 0; font-size: 1.25rem; }
+.marketplace-content-section ul { margin: 0; padding-inline-start: 1.4rem; }
+.marketplace-content-section > ul > li { margin-block: .65rem; overflow-wrap: anywhere; }
+.marketplace-content-section > ul > li span { display: block; color: var(--color-text-secondary); }
+.marketplace-content-section > ul > li button, .marketplace-content-section > ul > li a { margin: .5rem .5rem 0 0; }
+.marketplace-full-document { display: grid; gap: .75rem; }
+.marketplace-full-document pre { max-inline-size: 100%; max-block-size: 65dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.marketplace-full-document nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.marketplace-full-document iframe { width: 100%; height: min(75dvh, 50rem); border: 1px solid var(--color-border); background: var(--color-text); }
+@media (max-width: 40rem) { .listing-details-page { padding-inline: .75rem !important; } .marketplace-content-section { padding: .75rem; } }
+.marketplace-listing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.marketplace-listing-actions > button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text); }
+@media (pointer: coarse) { .marketplace-listing-actions > button { min-height: 48px; } }

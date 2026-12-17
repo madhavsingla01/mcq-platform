@@ -1,0 +1,10 @@
+.marketplace-filter-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: var(--space-3); align-items: end; }
+.marketplace-filter-choice { display: grid; gap: var(--space-2); min-inline-size: 0; font-size: var(--font-size-sm, 13px); color: var(--color-text-secondary); }
+.marketplace-search-choice { grid-column: 1 / -1; }
+.marketplace-filter-choice :is(input, select) { inline-size: 100%; min-inline-size: 0; min-block-size: var(--input-height); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-surface-alt); border: var(--border-width) solid var(--color-border-strong); color: var(--color-text); font: inherit; font-size: var(--font-size-base, 16px); }
+.marketplace-filter-choice :is(input, select):focus-visible { outline: 2px solid var(--color-border-focus); outline-offset: 2px; }
+.marketplace-filter-choice input::placeholder { color: var(--color-text-muted); }
+.marketplace-search-wrap { display: flex; align-items: center; position: relative; }
+.marketplace-search-wrap > svg { position: absolute; inset-inline-start: var(--space-3); pointer-events: none; }
+.marketplace-search-wrap input { padding-inline: var(--space-10, 40px); }
+.marketplace-search-wrap > button { position: absolute; inset-inline-end: var(--space-1); display: grid; place-items: center; padding: var(--space-1); border: 0; background: transparent; color: var(--color-text-secondary); }

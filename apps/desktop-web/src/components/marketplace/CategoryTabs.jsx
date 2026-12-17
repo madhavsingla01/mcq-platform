@@ -1,49 +1,12 @@
-import React from 'react';
-
-export const MARKETPLACE_CATEGORIES = ['All', 'Quizzes', 'Decks', 'Bundles'];
-
-export default function CategoryTabs({ selectedCategory = 'All', onSelectCategory }) {
-  return (
-    <div
-      className="marketplace-category-tabs"
-      role="tablist"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        overflowX: 'auto',
-        paddingBottom: '4px',
-        WebkitOverflowScrolling: 'touch',
-      }}
-    >
-      {MARKETPLACE_CATEGORIES.map((category) => {
-        const isActive = selectedCategory === category;
-        return (
-          <button
-            key={category}
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onSelectCategory && onSelectCategory(category)}
-            className="category-tab-btn interactive-tap"
-            style={{
-              padding: '8px 16px',
-              borderRadius: '9999px',
-              fontSize: '14px',
-              fontWeight: isActive ? 600 : 500,
-              backgroundColor: isActive ? 'var(--color-primary, #ff4500)' : 'rgba(255, 255, 255, 0.05)',
-              color: isActive ? '#ffffff' : 'var(--color-text-secondary, #a1a1aa)',
-              border: isActive ? '1px solid transparent' : '1px solid rgba(255, 255, 255, 0.08)',
-              cursor: 'pointer',
-              touchAction: 'manipulation',
-              WebkitTapHighlightColor: 'transparent',
-              transition: 'background-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {category}
-          </button>
-        );
-      })}
-    </div>
-  );
+import { Layers, FileQuestion, FileText, Sheet, Package } from 'lucide-react';
+import IconNavigation from '../ui/IconNavigation';
+import { WorkspaceSidebarSection } from '../layout/WorkspaceSidebar';
+export const MARKETPLACE_CATEGORIES = [
+  { label: 'All', value: '', icon: Layers }, { label: 'Quizzes', value: 'mcq', icon: FileQuestion },
+  { label: 'PDFs', value: 'pdf', icon: FileText }, { label: 'Spreadsheets', value: 'spreadsheet', icon: Sheet },
+  { label: 'Bundles', value: 'bundle', icon: Package },
+];
+export default function CategoryTabs({ selectedCategory = '', onSelectCategory }) {
+  return <WorkspaceSidebarSection title="Formats" order={20}><IconNavigation label="Resource formats" selectedId={selectedCategory} onSelect={onSelectCategory}
+    items={MARKETPLACE_CATEGORIES.map(({ label, value, icon: Icon }) => ({ id: value, label, icon: <Icon /> }))} /></WorkspaceSidebarSection>;
 }

@@ -22,7 +22,11 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
   if (!listing) return null;
 
   const isFree = listing.isFree || listing.price === 0 || listing.price === '0.00' || listing.price === '0';
-  const displayPrice = isFree ? 'Free' : `$${Number(listing.price || 0).toFixed(2)}`;
+  let displayPrice = 'Free';
+  if (!isFree) {
+    try { displayPrice = new Intl.NumberFormat(undefined, { style: 'currency', currency: listing.currency || 'USD' }).format(Number(listing.price || 0)); }
+    catch { displayPrice = `${listing.currency || 'USD'} ${Number(listing.price || 0).toFixed(2)}`; }
+  }
   const hasThumbnail = Boolean(listing.thumbnailUrl) && !imageError;
   const FallbackIcon = getFallbackCategoryIcon(listing.category, listing.tags);
   const listingId = listing.listingId || listing._id || listing.id;
@@ -36,26 +40,22 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
   };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       onClick={handleClick}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleClick();
-        }
-      }}
       className="marketplace-card interactive-tap group"
       style={{
         backgroundColor: 'var(--bg-card, rgba(18, 18, 20, 0.75))',
-        backdropFilter: 'var(--material-blur, blur(20px) saturate(180%))',
-        WebkitBackdropFilter: 'var(--material-blur, blur(20px) saturate(180%))',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
         borderRadius: 'var(--radius-card, 20px)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        boxShadow: 'var(--material-card-shadow, 0 4px 24px -1px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08))',
+        border: 0,
+        boxShadow: 'none',
         overflow: 'hidden',
         cursor: 'pointer',
+        textAlign: 'left',
+        width: '100%',
+        font: 'inherit',
         display: 'flex',
         flexDirection: 'column',
         transition: 'transform 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), box-shadow 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), border-color 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))',
@@ -69,7 +69,7 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
         style={{
           width: '100%',
           height: '160px',
-          backgroundColor: 'rgba(255, 255, 255, 0.03)',
+          backgroundColor: 'var(--color-surface-alt)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -96,8 +96,8 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
               width: '64px',
               height: '64px',
               borderRadius: 'var(--radius-container, 14px)',
-              backgroundColor: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              backgroundColor: 'var(--color-surface-hover)',
+              border: 0,
               boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.1)',
               display: 'flex',
               alignItems: 'center',
@@ -142,12 +142,12 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
             borderRadius: '9999px',
             fontSize: '12px',
             fontWeight: 700,
-            backgroundColor: isFree ? 'rgba(34, 197, 94, 0.2)' : 'rgba(255, 69, 0, 0.2)',
-            color: isFree ? '#22c55e' : '#ff4500',
+            backgroundColor: isFree ? 'var(--color-success-light)' : 'var(--color-primary-light)',
+            color: isFree ? 'var(--color-success)' : 'var(--color-primary)',
             border: isFree ? '1px solid rgba(34, 197, 94, 0.4)' : '1px solid rgba(255, 69, 0, 0.4)',
             backdropFilter: 'blur(8px)',
             WebkitBackdropFilter: 'blur(8px)',
-            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
+            boxShadow: 'none',
           }}
         >
           {displayPrice}
@@ -162,7 +162,7 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
             margin: 0,
             fontSize: '16px',
             fontWeight: 600,
-            color: '#f4f4f5',
+            color: 'var(--color-text)',
             lineHeight: '1.4',
             display: '-webkit-box',
             WebkitLineClamp: 2,
@@ -204,13 +204,13 @@ export default function MarketplaceCard({ listing, onClaim, onClick }) {
             {listing.author?.displayName || listing.authorName || 'Anonymous'}
           </span>
           {listing.rating !== undefined && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#ffd60a' }}>
-              <Star size={14} fill="#ffd60a" color="#ffd60a" />
-              <span>{Number(listing.rating || 5.0).toFixed(1)}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: 'var(--color-warning)' }}>
+              <Star size={14} fill="currentColor" color="currentColor" />
+              <span>{Number(listing.rating ?? 0).toFixed(1)}</span>
             </div>
           )}
         </div>
       </div>
-    </div>
+    </button>
   );
 }

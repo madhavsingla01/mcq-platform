@@ -1,0 +1,7 @@
+.marketplace-listing-operation { display: grid; gap: .5rem; min-inline-size: 0; }
+.marketplace-listing-operation p { max-inline-size: 30rem; overflow-wrap: anywhere; }
+.marketplace-batch-options { display: grid; gap: .5rem; border: 0; padding: 0; margin: 0; }
+.marketplace-batch-options legend { color: var(--color-text-secondary); margin-block-end: .5rem; }
+.marketplace-batch-options label { display: flex; align-items: center; gap: .75rem; min-block-size: 48px; overflow-wrap: anywhere; }
+.marketplace-batch-options input { inline-size: 20px; block-size: 20px; accent-color: var(--accent-primary); flex-shrink: 0; }
+.marketplace-batch-options input:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }

@@ -1,0 +1,52 @@
+.seller-workspace { max-inline-size: 100rem; margin-inline: auto; padding: 1.5rem; color: var(--color-text-primary); }
+.seller-workspace h1 { margin-block: 0 .75rem; font-size: clamp(1.5rem, 3vw, 2.25rem); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.seller-workspace h2 { margin-block: 0 1rem; font-size: 1.125rem; }
+.seller-workspace h3 { font-size: 1rem; }
+.seller-workspace :is(p, small, dt) { color: var(--color-text-secondary); line-height: 1.6; overflow-wrap: anywhere; }
+.seller-workspace-header { display: flex; flex-wrap: wrap; gap: 1.5rem; justify-content: space-between; align-items: start; margin-block-end: 1.5rem; }
+.seller-workspace .seller-eyebrow { color: var(--color-primary); font-size: .75rem; font-weight: 700; letter-spacing: .08em; }
+.seller-workspace :is(button, input, select, textarea) { box-sizing: border-box; font: inherit; font-size: max(1rem, 1em); color: var(--color-text-primary); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--radius-sm); min-block-size: 3rem; padding: .75rem; }
+.seller-workspace button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform 140ms var(--ease-out); }
+.seller-workspace button:not(:disabled):active { transform: scale(.97); }
+.seller-workspace button:disabled { opacity: .55; cursor: default; }
+.seller-workspace :is(button, input, textarea, select, a):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.seller-workspace a { color: var(--color-primary); text-underline-offset: .25em; overflow-wrap: anywhere; }
+.seller-workspace .seller-primary-link, .seller-workspace .seller-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: .75rem; background: var(--color-primary); color: var(--color-primary-foreground); min-block-size: 3rem; padding: .75rem 1rem; border: 0; border-radius: var(--radius-sm); text-decoration: none; box-sizing: border-box; }
+.seller-workspace-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-block: 1rem 1.5rem; }
+.seller-summary-line { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.seller-summary-line svg { color: var(--color-primary); }
+.seller-panel { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 1.5rem; min-inline-size: 0; }
+.seller-panel > svg { color: var(--color-primary); margin-block-end: 1rem; }
+.seller-bento-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-block: 1.5rem; }
+.seller-bento-metrics strong { font-size: 2rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.seller-bento-content { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-block: 1.5rem; }
+.seller-panel > a { display: inline-flex; align-items: center; min-block-size: 3rem; margin-inline-end: 1.25rem; }
+.seller-actions ul { list-style: none; padding: 0; margin: 0; }
+.seller-actions a { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding-block: .75rem; min-block-size: 3rem; border-block-end: 1px solid var(--color-border); }
+.seller-definition-list { margin: 0; }
+.seller-definition-list > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .75rem; border-block-end: 1px solid var(--color-border); }
+.seller-definition-list dt { text-transform: capitalize; }
+.seller-definition-list dd { margin: 0; font-variant-numeric: tabular-nums; }
+.seller-store-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.seller-store-form fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.seller-store-form legend { font-weight: 650; margin-block-end: .5rem; }
+.seller-store-form label { display: block; margin-block: 1.25rem .5rem; }
+.seller-store-form :is(input:not([type="checkbox"]), textarea) { inline-size: 100%; }
+.seller-store-form textarea { min-block-size: 8rem; resize: vertical; }
+.seller-store-form :is(input, textarea):user-invalid { border-color: var(--color-danger); }
+.seller-store-form .seller-checkbox { display: flex; align-items: center; gap: .75rem; min-block-size: 3rem; }
+.seller-checkbox input { inline-size: 1.25rem; block-size: 1.25rem; min-block-size: 0; padding: 0; flex-shrink: 0; accent-color: var(--color-primary); }
+.seller-store-form nav, .seller-public-store nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; margin-block: 1rem; }
+.seller-public-store nav a { display: inline-flex; align-items: center; min-block-size: 3rem; }
+.seller-store-image img { display: block; max-inline-size: 100%; max-block-size: 12rem; object-fit: contain; margin-block: .75rem; }
+.seller-store-banner { display: block; inline-size: 100%; aspect-ratio: 4 / 1; object-fit: cover; margin-block-end: 2rem; border-radius: var(--radius-sm); }
+.seller-store-brand { display: flex; align-items: center; gap: 1.5rem; }
+.seller-store-brand img { border-radius: var(--radius-sm); object-fit: cover; flex-shrink: 0; }
+.seller-store-description { max-inline-size: 65ch; white-space: pre-line; }
+.seller-store-products { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-block: 1.5rem; }
+.seller-public-store .seller-panel p { white-space: pre-line; }
+@media (hover: hover) and (pointer: fine) { .seller-workspace button:not(:disabled):hover { filter: brightness(1.12); } }
+@media (max-width: 75rem) { .seller-bento-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .seller-store-products { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 48rem) { .seller-workspace { padding: 1rem; } .seller-store-form, .seller-bento-content, .seller-store-products { grid-template-columns: minmax(0, 1fr); } .seller-panel { padding: 1rem; } .seller-store-banner { aspect-ratio: 2.5 / 1; } }
+@media (max-width: 28rem) { .seller-bento-metrics { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .seller-workspace button { transition: none; } }

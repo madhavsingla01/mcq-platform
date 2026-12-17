@@ -1,122 +1,38 @@
 import React from 'react';
 import { Search, SlidersHorizontal, X } from 'lucide-react';
+import './MarketplaceFilter.css';
+import { WorkspaceSidebarSection } from '../layout/WorkspaceSidebar';
 
 export const SORT_OPTIONS = [
+  { value: 'relevance', label: 'Relevance' },
   { value: 'latest', label: 'Latest' },
+  { value: 'popularity', label: 'Popularity' },
   { value: 'price_asc', label: 'Price: Low to High' },
   { value: 'price_desc', label: 'Price: High to Low' },
 ];
 
 export default function MarketplaceFilter({
-  searchTerm = '',
-  onSearchChange,
-  sortBy = 'latest',
-  onSortChange,
+  searchTerm = '', onSearchChange, sortBy = 'latest', onSortChange,
+  priceType = '', onPriceTypeChange, difficulty = '', onDifficultyChange,
+  subject = '', onSubjectChange,
 }) {
-  return (
-    <div
-      className="marketplace-filter-bar"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        flexWrap: 'wrap',
-        width: '100%',
-      }}
-    >
-      {/* Search Input Container */}
-      <div
-        style={{
-          position: 'relative',
-          flex: '1 1 280px',
-          display: 'flex',
-          alignItems: 'center',
-        }}
-      >
-        <Search
-          size={18}
-          style={{
-            position: 'absolute',
-            left: '12px',
-            color: 'var(--color-text-muted, #71717a)',
-            pointerEvents: 'none',
-          }}
-        />
-        <input
-          type="text"
-          value={searchTerm}
-          onChange={(e) => onSearchChange && onSearchChange(e.target.value)}
-          placeholder="Search quizzes, decks, topics..."
-          className="marketplace-search-input"
-          style={{
-            width: '100%',
-            height: '42px',
-            paddingLeft: '38px',
-            paddingRight: searchTerm ? '38px' : '12px',
-            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: 'var(--radius-control, 8px)',
-            color: '#f4f4f5',
-            fontSize: '16px', // 16px min to prevent iOS auto-zoom
-            outline: 'none',
-            touchAction: 'manipulation',
-            WebkitTapHighlightColor: 'transparent',
-            transition: 'border-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)), background-color 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))',
-          }}
-        />
-        {searchTerm && (
-          <button
-            type="button"
-            onClick={() => onSearchChange && onSearchChange('')}
-            aria-label="Clear search"
-            className="interactive-tap"
-            style={{
-              position: 'absolute',
-              right: '10px',
-              background: 'none',
-              border: 'none',
-              color: '#71717a',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              padding: '4px',
-              touchAction: 'manipulation',
-            }}
-          >
-            <X size={16} />
-          </button>
-        )}
-      </div>
-
-      {/* Sort Select */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <SlidersHorizontal size={16} style={{ color: 'var(--color-text-muted, #71717a)' }} />
-        <select
-          value={sortBy}
-          onChange={(e) => onSortChange && onSortChange(e.target.value)}
-          aria-label="Sort listings"
-          className="marketplace-sort-select"
-          style={{
-            height: '42px',
-            padding: '0 12px',
-            backgroundColor: 'rgba(255, 255, 255, 0.05)',
-            border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: 'var(--radius-control, 8px)',
-            color: '#f4f4f5',
-            fontSize: '16px', // 16px min for iOS
-            outline: 'none',
-            cursor: 'pointer',
-            touchAction: 'manipulation',
-            WebkitTapHighlightColor: 'transparent',
-          }}
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value} style={{ backgroundColor: '#18181b', color: '#f4f4f5' }}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
-  );
+  return <WorkspaceSidebarSection title="Refine resources" order={30}><div className="marketplace-filter-bar">
+    <label className="marketplace-filter-choice marketplace-search-choice">Search
+      <span className="marketplace-search-wrap"><Search size={16} aria-hidden="true" />
+        <input type="search" value={searchTerm} onChange={e => onSearchChange?.(e.target.value)}
+          placeholder="Search resources..." aria-label="Search resources" />
+        {searchTerm && <button type="button" onClick={() => onSearchChange?.('')} aria-label="Clear search"><X size={16} /></button>}
+      </span>
+    </label>
+    <label className="marketplace-filter-choice">Price<select value={priceType} onChange={e => onPriceTypeChange?.(e.target.value)}>
+      <option value="">Any price</option><option value="free">Free</option><option value="paid">Paid</option>
+    </select></label>
+    <label className="marketplace-filter-choice">Difficulty<select value={difficulty} onChange={e => onDifficultyChange?.(e.target.value)}>
+      <option value="">Any difficulty</option>{['Beginner','Intermediate','Advanced','All Levels'].map(value => <option key={value}>{value}</option>)}
+    </select></label>
+    <label className="marketplace-filter-choice">Subject<input type="text" value={subject} onChange={e => onSubjectChange?.(e.target.value)} maxLength={100} /></label>
+    <label className="marketplace-filter-choice">Sort<select value={sortBy} onChange={e => onSortChange?.(e.target.value)} aria-label="Sort listings">
+      {SORT_OPTIONS.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+    </select></label>
+  </div></WorkspaceSidebarSection>;
 }

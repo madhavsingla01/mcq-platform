@@ -1,0 +1,18 @@
+.marketplace-case-panel { margin-block: 1rem; padding-block: 1rem; border-block: 1px solid var(--color-border); min-width: 0; }
+.marketplace-case-panel p, .marketplace-case-panel h4, .marketplace-case-dialog p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.marketplace-case-panel ul { list-style: none; padding: 0; }
+.marketplace-case-panel li { padding-block: 1rem; border-bottom: 1px solid var(--color-border); }
+.marketplace-case-panel nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.marketplace-case-panel button, .marketplace-case-dialog button { background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-control); padding: .65rem .85rem; font: inherit; touch-action: manipulation; }
+.marketplace-case-dialog { width: min(46rem, calc(100% - 2rem)); background: var(--color-surface); color: var(--color-text); }
+.marketplace-case-dialog label { display: block; margin-block: 1rem .4rem; }
+.marketplace-case-dialog textarea { box-sizing: border-box; width: 100%; min-height: 6rem; resize: vertical; padding: .7rem; font: inherit; font-size: 16px; color: var(--color-text); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.marketplace-case-dialog fieldset { border: 1px solid var(--color-border); border-radius: var(--radius-control); }
+.marketplace-case-dialog fieldset label { display: inline-flex; align-items: center; gap: .4rem; margin: .5rem 1rem .5rem 0; }
+.marketplace-case-dialog button:last-child { background: var(--color-primary); border-color: var(--color-primary); }
+.marketplace-case-dialog textarea:focus-visible, .marketplace-case-panel button:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.marketplace-case-dialog textarea[aria-invalid="true"] { border-color: var(--color-danger); }
+.marketplace-case-dialog button:disabled, .marketplace-case-panel button:disabled { opacity: .5; }
+.marketplace-case-panel button:not(:disabled):active, .marketplace-case-dialog button:not(:disabled):active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .marketplace-case-panel button:not(:disabled):hover { border-color: var(--color-primary); } }
+@media (pointer: coarse) { .marketplace-case-panel button, .marketplace-case-dialog button, .marketplace-case-dialog fieldset label { min-height: 48px; } }
